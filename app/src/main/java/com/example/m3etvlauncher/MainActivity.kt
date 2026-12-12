@@ -53,7 +53,7 @@ import com.example.m3etvlauncher.ui.settings.StorageScreen
 import com.example.m3etvlauncher.ui.theme.LauncherTheme
 
 class MainActivity : ComponentActivity() {
-    private val vm: LauncherViewModel by viewModels()
+    val vm: LauncherViewModel by viewModels()
     private var homePressed by mutableIntStateOf(0)
     private var voiceQuery by mutableStateOf("")
 
@@ -105,7 +105,7 @@ class MainActivity : ComponentActivity() {
                         Route.Notifications -> NotificationsScreen(vm)
                         Route.QuickSettings -> QuickSettingsScreen(vm)
                         Route.Inputs -> InputsScreen(vm)
-                        is Route.LiveTv -> LiveTvScreen(vm, r.inputId)
+                        is Route.LiveTv -> LiveTvScreen(vm, r.inputId, r.passthrough)
                         Route.Recents -> RecentsScreen(vm)
                         Route.AllApps -> AllAppsScreen(vm)
                         is Route.AppInfo -> AppInfoScreen(vm, r.pkg)
@@ -125,6 +125,8 @@ class MainActivity : ComponentActivity() {
                         Route.LauncherSettings -> LauncherSettingsScreen(vm)
                         Route.History -> HistoryScreen(vm)
                         Route.Keyboard -> KeyboardScreen(vm)
+                        Route.HomeLayout -> com.example.m3etvlauncher.ui.settings.HomeLayoutScreen(vm)
+                        Route.Usage -> com.example.m3etvlauncher.ui.settings.UsageScreen(vm)
                     }
                 }
             }

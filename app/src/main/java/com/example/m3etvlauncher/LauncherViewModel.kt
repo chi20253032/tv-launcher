@@ -107,6 +107,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val _busy = MutableStateFlow(false)
     val busy = _busy.asStateFlow()
 
+    // ---- kids daily limit ----
+    private val _kidsUsedMin = MutableStateFlow(0L)
+    val kidsUsedMin = _kidsUsedMin.asStateFlow()
+    val kidsLocked: StateFlow<Boolean> = combine(_kidsUsedMin, prefsRepo.prefs) { used, p ->
+        p.profile.kids && p.profile.dailyLimitMin > 0 && used >= p.profile.dailyLimitMin
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     init {
         reload()
         viewModelScope.launch { g.apps.packageChanges().collect { reload() } }
@@ -126,6 +133,17 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
         watchNetwork()
         viewModelScope.launch {
+            prefsRepo.prefs.map { it.profile }.distinctUntilChanged().collectLatest { p ->
+                if (!p.kids || p.dailyLimitMin <= 0) { _kidsUsedMin.value = 0; return@collectLatest }
+                while (true) {
+                    val today = com.example.m3etvlauncher.core.Usage.todayMinutes(getApplication())
+                    _kidsUsedMin.value = p.allowed.sumOf { today[it] ?: 0L }
+                    if (_kidsUsedMin.value >= p.dailyLimitMin) enforceKidsLimit(p.allowed)
+                    delay(60_000)
+                }
+            }
+        }
+        viewModelScope.launch {
             _focusedApp.collectLatest { a ->
                 val bmp = a?.banner ?: a?.icon ?: return@collectLatest
                 delay(150)
@@ -141,6 +159,15 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onAppFocused(a: AppEntry) { _focusedApp.value = a }
+
+    /** Time is up: stop the kids' apps and return to the (locked) home screen. */
+    private suspend fun enforceKidsLimit(allowed: Set<String>) {
+        val ctx = getApplication<Application>()
+        allowed.filter { it != ctx.packageName }.forEach { ShizukuManager.tryExec("am force-stop $it") }
+        runCatching {
+            ctx.startActivity(Intent(ctx, MainActivity::class.java).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
 
     fun reload() = viewModelScope.launch {
         apps.value = g.apps.loadApps()
@@ -179,6 +206,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun launch(pkg: String) {
+        if (kidsLocked.value) return
         g.apps.launchIntent(pkg)?.let {
             it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching { getApplication<Application>().startActivity(it) }

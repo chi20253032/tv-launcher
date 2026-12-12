@@ -14,6 +14,9 @@ import android.text.format.Formatter
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Block
@@ -183,7 +186,7 @@ fun StorageScreen(vm: LauncherViewModel) {
     }
     fun f(b: Long) = Formatter.formatShortFileSize(ctx, b)
     SettingsPage("ストレージ", onBack = { vm.back() }, busy = sizes == null, subtitle = "使用 ${f(total - free)} / 全体 ${f(total)}\n空き ${f(free)}") {
-        item { SliderRow("使用率", (total - free).toFloat() / total, 0f..1f, 0, { "${(it * 100).toInt()}%" }) {} }
+        item { UsageMeter((total - free).toFloat() / total) }
         item { SettingRow("すべてのアプリのキャッシュを削除", icon = Icons.Rounded.CleaningServices, trailing = null) { vm.shell("pm trim-caches 999G", "キャッシュ削除") } }
         if (sizes?.isEmpty() == true) item { SettingRow("アプリごとの容量を見るには使用状況の権限が必要です", "ランチャー設定 → 権限をまとめて付与", trailing = null) { vm.go(Route.LauncherSettings) } }
         sizes?.forEach { (label, bytes) -> item(key = label) { SettingRow(label, f(bytes), trailing = null) {} } }
@@ -211,7 +214,7 @@ fun DateLanguageScreen(vm: LauncherViewModel) {
         item { SettingRow("システムの言語", Locale.getDefault().displayName) { langDialog = true } }
     }
     if (zoneDialog) ChoiceDialog("タイムゾーン", zones, TimeZone.getDefault().id, { it }, { z ->
-        scope.launch { val e = ShizukuManager.setTimeZone(z); if (e.isNotBlank()) vm.runShell { "タイムゾーン変更失敗: $e" } }
+        vm.runShell { val e = ShizukuManager.setTimeZone(z); if (e.isBlank()) "タイムゾーンを $z にしました" else "タイムゾーン変更失敗: $e" }
     }, { zoneDialog = false })
     if (langDialog) ChoiceDialog("システムの言語", langs, langs.firstOrNull { it.first.startsWith(Locale.getDefault().language) }, { it.second }, { (tag, _) ->
         vm.runShell { val e = ShizukuManager.setLocales(tag); if (e.isBlank()) "言語を変更しました" else "失敗: $e" }
@@ -336,6 +339,19 @@ fun KeyboardScreen(vm: LauncherViewModel) {
                     vm.shell("ime set ${im.id}", "キーボード切替"); current.value.value = im.id
                 }
             }
+        }
+    }
+}
+
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun UsageMeter(fraction: Float) {
+    androidx.compose.material3.Surface(shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
+        color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        androidx.compose.foundation.layout.Column(Modifier.padding(24.dp)) {
+            androidx.compose.material3.Text("使用率 ${(fraction * 100).toInt()}%", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+            androidx.compose.material3.LinearWavyProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(12.dp))
         }
     }
 }

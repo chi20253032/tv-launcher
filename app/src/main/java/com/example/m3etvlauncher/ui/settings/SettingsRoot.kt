@@ -19,6 +19,8 @@ import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.ViewAgenda
+import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,7 +42,9 @@ fun SettingsRootScreen(vm: LauncherViewModel) {
         }
         header("ランチャー")
         item { SettingRow("ランチャー設定", "テーマ・標準ランチャー・天気・TMDB・スクリーンセーバー", Icons.Rounded.Dashboard) { vm.go(Route.LauncherSettings) } }
+        item { SettingRow("ホームの並び", "行の並べ替えと表示・非表示", Icons.Rounded.ViewAgenda) { vm.go(Route.HomeLayout) } }
         item { SettingRow("プロフィール", icon = Icons.Rounded.Person) { vm.go(Route.Profiles) } }
+        item { SettingRow("今日の利用時間", icon = Icons.Rounded.HourglassBottom) { vm.go(Route.Usage) } }
         item { SettingRow("変更履歴（元に戻す）", "ここで変えたシステム設定を戻せます", Icons.Rounded.History) { vm.go(Route.History) } }
         header("デバイス")
         item { SettingRow("ネットワークとインターネット", icon = Icons.Rounded.Wifi) { vm.go(Route.Network) } }

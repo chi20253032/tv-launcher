@@ -73,15 +73,6 @@ class TvContentRepository(private val context: Context) {
     private suspend fun shell(uri: String, projection: List<String>): List<Map<String, String>> {
         val r = ShizukuManager.tryExec("content query --uri $uri --projection ${projection.joinToString(":")}") ?: return emptyList()
         if (!r.ok) return emptyList()
-        val keyRegex = Regex(", (${projection.joinToString("|") { Regex.escape(it) }})=")
-        return r.out.lineSequence().filter { it.startsWith("Row:") }.map { line ->
-            val body = line.substringAfter(' ').substringAfter(' ') // drop "Row: N "
-            val normalized = ", $body"
-            val matches = keyRegex.findAll(normalized).toList()
-            matches.mapIndexed { i, m ->
-                val end = if (i + 1 < matches.size) matches[i + 1].range.first else normalized.length
-                m.groupValues[1] to normalized.substring(m.range.last + 1, end)
-            }.toMap()
-        }.toList()
+        return com.example.m3etvlauncher.core.Parsers.contentRows(r.out, projection)
     }
 }

@@ -1,0 +1,94 @@
+package com.example.m3etvlauncher
+
+import android.graphics.Bitmap
+import android.util.Log
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.example.m3etvlauncher.core.App
+import com.example.m3etvlauncher.core.Route
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/**
+ * Smoke test on an Android TV emulator: opens every screen, checks it renders
+ * without crashing and that D-pad focus lands somewhere, and saves a screenshot.
+ * (Shizuku is not running on the emulator, so privileged features show their "not ready" state.)
+ */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+class ScreensTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+
+    private val shotDir: File by lazy {
+        File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null), "shots").apply { mkdirs() }
+    }
+
+    private fun shot(name: String) {
+        runCatching {
+            val bmp = rule.onRoot().captureToImage().asAndroidBitmap()
+            val w = 960; val h = bmp.height * w / bmp.width
+            File(shotDir, "$name.jpg").outputStream().use { Bitmap.createScaledBitmap(bmp, w, h, true).compress(Bitmap.CompressFormat.JPEG, 70, it) }
+        }.onFailure { Log.e("ScreensTest", "screenshot $name failed", it) }
+    }
+
+    private fun settle(ms: Long = 1200) { rule.waitForIdle(); Thread.sleep(ms); rule.waitForIdle() }
+
+    private fun hasFocus(): Boolean = runCatching { rule.onNode(isFocused(), useUnmergedTree = true).assertExists() }.isSuccess
+
+    @Test fun onboardingFlowReachesHome() {
+        runBlocking { App.instance.prefs.update { it.copy(onboardingDone = false) } }
+        rule.runOnUiThread { rule.activity.vm.replace(Route.Onboarding) }
+        settle()
+        shot("00_onboarding_welcome")
+        rule.onNodeWithText("はじめる").performClick(); settle(); shot("01_onboarding_shizuku")
+        rule.onNodeWithText("スキップ").performClick(); settle()
+        rule.onNodeWithText("スキップ").performClick(); settle()
+        rule.onNodeWithText("スキップ").performClick(); settle(); shot("02_onboarding_done")
+        rule.onNodeWithText("ホームへ").performClick(); settle(2500)
+        shot("03_home")
+        assertTrue("home should have a focused element", hasFocus())
+    }
+
+    @Test fun everyScreenRendersWithFocus() {
+        runBlocking { App.instance.prefs.update { it.copy(onboardingDone = true) } }
+        val pkg = InstrumentationRegistry.getInstrumentation().targetContext.packageName
+        val routes = listOf(
+            "home" to Route.Home, "search" to Route.Search, "watchlist" to Route.Watchlist,
+            "notifications" to Route.Notifications, "quick_settings" to Route.QuickSettings, "inputs" to Route.Inputs,
+            "recents" to Route.Recents, "all_apps" to Route.AllApps, "app_info" to Route.AppInfo(pkg),
+            "profiles" to Route.Profiles, "power" to Route.PowerMenu, "settings" to Route.Settings,
+            "network" to Route.Network, "bluetooth" to Route.Bluetooth, "display" to Route.Display, "sound" to Route.Sound,
+            "apps" to Route.Apps, "storage" to Route.Storage, "date_language" to Route.DateLanguage,
+            "accessibility" to Route.Accessibility, "developer" to Route.Developer, "device_info" to Route.DeviceInfo,
+            "launcher_settings" to Route.LauncherSettings, "history" to Route.History, "keyboard" to Route.Keyboard,
+            "home_layout" to Route.HomeLayout, "usage" to Route.Usage,
+        )
+        val noFocus = mutableListOf<String>()
+        routes.forEachIndexed { i, (name, route) ->
+            rule.runOnUiThread { rule.activity.vm.replace(Route.Home); if (route != Route.Home) rule.activity.vm.go(route) }
+            settle(if (route == Route.Home) 2500 else 1500)
+            if (!hasFocus()) noFocus += name
+            shot("%02d_%s".format(10 + i, name))
+            // D-pad down must not crash and should keep focus
+            runCatching { rule.onRoot().performKeyInput { pressKey(Key.DirectionDown) } }
+            settle(300)
+        }
+        Log.i("ScreensTest", "screens without initial focus: $noFocus")
+        assertTrue("screens without initial focus: $noFocus", noFocus.isEmpty())
+    }
+}

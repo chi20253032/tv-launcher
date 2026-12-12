@@ -44,17 +44,8 @@ import kotlinx.coroutines.launch
 
 // ---------------- Network ----------------
 
-data class WifiNet(val ssid: String, val bssid: String, val level: Int, val secure: Boolean, val security: String)
-
-/** Parses `cmd wifi list-scan-results`: "BSSID Frequency RSSI Age(sec) SSID Flags". */
-private fun parseScan(out: String): List<WifiNet> = out.lines().drop(1).mapNotNull { line ->
-    val m = Regex("""^\s*([0-9a-f:]{17})\s+(\d+)\s+(-?\d+)\s+\S+\s+(.*?)\s+(\[.*)$""").find(line) ?: return@mapNotNull null
-    val flags = m.groupValues[5]
-    val ssid = m.groupValues[4].trim()
-    if (ssid.isBlank()) return@mapNotNull null
-    val sec = when { "SAE" in flags -> "wpa3"; "WPA" in flags || "RSN" in flags -> "wpa2"; "WEP" in flags -> "wep"; else -> "open" }
-    WifiNet(ssid, m.groupValues[1], m.groupValues[3].toInt(), sec != "open", sec)
-}.sortedByDescending { it.level }.distinctBy { it.ssid }
+private typealias WifiNet = com.example.m3etvlauncher.core.Parsers.WifiNet
+private fun parseScan(out: String) = com.example.m3etvlauncher.core.Parsers.wifiScan(out)
 
 @Composable
 fun NetworkScreen(vm: LauncherViewModel) {
@@ -90,14 +81,14 @@ fun NetworkScreen(vm: LauncherViewModel) {
         nets.forEach { n ->
             item(key = n.bssid) {
                 SettingRow(n.ssid, "${signal(n.level)} ・ ${n.security.uppercase()}", if (n.secure) Icons.Rounded.Lock else Icons.Rounded.LockOpen) {
-                    if (n.secure) connectTo = n else vm.shell("cmd wifi connect-network '${n.ssid.replace("'", "")}' open", "${n.ssid} に接続")
+                    if (n.secure) connectTo = n else vm.shell("cmd wifi connect-network ${com.example.m3etvlauncher.core.Parsers.shQuote(n.ssid)} open", "${n.ssid} に接続")
                 }
             }
         }
         header("詳細")
         item { SettingRow("保存済みネットワークを削除", "すべての保存済み Wi-Fi を削除します", trailing = null) {
             vm.runShell {
-                val ids = ShizukuManager.tryExec("cmd wifi list-networks")?.out?.lines()?.drop(1)?.mapNotNull { it.trim().split(Regex("\\s+")).firstOrNull()?.toIntOrNull() }.orEmpty()
+                val ids = com.example.m3etvlauncher.core.Parsers.networkIds(ShizukuManager.tryExec("cmd wifi list-networks")?.out.orEmpty())
                 ids.forEach { ShizukuManager.tryExec("cmd wifi forget-network $it") }
                 "${ids.size} 件削除しました"
             }
@@ -106,7 +97,7 @@ fun NetworkScreen(vm: LauncherViewModel) {
     }
     connectTo?.let { n ->
         TextInputDialog("${n.ssid} のパスワード", label = "パスワード", password = true,
-            onConfirm = { pw -> vm.shell("cmd wifi connect-network '${n.ssid.replace("'", "")}' ${n.security} '${pw.replace("'", "'\\''")}'", "${n.ssid} に接続") },
+            onConfirm = { pw -> vm.shell("cmd wifi connect-network ${com.example.m3etvlauncher.core.Parsers.shQuote(n.ssid)} ${n.security} ${com.example.m3etvlauncher.core.Parsers.shQuote(pw)}", "${n.ssid} に接続") },
             onDismiss = { connectTo = null })
     }
     if (proxyDialog) TextInputDialog("プロキシ（host:port、空欄で解除）", proxy.value.value.orEmpty(), "host:port",

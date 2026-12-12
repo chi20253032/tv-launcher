@@ -21,8 +21,8 @@ data class TvNotification(
 )
 
 class NotificationService : NotificationListenerService() {
-    override fun onListenerConnected() { instance = this; refresh() }
-    override fun onListenerDisconnected() { instance = null; _items.value = emptyList() }
+    override fun onListenerConnected() { instance = this; _connected.value = true; refresh() }
+    override fun onListenerDisconnected() { instance = null; _connected.value = false; _items.value = emptyList() }
     override fun onNotificationPosted(sbn: StatusBarNotification?) = refresh()
     override fun onNotificationRemoved(sbn: StatusBarNotification?) = refresh()
 
@@ -50,7 +50,8 @@ class NotificationService : NotificationListenerService() {
         private var instance: NotificationService? = null
         private val _items = MutableStateFlow<List<TvNotification>>(emptyList())
         val items: StateFlow<List<TvNotification>> = _items.asStateFlow()
-        val connected get() = instance != null
+        private val _connected = MutableStateFlow(false)
+        val connected: StateFlow<Boolean> = _connected.asStateFlow()
         fun dismiss(key: String) { instance?.cancelNotification(key) }
         fun dismissAll() { instance?.cancelAllNotifications() }
     }

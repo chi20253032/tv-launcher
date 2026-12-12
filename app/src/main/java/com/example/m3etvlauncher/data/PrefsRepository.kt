@@ -27,7 +27,19 @@ data class Profile(
     val kids: Boolean = false,
     val allowed: Set<String> = emptySet(),   // kids mode: only these apps
     val avatar: Int = 0,
+    val dailyLimitMin: Int = 0,              // kids mode: 0 = unlimited
 )
+
+/** Home rows in display order; users can reorder and hide them. */
+enum class HomeRow(val label: String) {
+    WatchNext("続きを見る"), Favorites("お気に入り"), Trending("話題の作品"),
+    Channels("アプリのチャンネル"), TvApps("TV アプリ"), OtherApps("その他のアプリ"),
+}
+
+@Serializable
+data class RowSetting(val row: HomeRow, val visible: Boolean = true)
+
+enum class BackgroundMode(val label: String) { Banner("フォーカス中のアプリ"), Image("画像（URL）"), None("なし") }
 
 @Serializable
 data class WatchItem(val id: Int, val type: String, val title: String, val poster: String?)
@@ -61,7 +73,12 @@ data class Prefs(
     val screensaverLocalPhotos: Boolean = true,
     val volumeOverlay: Boolean = false,
     val previewVideos: Boolean = true,
+    val homeRows: List<RowSetting> = HomeRow.entries.map { RowSetting(it) },
+    val backgroundMode: BackgroundMode = BackgroundMode.Banner,
+    val backgroundUrl: String = "",
 ) {
+    /** Saved rows plus any rows added in newer versions. */
+    val rows: List<RowSetting> get() = homeRows + HomeRow.entries.filter { r -> homeRows.none { it.row == r } }.map { RowSetting(it) }
     val profile: Profile get() = profiles.firstOrNull { it.id == currentProfileId } ?: profiles.first()
 }
 

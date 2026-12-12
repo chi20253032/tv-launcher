@@ -27,6 +27,6 @@ class SystemSettings(private val prefs: PrefsRepository) {
 
     companion object {
         /** Single-quote for sh. */
-        fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
+        fun q(s: String) = Parsers.shQuote(s)
     }
 }

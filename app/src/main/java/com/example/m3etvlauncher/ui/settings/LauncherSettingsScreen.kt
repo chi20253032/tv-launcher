@@ -55,6 +55,9 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
     var tmdbDialog by remember { mutableStateOf(false) }
     var pinDialog by remember { mutableStateOf(false) }
     var urlDialog by remember { mutableStateOf(false) }
+    var bgDialog by remember { mutableStateOf(false) }
+    var bgUrlDialog by remember { mutableStateOf(false) }
+    var restoreConfirm by remember { mutableStateOf(false) }
     val ready = shizuku == ShizukuState.Ready
 
     SettingsPage("ランチャー設定", onBack = { vm.back() }, busy = busy, subtitle = log) {
@@ -84,6 +87,8 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
 
         header("見た目")
         item { SettingRow("テーマ", prefs.themeSeed.label, Icons.Rounded.Palette) { themeDialog = true } }
+        item { SettingRow("背景", prefs.backgroundMode.label + if (prefs.backgroundMode == com.example.m3etvlauncher.data.BackgroundMode.Image) "（${prefs.backgroundUrl.ifBlank { "未設定" }}）" else "") { bgDialog = true } }
+        item { SettingRow("ホームの並び", "行の並べ替えと表示・非表示") { vm.go(com.example.m3etvlauncher.core.Route.HomeLayout) } }
         item { SwitchRow("フォーカス時に動画プレビュー", checked = prefs.previewVideos) { v -> vm.updatePrefs { it.copy(previewVideos = v) } } }
 
         header("情報")
@@ -105,6 +110,12 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
 
         header("保護者向け")
         item { SettingRow("PIN", if (prefs.pin.isBlank()) "未設定（キッズプロフィールから出るときに使います）" else "設定済み", Icons.Rounded.Lock) { pinDialog = true } }
+
+        header("バックアップ")
+        item { SettingRow("設定をバックアップ", "ダウンロードフォルダに ${com.example.m3etvlauncher.core.Backup.FILE} を保存", trailing = null) {
+            vm.runShell { com.example.m3etvlauncher.core.Backup.export(ctx, prefs) }
+        } }
+        item { SettingRow("バックアップから復元", "プロフィール・お気に入り・テーマなどを読み込みます", trailing = null) { restoreConfirm = true } }
 
         header("その他")
         item { SettingRow("初回ガイドをもう一度表示", trailing = null) { vm.updatePrefs { it.copy(onboardingDone = false) }; vm.replace(com.example.m3etvlauncher.core.Route.Onboarding) } }
@@ -129,6 +140,20 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         onConfirm = { k -> vm.updatePrefs { it.copy(tmdbKey = k.trim()) } }, onDismiss = { tmdbDialog = false })
     if (pinDialog) TextInputDialog("新しい PIN（空欄で解除）", label = "4 桁以上", number = true, password = true,
         onConfirm = { p -> vm.updatePrefs { it.copy(pin = p) } }, onDismiss = { pinDialog = false })
+    if (bgDialog) ChoiceDialog("背景", com.example.m3etvlauncher.data.BackgroundMode.entries, prefs.backgroundMode, { it.label }, { m ->
+        vm.updatePrefs { it.copy(backgroundMode = m) }
+        if (m == com.example.m3etvlauncher.data.BackgroundMode.Image) bgUrlDialog = true
+    }, { bgDialog = false })
+    if (bgUrlDialog) TextInputDialog("背景画像の URL", prefs.backgroundUrl, "https://…", onConfirm = { u ->
+        vm.updatePrefs { it.copy(backgroundUrl = u.trim()) }
+    }, onDismiss = { bgUrlDialog = false })
+    if (restoreConfirm) ConfirmDialog("バックアップから復元しますか？", "今の設定は上書きされます。", "復元", onConfirm = {
+        vm.runShell {
+            val restored = com.example.m3etvlauncher.core.Backup.import(ctx)
+            App.instance.prefs.update { restored.copy(history = it.history, onboardingDone = true) }
+            "復元しました"
+        }
+    }, onDismiss = { restoreConfirm = false })
     if (urlDialog) TextInputDialog("写真の URL を追加", label = "https://…", onConfirm = { u ->
         if (u.startsWith("http")) vm.updatePrefs { it.copy(screensaverUrls = it.screensaverUrls + u.trim()) }
     }, onDismiss = { urlDialog = false })

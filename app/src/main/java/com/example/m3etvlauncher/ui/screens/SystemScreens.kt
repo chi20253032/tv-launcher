@@ -75,9 +75,10 @@ import kotlinx.coroutines.launch
 @Composable
 fun NotificationsScreen(vm: LauncherViewModel) {
     val items by NotificationService.items.collectAsStateWithLifecycle()
+    val connected by NotificationService.connected.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
-    SettingsPage("通知", onBack = { vm.back() }, subtitle = if (NotificationService.connected) "${items.size} 件" else "通知の読み取り権限がありません") {
-        if (!NotificationService.connected) item {
+    SettingsPage("通知", onBack = { vm.back() }, subtitle = if (connected) "${items.size} 件" else "通知の読み取り権限がありません") {
+        if (!connected) item {
             SettingRow("権限を付与", "Shizuku で通知へのアクセスを許可します", Icons.Rounded.Lock) {
                 vm.runShell { com.example.m3etvlauncher.core.Privileges.grantAll(ctx).joinToString("\n") { "${it.first}: ${if (it.second) "OK" else "失敗"}" } }
             }
@@ -134,12 +135,12 @@ fun QuickSettingsScreen(vm: LauncherViewModel) {
         onSelect = { SleepTimerReceiver.set(ctx, it) }, onDismiss = { timerDialog = false })
 }
 
-data class InputItem(val id: String, val label: String, val type: Int)
+data class InputItem(val id: String, val label: String, val type: Int, val passthrough: Boolean)
 
 private fun loadInputs(ctx: Context): List<InputItem> = runCatching {
     val tim = ctx.getSystemService(TvInputManager::class.java) ?: return emptyList()
     tim.tvInputList.filter { !it.isHidden(ctx) }.map {
-        InputItem(it.id, it.loadCustomLabel(ctx)?.toString() ?: it.loadLabel(ctx).toString(), it.type)
+        InputItem(it.id, it.loadCustomLabel(ctx)?.toString() ?: it.loadLabel(ctx).toString(), it.type, it.isPassthroughInput)
     }
 }.getOrDefault(emptyList())
 
@@ -154,7 +155,7 @@ fun InputsScreen(vm: LauncherViewModel) {
                     i.label,
                     when (i.type) { TvInputInfo.TYPE_HDMI -> "HDMI"; TvInputInfo.TYPE_TUNER -> "チューナー"; TvInputInfo.TYPE_COMPOSITE -> "コンポジット"; else -> "入力" },
                     if (i.type == TvInputInfo.TYPE_TUNER) Icons.Rounded.LiveTv else Icons.Rounded.SettingsInputHdmi,
-                ) { vm.go(Route.LiveTv(i.id)) }
+                ) { vm.go(Route.LiveTv(i.id, i.passthrough)) }
             }
         }
     }
@@ -162,7 +163,7 @@ fun InputsScreen(vm: LauncherViewModel) {
 
 /** Full-screen TvView tuned to a passthrough input or the tuner's channels; falls back to the system TV app. */
 @Composable
-fun LiveTvScreen(vm: LauncherViewModel, inputId: String) {
+fun LiveTvScreen(vm: LauncherViewModel, inputId: String, passthrough: Boolean) {
     val ctx = LocalContext.current
     var failed by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(Color.Black).focusable()) {
@@ -172,8 +173,8 @@ fun LiveTvScreen(vm: LauncherViewModel, inputId: String) {
                     override fun onConnectionFailed(inputId: String?) { failed = true }
                     override fun onDisconnected(inputId: String?) { failed = true }
                 })
-                val uri: Uri = if (inputId.contains("HDMI", true) || inputId.contains("hw", true))
-                    TvContract.buildChannelUriForPassthroughInput(inputId) else TvContract.buildChannelsUriForInput(inputId)
+                val uri: Uri = if (passthrough) TvContract.buildChannelUriForPassthroughInput(inputId)
+                else TvContract.buildChannelsUriForInput(inputId)
                 runCatching { tune(inputId, uri) }.onFailure { failed = true }
             }
         }, modifier = Modifier.fillMaxSize())
@@ -185,7 +186,8 @@ fun LiveTvScreen(vm: LauncherViewModel, inputId: String) {
     LaunchedEffect(failed) {
         if (failed) {
             delay(1200)
-            vm.launchIntent(Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(inputId)))
+            vm.launchIntent(Intent(Intent.ACTION_VIEW,
+                if (passthrough) TvContract.buildChannelUriForPassthroughInput(inputId) else TvContract.buildChannelsUriForInput(inputId)))
             vm.back()
         }
     }
@@ -221,6 +223,8 @@ fun ProfilesScreen(vm: LauncherViewModel) {
     var newDialog by remember { mutableStateOf<Boolean?>(null) }   // value = kids?
     var editAllowed by remember { mutableStateOf<Profile?>(null) }
     var deleteP by remember { mutableStateOf<Profile?>(null) }
+    var setPin by remember { mutableStateOf(false) }
+    var limitFor by remember { mutableStateOf<Profile?>(null) }
 
     fun switchTo(p: Profile) { vm.updatePrefs { it.copy(currentProfileId = p.id) }; vm.home() }
 
@@ -230,16 +234,19 @@ fun ProfilesScreen(vm: LauncherViewModel) {
                 SettingRow(p.name, if (p.kids) "キッズ ・ 許可したアプリ ${p.allowed.size} 個" else "通常", if (p.kids) Icons.Rounded.ChildCare else Icons.Rounded.Person,
                     trailing = if (p.id == prefs.currentProfileId) ({ Text("使用中", color = MaterialTheme.colorScheme.primary) }) else null) {
                     // leaving a kids profile requires the PIN
-                    if (prefs.profile.kids && prefs.pin.isNotBlank() && p.id != prefs.currentProfileId) pinFor = p else switchTo(p)
+                    if (prefs.profile.kids && p.id != prefs.currentProfileId && !p.kids) pinFor = p else switchTo(p)
                 }
             }
         }
         if (!prefs.profile.kids) {
             header("管理")
             item { SettingRow("プロフィールを追加", icon = Icons.Rounded.Add, trailing = null) { newDialog = false } }
-            item { SettingRow("キッズ用プロフィールを追加", icon = Icons.Rounded.ChildCare, trailing = null) { newDialog = true } }
+            item { SettingRow("キッズ用プロフィールを追加", if (prefs.pin.isBlank()) "先に保護者用の PIN を設定します" else null, Icons.Rounded.ChildCare, trailing = null) {
+                if (prefs.pin.isBlank()) setPin = true else newDialog = true
+            } }
             prefs.profiles.filter { it.kids }.forEach { p ->
                 item(key = "allow" + p.id) { SettingRow("「${p.name}」で使えるアプリ", icon = Icons.Rounded.Edit) { editAllowed = p } }
+                item(key = "limit" + p.id) { SettingRow("「${p.name}」の 1 日の利用時間", if (p.dailyLimitMin <= 0) "制限なし" else "${p.dailyLimitMin} 分", Icons.Rounded.Bedtime) { limitFor = p } }
             }
             prefs.profiles.filter { it.id != "default" }.forEach { p ->
                 item(key = "del" + p.id) { SettingRow("「${p.name}」を削除", icon = Icons.Rounded.Delete, trailing = null) { deleteP = p } }
@@ -255,6 +262,14 @@ fun ProfilesScreen(vm: LauncherViewModel) {
         TextInputDialog(if (kids) "キッズ用プロフィールの名前" else "プロフィールの名前", label = "名前",
             onConfirm = { name -> if (name.isNotBlank()) vm.updatePrefs { it.copy(profiles = it.profiles + Profile(name = name, kids = kids)) } },
             onDismiss = { newDialog = null })
+    }
+    if (setPin) TextInputDialog("保護者用の PIN（4 桁以上）", label = "PIN", number = true, password = true,
+        onConfirm = { pin -> if (pin.length >= 4) { vm.updatePrefs { it.copy(pin = pin) }; newDialog = true } },
+        onDismiss = { setPin = false })
+    limitFor?.let { p ->
+        ChoiceDialog("1 日の利用時間", listOf(0, 30, 60, 90, 120, 180), p.dailyLimitMin, { if (it == 0) "制限なし" else "$it 分" }, { m ->
+            vm.updatePrefs { pr -> pr.copy(profiles = pr.profiles.map { if (it.id == p.id) it.copy(dailyLimitMin = m) else it }) }
+        }, { limitFor = null })
     }
     deleteP?.let { p ->
         ConfirmDialog("「${p.name}」を削除しますか？", "お気に入りなどの設定も消えます。", "削除",

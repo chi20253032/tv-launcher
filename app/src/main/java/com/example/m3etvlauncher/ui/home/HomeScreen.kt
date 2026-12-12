@@ -77,6 +77,9 @@ import com.example.m3etvlauncher.LauncherViewModel
 import com.example.m3etvlauncher.core.App
 import com.example.m3etvlauncher.core.Route
 import com.example.m3etvlauncher.data.AppEntry
+import com.example.m3etvlauncher.data.BackgroundMode
+import com.example.m3etvlauncher.data.HomeRow
+import coil3.compose.AsyncImage
 import com.example.m3etvlauncher.data.TmdbItem
 import com.example.m3etvlauncher.service.NotificationService
 import com.example.m3etvlauncher.ui.components.ContextMenuDialog
@@ -99,17 +102,31 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
     val firstFocus = remember { FocusRequester() }
     val colors = MaterialTheme.colorScheme
     val prefs = ui.prefs
+    val firstPkg = prefs.rows.filter { it.visible }.firstNotNullOfOrNull { rs ->
+        when (rs.row) {
+            HomeRow.Favorites -> ui.favorites.firstOrNull()?.let { "f" + it.packageName }
+            HomeRow.TvApps -> ui.tvApps.firstOrNull()?.let { "tv" + it.packageName }
+            HomeRow.OtherApps -> ui.otherApps.firstOrNull()?.let { "o" + it.packageName }
+            else -> null
+        }
+    }
+    val kidsLocked by vm.kidsLocked.collectAsStateWithLifecycle()
     val trending by produceState<List<TmdbItem>>(emptyList(), prefs.tmdbKey) {
         if (prefs.tmdbKey.isNotBlank()) value = runCatching { App.instance.tmdb.trending(prefs.tmdbKey) }.getOrDefault(emptyList())
     }
 
     Box(Modifier.fillMaxSize().background(colors.surfaceContainerLowest)) {
         // Backdrop: blurred banner of the focused app (API 31+ blur), plus scrim.
-        Crossfade(focused?.banner, label = "backdrop") { b ->
-            if (b != null) Image(
-                b, null, contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().alpha(0.35f).let { if (Build.VERSION.SDK_INT >= 31) it.blur(60.dp) else it },
-            )
+        when (prefs.backgroundMode) {
+            BackgroundMode.Banner -> Crossfade(focused?.banner, label = "backdrop") { b ->
+                if (b != null) Image(
+                    b, null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().alpha(0.35f).let { if (Build.VERSION.SDK_INT >= 31) it.blur(60.dp) else it },
+                )
+            }
+            BackgroundMode.Image -> if (prefs.backgroundUrl.isNotBlank())
+                AsyncImage(prefs.backgroundUrl, null, Modifier.fillMaxSize().alpha(0.6f), contentScale = ContentScale.Crop)
+            BackgroundMode.None -> Unit
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, colors.surfaceContainerLowest.copy(alpha = 0.9f)))))
 
@@ -117,53 +134,58 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
             LoadingIndicator(Modifier.align(Alignment.Center).size(96.dp))
             return@Box
         }
+        if (kidsLocked) {
+            KidsLockedScreen(vm)
+            return@Box
+        }
 
         LazyColumn(contentPadding = PaddingValues(vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             item { TopBar(vm, onVoice) }
 
-            if (!prefs.profile.kids && watchNext.isNotEmpty()) row("続きを見る") {
-                items(watchNext, key = { "wn" + it.title + it.intentUri }) { p ->
-                    MediaCard(p.title, p.poster, onClick = { vm.launchIntent(App.instance.tv.intentFor(p)) },
-                        subtitle = p.description, previewVideo = p.previewVideo.takeIf { prefs.previewVideos })
-                }
-            }
-
-            if (ui.favorites.isNotEmpty()) row("お気に入り") {
-                items(ui.favorites, key = { "f" + it.packageName }) { app ->
-                    val mod = if (app == ui.favorites.first()) Modifier.focusRequester(firstFocus) else Modifier
-                    BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { vm.onAppFocused(app) }
-                }
-            }
-
-            if (!prefs.profile.kids && trending.isNotEmpty()) row("話題の作品") {
-                items(trending, key = { "t${it.id}" }) { t ->
-                    MediaCard(t.displayTitle, t.poster, width = 160.dp, height = 240.dp, subtitle = t.year,
-                        onClick = { vm.go(Route.Detail(t.mediaType ?: "movie", t.id)) })
-                }
-            }
-
-            if (!prefs.profile.kids) channels.forEach { ch ->
-                row(ch.name.ifBlank { ch.packageName }) {
-                    items(ch.programs, key = { "c${ch.id}" + it.title + it.intentUri }) { p ->
-                        MediaCard(p.title, p.poster, onClick = { vm.launchIntent(App.instance.tv.intentFor(p)) },
-                            subtitle = p.description, previewVideo = p.previewVideo.takeIf { prefs.previewVideos })
+            prefs.rows.filter { it.visible }.forEach { rs ->
+                when (rs.row) {
+                    HomeRow.WatchNext -> if (!prefs.profile.kids && watchNext.isNotEmpty()) row("続きを見る") {
+                        items(watchNext, key = { "wn" + it.title + it.intentUri }) { p ->
+                            MediaCard(p.title, p.poster, onClick = { vm.launchIntent(App.instance.tv.intentFor(p)) },
+                                subtitle = p.description, previewVideo = p.previewVideo.takeIf { prefs.previewVideos })
+                        }
+                    }
+                    HomeRow.Favorites -> if (ui.favorites.isNotEmpty()) row("お気に入り") {
+                        items(ui.favorites, key = { "f" + it.packageName }) { app ->
+                            val mod = if (firstPkg == "f" + app.packageName) Modifier.focusRequester(firstFocus) else Modifier
+                            BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { vm.onAppFocused(app) }
+                        }
+                    }
+                    HomeRow.Trending -> if (!prefs.profile.kids && trending.isNotEmpty()) row("話題の作品") {
+                        items(trending, key = { "t${it.id}" }) { t ->
+                            MediaCard(t.displayTitle, t.poster, width = 160.dp, height = 240.dp, subtitle = t.year,
+                                onClick = { vm.go(Route.Detail(t.mediaType ?: "movie", t.id)) })
+                        }
+                    }
+                    HomeRow.Channels -> if (!prefs.profile.kids) channels.forEach { ch ->
+                        row(ch.name.ifBlank { ch.packageName }) {
+                            items(ch.programs, key = { "c${ch.id}" + it.title + it.intentUri }) { p ->
+                                MediaCard(p.title, p.poster, onClick = { vm.launchIntent(App.instance.tv.intentFor(p)) },
+                                    subtitle = p.description, previewVideo = p.previewVideo.takeIf { prefs.previewVideos })
+                            }
+                        }
+                    }
+                    HomeRow.TvApps -> if (ui.tvApps.isNotEmpty()) row("TV アプリ") {
+                        items(ui.tvApps, key = { "tv" + it.packageName }) { app ->
+                            val mod = if (firstPkg == "tv" + app.packageName) Modifier.focusRequester(firstFocus) else Modifier
+                            BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { vm.onAppFocused(app) }
+                        }
+                    }
+                    HomeRow.OtherApps -> if (ui.otherApps.isNotEmpty()) row("その他のアプリ") {
+                        items(ui.otherApps, key = { "o" + it.packageName }) { app ->
+                            val mod = if (firstPkg == "o" + app.packageName) Modifier.focusRequester(firstFocus) else Modifier
+                            IconCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { vm.onAppFocused(app) }
+                        }
                     }
                 }
             }
-
-            if (ui.tvApps.isNotEmpty()) row("TV アプリ") {
-                items(ui.tvApps, key = { "tv" + it.packageName }) { app ->
-                    val mod = if (ui.favorites.isEmpty() && app == ui.tvApps.first()) Modifier.focusRequester(firstFocus) else Modifier
-                    BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { vm.onAppFocused(app) }
-                }
-            }
-            if (ui.otherApps.isNotEmpty()) row("その他のアプリ") {
-                items(ui.otherApps, key = { "o" + it.packageName }) { app ->
-                    IconCard(app, { vm.launch(app.packageName) }, { menuFor = app }) { vm.onAppFocused(app) }
-                }
-            }
         }
-        LaunchedEffect(Unit) { delay(100); runCatching { firstFocus.requestFocus() } }
+        LaunchedEffect(firstPkg) { delay(150); runCatching { firstFocus.requestFocus() } }
     }
 
     menuFor?.let { app -> AppMenu(vm, app, ui.prefs.profile.favorites.contains(app.packageName), ui.prefs.profile.kids) { menuFor = null } }
@@ -274,4 +296,24 @@ private fun TopIcon(icon: ImageVector, desc: String, badge: Int = 0, onClick: ()
         }
         if (focused) Text(desc, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
     }
+}
+
+@Composable
+private fun KidsLockedScreen(vm: LauncherViewModel) {
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val focus = remember { FocusRequester() }
+    Column(
+        Modifier.fillMaxSize().padding(64.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
+    ) {
+        Text("🌙", style = MaterialTheme.typography.displayLarge)
+        Text("今日はここまで", style = MaterialTheme.typography.displaySmall)
+        Text("${ui.prefs.profile.name} の今日の利用時間（${ui.prefs.profile.dailyLimitMin} 分）が終わりました。",
+            style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        androidx.compose.material3.Button(onClick = { vm.go(Route.Profiles) }, modifier = Modifier.focusRequester(focus)) {
+            Text("プロフィールを切り替える（PIN）")
+        }
+    }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 }

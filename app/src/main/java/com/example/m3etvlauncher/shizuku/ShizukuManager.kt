@@ -92,8 +92,14 @@ object ShizukuManager {
     suspend fun tryExec(command: String): ShellResult? =
         runCatching { exec(command) }.getOrNull()
 
-    suspend fun setLocales(tags: String): String = withContext(Dispatchers.IO) { obtain().setLocales(tags) }
-    suspend fun setTimeZone(id: String): String = withContext(Dispatchers.IO) { obtain().setTimeZone(id) }
+    suspend fun setLocales(tags: String): String = guarded { obtain().setLocales(tags) }
+    suspend fun setTimeZone(id: String): String = guarded { obtain().setTimeZone(id) }
+
+    /** Runs a binder call; returns an error message instead of throwing. */
+    private suspend fun guarded(block: suspend () -> String): String = withContext(Dispatchers.IO) {
+        if (state.value != ShizukuState.Ready) return@withContext "Shizuku が使えません"
+        runCatching { block() }.getOrElse { it.message ?: it.toString() }
+    }
 
     val ready: Boolean get() = state.value == ShizukuState.Ready
 }
