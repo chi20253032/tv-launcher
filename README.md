@@ -39,7 +39,7 @@ adb shell pm enable com.google.android.tvlauncher           # Android TV
 - launcherx 無効化でおすすめ・一部設定導線が消える場合があります。
 
 ## リリース
-`v1.2.3` のようなタグを push すると、Actions がリリース APK をビルドして GitHub Releases に添付します。
+`v1.2.3` のようなタグを push するか、Actions の Release ワークフローを手動実行して version を入力すると、Actions がリリース APK をビルドして GitHub Releases に添付します。
 ```
 git tag v1.0.0 && git push origin v1.0.0
 ```
