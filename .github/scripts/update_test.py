@@ -171,6 +171,7 @@ steps = [
 ]
 done = False
 seen = []
+add_taps = 0
 for i in range(45):
     if info()["version"] == latest_ver:
         done = True
@@ -181,11 +182,19 @@ for i in range(45):
         print(f"[obtainium {i}] {labels[:50]}", flush=True)
         shot(f"obtainium_{i:02d}")
         seen = labels
+    # Every "Add" tap costs GitHub API requests from the shared runner IP; on failure (e.g. rate
+    # limit) wait instead of hammering.
+    if find(ns, r"(Add|ADD|追加)") and add_taps >= 1:
+        if add_taps >= 4:
+            break
+        print(f"[obtainium {i}] Add did not go through; waiting 90s before retrying", flush=True)
+        time.sleep(90)
     pressed = False
     for p in steps:
         n = find([x for x in ns if x[3] or x[2] != PKG], p)
         if n:
             print(f"[obtainium {i}] tap '{n[0]}' ({n[2]})", flush=True)
+            if re.fullmatch(r"(Add|ADD|追加)", n[0]): add_taps += 1
             tap(n[1]); pressed = True
             break
     if not pressed:
