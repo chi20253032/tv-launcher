@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher.ui.home
 
+import com.example.m3etvlauncher.ui.components.requestWhenReady
 import android.os.Build
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
@@ -200,7 +201,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
             repeat(20) {
                 delay(100)
                 if (vm.focusedApp.value != null) return@LaunchedEffect
-                runCatching { firstFocus.requestFocus() }
+                firstFocus.requestWhenReady(attempts = 3)
             }
         }
     }
@@ -333,5 +334,5 @@ private fun KidsLockedScreen(vm: LauncherViewModel) {
             Text("プロフィールを切り替える（PIN）")
         }
     }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { focus.requestWhenReady() }
 }

@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher.ui.screens
 
+import com.example.m3etvlauncher.ui.components.requestWhenReady
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
@@ -318,6 +319,6 @@ fun PowerMenuScreen(vm: LauncherViewModel) {
         item { SettingRow("スリープタイマー", icon = Icons.Rounded.Bedtime) { vm.go(Route.QuickSettings) } }
     }
     confirm?.let { (title, cmd) -> ConfirmDialog(title, "Shizuku で実行します。", onConfirm = { vm.shell(cmd) }, onDismiss = { confirm = null }) }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { focus.requestWhenReady() }
 }
 

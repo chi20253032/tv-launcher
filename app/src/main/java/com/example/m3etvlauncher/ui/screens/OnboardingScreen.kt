@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher.ui.screens
 
+import com.example.m3etvlauncher.ui.components.requestWhenReady
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -90,5 +91,5 @@ fun OnboardingScreen(vm: LauncherViewModel) {
             }
         }
     }
-    LaunchedEffect(step) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(step) { focus.requestWhenReady() }
 }

@@ -48,5 +48,5 @@ fun ContextMenuDialog(title: String, actions: List<MenuAction>, onDismiss: () ->
         },
         confirmButton = {},
     )
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    LaunchedEffect(Unit) { first.requestWhenReady() }
 }

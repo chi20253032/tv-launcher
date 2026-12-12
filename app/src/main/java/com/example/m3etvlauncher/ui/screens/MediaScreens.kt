@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher.ui.screens
 
+import com.example.m3etvlauncher.ui.components.requestWhenReady
 import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -129,7 +130,7 @@ fun SearchScreen(vm: LauncherViewModel, initialQuery: String, onVoice: () -> Uni
             }
         }
     }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { focus.requestWhenReady() }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -154,7 +155,7 @@ fun DetailScreen(vm: LauncherViewModel, type: String, id: Int) {
                 Text("作品情報を読み込めませんでした", style = MaterialTheme.typography.headlineSmall)
                 Text(error.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onClick = { vm.back() }, modifier = Modifier.focusRequester(focus)) { Text("戻る") }
-                LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+                LaunchedEffect(Unit) { focus.requestWhenReady() }
             }
             return@Box
         }
@@ -196,7 +197,7 @@ fun DetailScreen(vm: LauncherViewModel, type: String, id: Int) {
                 Text("データ提供: TMDB", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
             }
         }
-        LaunchedEffect(t) { delay(100); runCatching { focus.requestFocus() } }
+        LaunchedEffect(t) { delay(100); focus.requestWhenReady() }
     }
 }
 

@@ -23,3 +23,15 @@ fun Modifier.focusScale(progress: Float, max: Float = 1.1f) = graphicsLayer {
     scaleX = s; scaleY = s
     shadowElevation = 24f * progress
 }
+
+/**
+ * Requests focus once the target is laid out. A request made in the first composition can run
+ * before lazy lists have placed any children and then silently fails; retry over a few frames.
+ */
+suspend fun androidx.compose.ui.focus.FocusRequester.requestWhenReady(attempts: Int = 30) {
+    repeat(attempts) {
+        androidx.compose.runtime.withFrameNanos { }
+        if (runCatching { requestFocus() }.getOrDefault(false)) return
+        kotlinx.coroutines.delay(50)
+    }
+}

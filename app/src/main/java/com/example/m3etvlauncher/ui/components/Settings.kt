@@ -88,7 +88,7 @@ fun SettingsPage(
             )
         }
     }
-    LaunchedEffect(Unit) { runCatching { firstFocus.requestFocus() } }
+    LaunchedEffect(Unit) { firstFocus.requestWhenReady() }
 }
 
 fun LazyListScope.header(text: String) = item(key = "h_$text") {
@@ -177,7 +177,7 @@ fun <T> ChoiceDialog(title: String, options: List<T>, selected: T?, label: (T) -
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("閉じる") } },
     )
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    LaunchedEffect(Unit) { first.requestWhenReady() }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -204,7 +204,7 @@ fun TextInputDialog(
         confirmButton = { Button(onClick = { onConfirm(text); onDismiss() }, shapes = ButtonDefaults.shapes()) { Text("OK") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("キャンセル") } },
     )
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { focus.requestWhenReady() }
 }
 
 @Composable
