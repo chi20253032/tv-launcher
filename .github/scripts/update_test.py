@@ -8,6 +8,7 @@ PKG = "com.example.m3etvlauncher"
 OBT = "dev.imranr.obtainium"
 REPO = "https://github.com/chi20253032/tv-launcher"
 prev_apk, latest_apk, prev_ver, latest_ver, obtainium_apk = sys.argv[1:6]
+older_apk, older_ver = (sys.argv[6], sys.argv[7]) if len(sys.argv) > 7 else (None, None)
 failures = []
 
 
@@ -147,6 +148,21 @@ else:
     check_after("adb", before)
     if cert() != cert_before:
         failures.append("adb: signing certificate changed")
+
+# ---------------- (c) two versions back ----------------
+import os
+if older_apk and os.path.exists(older_apk) and older_ver:
+    print(f"== (c) {older_ver} -> {latest_ver} with adb install -r ==", flush=True)
+    adb("uninstall", PKG)
+    print(adb("install", older_apk), flush=True)
+    onboard()
+    before = info()
+    r = adb("install", "-r", latest_apk)
+    print(r, flush=True)
+    if "Success" not in r:
+        failures.append(f"older: adb install -r failed: {r.strip()}")
+    else:
+        check_after("older", before)
 
 # ---------------- (b) Obtainium ----------------
 print("== (b) Obtainium ==", flush=True)

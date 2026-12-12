@@ -32,10 +32,12 @@ jobs:
           tags=$(gh api "repos/${{ github.repository }}/releases?per_page=10" --jq '[.[] | select(.draft|not) | .tag_name] | .[]')
           LATEST=${IN_LATEST:-$(echo "$tags" | sed -n 1p | sed 's/^v//')}
           PREV=${IN_PREV:-$(echo "$tags" | sed -n 2p | sed 's/^v//')}
-          echo "PREV=$PREV" >> "$GITHUB_ENV"; echo "LATEST=$LATEST" >> "$GITHUB_ENV"
+          OLDER=$(echo "$tags" | sed -n 3p | sed 's/^v//')
+          echo "PREV=$PREV" >> "$GITHUB_ENV"; echo "LATEST=$LATEST" >> "$GITHUB_ENV"; echo "OLDER=$OLDER" >> "$GITHUB_ENV"
           mkdir -p apks
           gh release download "v$PREV" -R ${{ github.repository }} -p '*.apk' -O apks/prev.apk
           gh release download "v$LATEST" -R ${{ github.repository }} -p '*.apk' -O apks/latest.apk
+          [ -n "$OLDER" ] && gh release download "v$OLDER" -R ${{ github.repository }} -p '*.apk' -O apks/older.apk || true
           gh release download -R ImranR98/Obtainium -p '*x86_64*.apk' -D obt || true
           ls obt; cp "$(ls obt/*.apk | grep -v -i fdroid | head -1)" apks/obtainium.apk
           ls -la apks
@@ -56,7 +58,7 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python3 .github/scripts/update_test.py apks/prev.apk apks/latest.apk "$PREV" "$LATEST" apks/obtainium.apk > update.log 2>&1 || touch failed
+          script: python3 .github/scripts/update_test.py apks/prev.apk apks/latest.apk "$PREV" "$LATEST" apks/obtainium.apk apks/older.apk "$OLDER" > update.log 2>&1 || touch failed
 
       - name: Results
         if: always()
