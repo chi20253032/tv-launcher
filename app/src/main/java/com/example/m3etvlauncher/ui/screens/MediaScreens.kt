@@ -82,11 +82,11 @@ fun SearchScreen(vm: LauncherViewModel, initialQuery: String, onVoice: () -> Uni
     }
     var media by remember { mutableStateOf<List<TmdbItem>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
-    LaunchedEffect(q, ui.prefs.tmdbKey) {
+    LaunchedEffect(q, ui.prefs.effectiveTmdbKey) {
         media = emptyList()
-        if (q.length < 2 || ui.prefs.tmdbKey.isBlank() || ui.prefs.profile.kids) return@LaunchedEffect
+        if (q.length < 2 || ui.prefs.effectiveTmdbKey.isBlank() || ui.prefs.profile.kids) return@LaunchedEffect
         delay(400); loading = true
-        media = runCatching { App.instance.tmdb.search(ui.prefs.tmdbKey, q) }.getOrDefault(emptyList())
+        media = runCatching { App.instance.tmdb.search(ui.prefs.effectiveTmdbKey, q) }.getOrDefault(emptyList())
         loading = false
     }
 
@@ -115,7 +115,7 @@ fun SearchScreen(vm: LauncherViewModel, initialQuery: String, onVoice: () -> Uni
             if (media.isNotEmpty()) item {
                 Text("映画・番組", style = MaterialTheme.typography.titleLarge)
                 LazyRow(contentPadding = PaddingValues(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    items(media, key = { "m${it.id}" }) { t ->
+                    items(media, key = { "m${it.mediaType}${it.id}" }) { t ->
                         MediaCard(t.displayTitle, t.poster, width = 160.dp, height = 240.dp, subtitle = t.year,
                             onClick = { vm.go(Route.Detail(t.mediaType ?: "movie", t.id)) })
                     }
@@ -123,7 +123,7 @@ fun SearchScreen(vm: LauncherViewModel, initialQuery: String, onVoice: () -> Uni
             }
             if (q.isNotBlank() && apps.isEmpty() && media.isEmpty() && !loading) item {
                 Text(
-                    if (ui.prefs.tmdbKey.isBlank()) "アプリが見つかりません。映画・番組の検索は TMDB の API キーを設定すると使えます。"
+                    if (ui.prefs.effectiveTmdbKey.isBlank()) "アプリが見つかりません。映画・番組の検索は TMDB の API キーを設定すると使えます。"
                     else "見つかりませんでした", color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -136,16 +136,28 @@ fun SearchScreen(vm: LauncherViewModel, initialQuery: String, onVoice: () -> Uni
 @Composable
 fun DetailScreen(vm: LauncherViewModel, type: String, id: Int) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    val key = ui.prefs.tmdbKey
-    val item by produceState<TmdbItem?>(null, id) { value = runCatching { App.instance.tmdb.details(key, type, id) }.getOrNull() }
+    val key = ui.prefs.effectiveTmdbKey
+    var error by remember { mutableStateOf<String?>(null) }
+    val item by produceState<TmdbItem?>(null, id) {
+        value = runCatching { App.instance.tmdb.details(key, type, id) }.onFailure { error = it.message ?: "読み込めませんでした" }.getOrNull()
+    }
     val providers by produceState(CountryProviders(), id) { value = runCatching { App.instance.tmdb.providers(key, type, id) }.getOrDefault(CountryProviders()) }
-    val inList = ui.prefs.watchlist.any { it.id == id }
+    val inList = ui.prefs.watchlist.any { it.id == id && it.type == type }
     val focus = remember { FocusRequester() }
     val installed = remember(ui.all) { ui.all.map { it.packageName }.toSet() }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
         val t = item
-        if (t == null) { LoadingIndicator(Modifier.align(Alignment.Center).size(96.dp)); return@Box }
+        if (t == null) {
+            if (error == null) LoadingIndicator(Modifier.align(Alignment.Center).size(96.dp))
+            else Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text("作品情報を読み込めませんでした", style = MaterialTheme.typography.headlineSmall)
+                Text(error.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onClick = { vm.back() }, modifier = Modifier.focusRequester(focus)) { Text("戻る") }
+                LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+            }
+            return@Box
+        }
         t.backdrop?.let { AsyncImage(it, null, Modifier.fillMaxSize().alpha(0.5f), contentScale = ContentScale.Crop) }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.surfaceContainerLowest, Color.Transparent))))
         Row(Modifier.padding(64.dp), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
@@ -169,7 +181,7 @@ fun DetailScreen(vm: LauncherViewModel, type: String, id: Int) {
                     FilledTonalButton(
                         onClick = {
                             vm.updatePrefs { p ->
-                                p.copy(watchlist = if (inList) p.watchlist.filter { it.id != id } else p.watchlist + WatchItem(id, type, t.displayTitle, t.poster))
+                                p.copy(watchlist = if (inList) p.watchlist.filter { !(it.id == id && it.type == type) } else p.watchlist + WatchItem(id, type, t.displayTitle, t.poster))
                             }
                         },
                         shapes = ButtonDefaults.shapes(),

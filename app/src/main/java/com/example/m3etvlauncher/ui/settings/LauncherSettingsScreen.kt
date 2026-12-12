@@ -67,7 +67,11 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
                 when (shizuku) { ShizukuState.NotRunning -> "Shizuku が起動していません"; ShizukuState.NoPermission -> "Shizuku の権限が必要です"; ShizukuState.Ready -> "Shizuku 接続済み" },
                 when (shizuku) { ShizukuState.NotRunning -> "Shizuku アプリでサービスを開始してから、ここを選択"; ShizukuState.NoPermission -> "選択して許可"; ShizukuState.Ready -> "システム操作が使えます" },
                 Icons.Rounded.Security, trailing = null,
-            ) { if (shizuku == ShizukuState.NoPermission) ShizukuManager.requestPermission() else ShizukuManager.refresh() }
+            ) {
+                if (shizuku == ShizukuState.NoPermission) {
+                    if (!ShizukuManager.requestPermission()) vm.runShell { "Shizuku で拒否されています。Shizuku アプリの「認可済みアプリ」で M3E Launcher を許可してください" }
+                } else ShizukuManager.refresh()
+            }
         }
         item { SettingRow("権限をまとめて付与", "通知・使用状況・Bluetooth・マイク・写真・番組情報", Icons.Rounded.Key, enabled = ready, trailing = null) {
             vm.runShell { Privileges.grantAll(ctx).joinToString("\n") { "${it.first}: ${if (it.second) "OK" else "失敗"}" } }

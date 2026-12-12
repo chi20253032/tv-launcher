@@ -15,6 +15,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
@@ -120,7 +121,7 @@ fun QuickSettingsScreen(vm: LauncherViewModel) {
         item {
             val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).toFloat()
             SliderRow("音量", am.getStreamVolume(AudioManager.STREAM_MUSIC).toFloat(), 0f..max, (max - 1).toInt().coerceAtLeast(0), { it.toInt().toString() }) {
-                am.setStreamVolume(AudioManager.STREAM_MUSIC, it.toInt(), 0)
+                runCatching { am.setStreamVolume(AudioManager.STREAM_MUSIC, it.toInt(), 0) }
             }
         }
         item { SwitchRow("Wi-Fi", checked = wifi, icon = Icons.Rounded.Wifi) { v -> wifi = v; scope.launch { ShizukuManager.tryExec("cmd wifi set-wifi-enabled ${if (v) "enabled" else "disabled"}") } } }
@@ -202,7 +203,7 @@ fun RecentsScreen(vm: LauncherViewModel) {
         list?.forEach { a ->
             item(key = a.packageName) {
                 SettingRow(a.label, a.packageName, trailing = {
-                    androidx.compose.foundation.Image(a.icon, null, Modifier.padding(0.dp))
+                    androidx.compose.foundation.Image(a.icon, null, Modifier.size(40.dp))
                 }) { vm.launch(a.packageName) }
             }
         }

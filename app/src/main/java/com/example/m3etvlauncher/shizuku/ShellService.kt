@@ -14,6 +14,8 @@ import kotlin.system.exitProcess
 @Keep
 class ShellService : IShellService.Stub() {
 
+    private companion object { const val TIMEOUT_SEC = 60L }
+
     override fun destroy() {
         exitProcess(0)
     }
@@ -21,11 +23,15 @@ class ShellService : IShellService.Stub() {
     override fun exec(command: String): String {
         val process = ProcessBuilder("sh", "-c", command).start()
         var err = ""
+        var out = ""
         val errThread = thread { err = process.errorStream.bufferedReader().readText() }
-        val out = process.inputStream.bufferedReader().readText()
-        errThread.join()
-        val code = process.waitFor()
-        return "$code\u0000${out.trimEnd()}\u0000${err.trimEnd()}"
+        val outThread = thread { out = process.inputStream.bufferedReader().readText() }
+        if (!process.waitFor(TIMEOUT_SEC, java.util.concurrent.TimeUnit.SECONDS)) {
+            process.destroyForcibly()
+            return "124\u0000\u0000timed out after ${TIMEOUT_SEC}s"
+        }
+        outThread.join(2000); errThread.join(2000)
+        return "${process.exitValue()}\u0000${out.trimEnd()}\u0000${err.trimEnd()}"
     }
 
     override fun setLocales(tags: String): String = runCatching {

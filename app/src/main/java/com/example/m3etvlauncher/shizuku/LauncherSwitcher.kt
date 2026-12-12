@@ -30,7 +30,7 @@ object LauncherSwitcher {
         val handlers = pm.queryIntentActivities(intent, PackageManager.MATCH_ALL)
             .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
         val installedKnown = KNOWN_STOCK.mapNotNull { pkg ->
-            runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull()
+            runCatching { pm.getApplicationInfo(pkg, ANY_STATE) }.getOrNull()
                 ?.let { pkg to pm.getApplicationLabel(it).toString() }
         }
         return (handlers + installedKnown)
@@ -40,8 +40,15 @@ object LauncherSwitcher {
             .sortedByDescending { it.known }
     }
 
+    /** Include disabled packages in lookups. */
+    const val ANY_STATE = PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_DISABLED_UNTIL_USED_COMPONENTS
+
     fun isEnabled(context: Context, pkg: String): Boolean = runCatching {
-        context.packageManager.getApplicationInfo(pkg, 0).enabled
+        val pm = context.packageManager
+        pm.getApplicationInfo(pkg, ANY_STATE).enabled &&
+            pm.getApplicationEnabledSetting(pkg).let {
+                it == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT || it == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            }
     }.getOrDefault(false)
 
     suspend fun setAsDefaultHome(context: Context): ShellResult {

@@ -80,6 +80,9 @@ data class Prefs(
     /** Saved rows plus any rows added in newer versions. */
     val rows: List<RowSetting> get() = homeRows + HomeRow.entries.filter { r -> homeRows.none { it.row == r } }.map { RowSetting(it) }
     val profile: Profile get() = profiles.firstOrNull { it.id == currentProfileId } ?: profiles.first()
+
+    /** User-entered key, else the one baked in at build time (TMDB_API_KEY secret). */
+    val effectiveTmdbKey: String get() = tmdbKey.ifBlank { com.example.m3etvlauncher.BuildConfig.TMDB_API_KEY }
 }
 
 class PrefsRepository(private val context: Context) {

@@ -70,10 +70,12 @@ fun AppsScreen(vm: LauncherViewModel) {
     val disabled by produceState<List<String>>(emptyList()) {
         value = ShizukuManager.tryExec("pm list packages -d")?.out?.lines()?.map { it.removePrefix("package:").trim() }?.filter { it.isNotBlank() }.orEmpty()
     }
-    val system = remember(showSystem) {
-        if (!showSystem) emptyList() else ctx.packageManager.getInstalledApplications(0)
-            .filter { it.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0 }
-            .map { it.packageName to ctx.packageManager.getApplicationLabel(it).toString() }.sortedBy { it.second }
+    val system by produceState<List<Pair<String, String>>>(emptyList(), showSystem) {
+        value = if (!showSystem) emptyList() else withContext(Dispatchers.IO) {
+            ctx.packageManager.getInstalledApplications(0)
+                .filter { it.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0 }
+                .map { it.packageName to ctx.packageManager.getApplicationLabel(it).toString() }.sortedBy { it.second }
+        }
     }
     SettingsPage("アプリ", onBack = { vm.back() }, subtitle = "${ui.all.size} 個のアプリ") {
         ui.all.forEach { a ->
@@ -101,7 +103,7 @@ data class AppDetails(
 private suspend fun loadDetails(ctx: Context, pkg: String): AppDetails? = withContext(Dispatchers.IO) {
     runCatching {
         val pm = ctx.packageManager
-        val pi: PackageInfo = pm.getPackageInfo(pkg, PackageManager.GET_PERMISSIONS)
+        val pi: PackageInfo = pm.getPackageInfo(pkg, PackageManager.GET_PERMISSIONS or com.example.m3etvlauncher.shizuku.LauncherSwitcher.ANY_STATE)
         val ai = pi.applicationInfo!!
         val stats = runCatching {
             ctx.getSystemService(StorageStatsManager::class.java).queryStatsForPackage(StorageManager.UUID_DEFAULT, pkg, android.os.Process.myUserHandle())
@@ -124,21 +126,27 @@ private suspend fun loadDetails(ctx: Context, pkg: String): AppDetails? = withCo
 fun AppInfoScreen(vm: LauncherViewModel, pkg: String) {
     val ctx = LocalContext.current
     var reload by remember { mutableIntStateOf(0) }
-    val d by produceState<AppDetails?>(null, reload) { value = loadDetails(ctx, pkg) }
+    var notFound by remember { mutableStateOf(false) }
+    val d by produceState<AppDetails?>(null, reload) { value = loadDetails(ctx, pkg).also { notFound = it == null } }
     var confirm by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     val log by vm.log.collectAsStateWithLifecycle()
     LaunchedEffect(log) { reload++ }
     val df = remember { DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.JAPAN) }
     fun size(b: Long) = Formatter.formatShortFileSize(ctx, b)
 
-    SettingsPage(d?.label ?: pkg, onBack = { vm.back() }, busy = d == null,
-        subtitle = d?.let { "$pkg\nバージョン ${it.version}\nインストール ${df.format(Date(it.installed))} ・ 更新 ${df.format(Date(it.updated))}" }) {
-        val info = d ?: return@SettingsPage
+    SettingsPage(d?.label ?: pkg, onBack = { vm.back() }, busy = d == null && !notFound,
+        subtitle = if (notFound) "このアプリは見つかりません（アンインストール済みの可能性があります）" else d?.let { "$pkg\nバージョン ${it.version}\nインストール ${df.format(Date(it.installed))} ・ 更新 ${df.format(Date(it.updated))}" }) {
+        val info = d ?: run {
+            if (notFound) item { SettingRow("戻る", trailing = null) { vm.back() } }
+            return@SettingsPage
+        }
         item { SettingRow("開く", icon = Icons.Rounded.PlayArrow, trailing = null) { vm.launch(pkg) } }
         item { SettingRow("強制停止", icon = Icons.Rounded.StopCircle, trailing = null) { vm.shell("am force-stop $pkg", "強制停止") } }
         header("ストレージ")
         item { SettingRow("アプリ ${size(info.appBytes)} ・ データ ${size(info.dataBytes)} ・ キャッシュ ${size(info.cacheBytes)}", trailing = null, enabled = false) {} }
-        item { SettingRow("キャッシュを削除", icon = Icons.Rounded.CleaningServices, trailing = null) { vm.shell("pm clear --cache-only $pkg", "キャッシュ削除") } }
+        item { SettingRow("キャッシュを削除", icon = Icons.Rounded.CleaningServices, trailing = null) {
+            vm.shell("pm clear --cache-only $pkg 2>/dev/null || pm trim-caches 999G", "キャッシュ削除")
+        } }
         item { SettingRow("データを削除", "ログイン情報や設定も消えます", Icons.Rounded.DeleteForever, trailing = null) { confirm = Triple("データを削除しますか？", "pm clear $pkg", "データ削除") } }
         if (info.permissions.isNotEmpty()) header("権限")
         info.permissions.forEach { (perm, granted) ->

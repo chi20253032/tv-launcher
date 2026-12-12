@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -67,6 +68,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -99,6 +101,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
     val channels by vm.channels.collectAsStateWithLifecycle()
     val focused by vm.focusedApp.collectAsStateWithLifecycle()
     var menuFor by remember { mutableStateOf<AppEntry?>(null) }
+    var homeHasFocus by remember { mutableStateOf(false) }
     val firstFocus = remember { FocusRequester() }
     val colors = MaterialTheme.colorScheme
     val prefs = ui.prefs
@@ -111,8 +114,8 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
         }
     }
     val kidsLocked by vm.kidsLocked.collectAsStateWithLifecycle()
-    val trending by produceState<List<TmdbItem>>(emptyList(), prefs.tmdbKey) {
-        if (prefs.tmdbKey.isNotBlank()) value = runCatching { App.instance.tmdb.trending(prefs.tmdbKey) }.getOrDefault(emptyList())
+    val trending by produceState<List<TmdbItem>>(emptyList(), prefs.effectiveTmdbKey) {
+        if (prefs.effectiveTmdbKey.isNotBlank()) value = runCatching { App.instance.tmdb.trending(prefs.effectiveTmdbKey) }.getOrDefault(emptyList())
     }
 
     Box(Modifier.fillMaxSize().background(colors.surfaceContainerLowest)) {
@@ -139,44 +142,47 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
             return@Box
         }
 
-        LazyColumn(contentPadding = PaddingValues(vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        LazyColumn(
+            contentPadding = PaddingValues(vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(24.dp),
+            modifier = Modifier.onFocusChanged { homeHasFocus = it.hasFocus },
+        ) {
             item { TopBar(vm, onVoice) }
 
             prefs.rows.filter { it.visible }.forEach { rs ->
                 when (rs.row) {
-                    HomeRow.WatchNext -> if (!prefs.profile.kids && watchNext.isNotEmpty()) row("続きを見る") {
-                        items(watchNext, key = { "wn" + it.title + it.intentUri }) { p ->
+                    HomeRow.WatchNext -> if (!prefs.profile.kids && watchNext.isNotEmpty()) row("続きを見る", "wn") {
+                        itemsIndexed(watchNext, key = { i, _ -> "wn$i" }) { _, p ->
                             MediaCard(p.title, p.poster, onClick = { vm.launchIntent(App.instance.tv.intentFor(p)) },
                                 subtitle = p.description, previewVideo = p.previewVideo.takeIf { prefs.previewVideos })
                         }
                     }
-                    HomeRow.Favorites -> if (ui.favorites.isNotEmpty()) row("お気に入り") {
+                    HomeRow.Favorites -> if (ui.favorites.isNotEmpty()) row("お気に入り", "fav") {
                         items(ui.favorites, key = { "f" + it.packageName }) { app ->
                             val mod = if (firstPkg == "f" + app.packageName) Modifier.focusRequester(firstFocus) else Modifier
                             BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { vm.onAppFocused(app) }
                         }
                     }
-                    HomeRow.Trending -> if (!prefs.profile.kids && trending.isNotEmpty()) row("話題の作品") {
-                        items(trending, key = { "t${it.id}" }) { t ->
+                    HomeRow.Trending -> if (!prefs.profile.kids && trending.isNotEmpty()) row("話題の作品", "trend") {
+                        items(trending, key = { "t${it.mediaType}${it.id}" }) { t ->
                             MediaCard(t.displayTitle, t.poster, width = 160.dp, height = 240.dp, subtitle = t.year,
                                 onClick = { vm.go(Route.Detail(t.mediaType ?: "movie", t.id)) })
                         }
                     }
                     HomeRow.Channels -> if (!prefs.profile.kids) channels.forEach { ch ->
-                        row(ch.name.ifBlank { ch.packageName }) {
-                            items(ch.programs, key = { "c${ch.id}" + it.title + it.intentUri }) { p ->
+                        row(ch.name.ifBlank { ch.packageName }, "ch${ch.id}") {
+                            itemsIndexed(ch.programs, key = { i, _ -> "c${ch.id}_$i" }) { _, p ->
                                 MediaCard(p.title, p.poster, onClick = { vm.launchIntent(App.instance.tv.intentFor(p)) },
                                     subtitle = p.description, previewVideo = p.previewVideo.takeIf { prefs.previewVideos })
                             }
                         }
                     }
-                    HomeRow.TvApps -> if (ui.tvApps.isNotEmpty()) row("TV アプリ") {
+                    HomeRow.TvApps -> if (ui.tvApps.isNotEmpty()) row("TV アプリ", "tv") {
                         items(ui.tvApps, key = { "tv" + it.packageName }) { app ->
                             val mod = if (firstPkg == "tv" + app.packageName) Modifier.focusRequester(firstFocus) else Modifier
                             BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { vm.onAppFocused(app) }
                         }
                     }
-                    HomeRow.OtherApps -> if (ui.otherApps.isNotEmpty()) row("その他のアプリ") {
+                    HomeRow.OtherApps -> if (ui.otherApps.isNotEmpty()) row("その他のアプリ", "other") {
                         items(ui.otherApps, key = { "o" + it.packageName }) { app ->
                             val mod = if (firstPkg == "o" + app.packageName) Modifier.focusRequester(firstFocus) else Modifier
                             IconCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { vm.onAppFocused(app) }
@@ -186,8 +192,10 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
             }
         }
         val windowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
-        LaunchedEffect(firstPkg, vm.homeFocusTick.intValue, windowFocused) {
-            if (!windowFocused) return@LaunchedEffect
+        LaunchedEffect(firstPkg, vm.homeFocusTick.intValue, windowFocused, menuFor) {
+            if (!windowFocused || menuFor != null) return@LaunchedEffect
+            delay(150)
+            if (homeHasFocus) return@LaunchedEffect   // Compose restored the previous focus; keep it
             vm.clearFocusedApp()
             repeat(20) {
                 delay(100)
@@ -202,8 +210,9 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
 
 private fun androidx.compose.foundation.lazy.LazyListScope.row(
     title: String,
+    key: String,
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
-) = item(key = "row_$title") {
+) = item(key = "row_$key") {
     Column {
         Text(
             title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface,
@@ -233,7 +242,7 @@ fun AppMenu(vm: LauncherViewModel, app: AppEntry, isFav: Boolean, kids: Boolean,
             if (!kids) {
                 add(MenuAction("非表示", Icons.Rounded.VisibilityOff) { vm.toggleHidden(app.packageName) })
                 add(MenuAction("強制停止", Icons.Rounded.StopCircle) { vm.shell("am force-stop ${app.packageName}", "強制停止") })
-                add(MenuAction("キャッシュ削除", Icons.Rounded.CleaningServices) { vm.shell("pm clear --cache-only ${app.packageName}", "キャッシュ削除") })
+                add(MenuAction("キャッシュ削除", Icons.Rounded.CleaningServices) { vm.shell("pm clear --cache-only ${app.packageName} 2>/dev/null || pm trim-caches 999G", "キャッシュ削除") })
                 add(MenuAction("凍結（無効化）", Icons.Rounded.Block) { vm.shell("pm disable-user --user 0 ${app.packageName}", "凍結") })
                 add(MenuAction("アプリ情報", Icons.Rounded.Info) { vm.go(Route.AppInfo(app.packageName)) })
                 add(MenuAction("アンインストール", Icons.Rounded.Delete) { vm.go(Route.AppInfo(app.packageName)) })

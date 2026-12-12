@@ -68,10 +68,12 @@ object ShizukuManager {
         }
     }
 
-    fun requestPermission() {
-        if (Shizuku.pingBinder() && !Shizuku.shouldShowRequestPermissionRationale()) {
-            Shizuku.requestPermission(REQUEST_CODE)
-        }
+    /** Returns false when the user chose "deny and don't ask again" in Shizuku. */
+    fun requestPermission(): Boolean {
+        if (!Shizuku.pingBinder()) return false
+        if (Shizuku.shouldShowRequestPermissionRationale()) return false
+        Shizuku.requestPermission(REQUEST_CODE)
+        return true
     }
 
     private suspend fun obtain(): IShellService = bindMutex.withLock {

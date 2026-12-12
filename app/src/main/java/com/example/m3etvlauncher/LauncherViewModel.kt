@@ -138,10 +138,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             prefsRepo.prefs.map { it.profile }.distinctUntilChanged().collectLatest { p ->
                 if (!p.kids || p.dailyLimitMin <= 0) { _kidsUsedMin.value = 0; return@collectLatest }
+                var enforced = false
                 while (true) {
                     val today = com.example.m3etvlauncher.core.Usage.todayMinutes(getApplication())
                     _kidsUsedMin.value = p.allowed.sumOf { today[it] ?: 0L }
-                    if (_kidsUsedMin.value >= p.dailyLimitMin) enforceKidsLimit(p.allowed)
+                    val over = _kidsUsedMin.value >= p.dailyLimitMin
+                    if (over && !enforced) enforceKidsLimit(p.allowed)
+                    enforced = over   // resets after midnight when usage drops back
                     delay(60_000)
                 }
             }
@@ -194,12 +197,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         update()
-        runCatching {
-            cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) = update()
-                override fun onLost(network: Network) = update()
-                override fun onCapabilitiesChanged(network: Network, c: NetworkCapabilities) = update()
-            })
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = update()
+            override fun onLost(network: Network) = update()
+            override fun onCapabilitiesChanged(network: Network, c: NetworkCapabilities) = update()
+        }
+        if (runCatching { cm.registerDefaultNetworkCallback(cb) }.isSuccess) {
+            addCloseable { runCatching { cm.unregisterNetworkCallback(cb) } }
         }
     }
 

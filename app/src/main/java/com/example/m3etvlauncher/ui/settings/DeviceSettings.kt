@@ -142,6 +142,15 @@ fun BluetoothScreen(vm: LauncherViewModel) {
         onDispose { runCatching { ctx.unregisterReceiver(r); adapter?.cancelDiscovery() } }
     }
 
+    var unpair by remember { mutableStateOf<BluetoothDevice?>(null) }
+    unpair?.let { d ->
+        com.example.m3etvlauncher.ui.components.ConfirmDialog(
+            "「${runCatching { d.name }.getOrNull() ?: d.address}」のペアリングを解除しますか？",
+            "リモコンの場合、解除すると操作できなくなります。別のリモコンや入力手段があることを確認してください。", "解除",
+            onConfirm = { runCatching { d.javaClass.getMethod("removeBond").invoke(d) }; tick++ },
+            onDismiss = { unpair = null },
+        )
+    }
     val bonded = remember(tick, hasPerm) { if (hasPerm) runCatching { adapter?.bondedDevices?.toList() }.getOrNull().orEmpty() else emptyList() }
     SettingsPage("Bluetooth", onBack = { vm.back() }, busy = scanning,
         subtitle = if (adapter == null) "Bluetooth がありません" else if (!hasPerm) "権限がありません。ランチャー設定で「権限をまとめて付与」を実行してください" else null) {
@@ -153,9 +162,8 @@ fun BluetoothScreen(vm: LauncherViewModel) {
         bonded.forEach { d ->
             item(key = "b" + d.address) {
                 val battery = runCatching { d.javaClass.getMethod("getBatteryLevel").invoke(d) as Int }.getOrDefault(-1)
-                SettingRow(d.name ?: d.address, listOfNotNull(d.address, battery.takeIf { it >= 0 }?.let { "電池 $it%" }).joinToString(" ・ "), trailing = null) {
-                    // unpair via hidden removeBond()
-                    runCatching { d.javaClass.getMethod("removeBond").invoke(d) }; tick++
+                SettingRow(runCatching { d.name }.getOrNull() ?: d.address, listOfNotNull(d.address, battery.takeIf { it >= 0 }?.let { "電池 $it%" }).joinToString(" ・ "), trailing = null) {
+                    unpair = d
                 }
             }
         }
@@ -164,7 +172,7 @@ fun BluetoothScreen(vm: LauncherViewModel) {
             found.clear(); scanning = runCatching { adapter.startDiscovery() }.getOrDefault(false)
         } }
         found.filter { f -> bonded.none { it.address == f.address } }.forEach { d ->
-            item(key = "f" + d.address) { SettingRow(d.name ?: d.address, "選択してペアリング", trailing = null) { runCatching { d.createBond() } } }
+            item(key = "f" + d.address) { SettingRow(runCatching { d.name }.getOrNull() ?: d.address, "選択してペアリング", trailing = null) { runCatching { d.createBond() } } }
         }
     }
 }
@@ -230,7 +238,7 @@ fun SoundScreen(vm: LauncherViewModel) {
             item(key = label) {
                 val max = am.getStreamMaxVolume(s).toFloat()
                 SliderRow("$label の音量", am.getStreamVolume(s).toFloat(), 0f..max, (max - 1).toInt().coerceAtLeast(0), { it.toInt().toString() }) {
-                    am.setStreamVolume(s, it.toInt(), 0)
+                    runCatching { am.setStreamVolume(s, it.toInt(), 0) }
                 }
             }
         }

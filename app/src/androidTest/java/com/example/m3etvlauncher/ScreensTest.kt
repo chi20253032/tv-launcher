@@ -7,7 +7,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isFocused
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
@@ -29,6 +29,9 @@ import java.io.File
  * Smoke test on an Android TV emulator: opens every screen, checks it renders
  * without crashing and that D-pad focus lands somewhere, and saves a screenshot.
  * (Shizuku is not running on the emulator, so privileged features show their "not ready" state.)
+ *
+ * Uses the v2 Compose test APIs (StandardTestDispatcher): coroutines are queued, so every
+ * check waits with waitUntil/waitForIdle instead of assuming immediate execution.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -96,7 +99,7 @@ class ScreensTest {
             }
             shot("%02d_%s".format(10 + i, name))
             // D-pad down must not crash and should keep focus
-            runCatching { rule.onRoot().performKeyInput { pressKey(Key.DirectionDown) } }
+            try { rule.onRoot().performKeyInput { pressKey(Key.DirectionDown) } } catch (e: Throwable) { Log.w("ScreensTest", "$name: key input failed", e) }
             settle(300)
         }
         Log.i("ScreensTest", "screens without initial focus: $noFocus")
