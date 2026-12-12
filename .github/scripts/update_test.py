@@ -111,7 +111,9 @@ def check_after(tag, before):
     print(f"[{tag}] screen: {labels[:40]}", flush=True)
     if find(ns, r"ようこそ"):
         failures.append(f"{tag}: first-run guide shown again (settings were lost)")
-    width = int(re.search(r"(\d+)x\d+", sh("wm size")).group(1))
+    # Override size (portrait natural size) shown rotated to landscape: the screen width is the larger side.
+    w, h = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
+    width = max(w, h)
     for want in ("設定", "電源"):
         n = find(ns, want)
         if not n:
