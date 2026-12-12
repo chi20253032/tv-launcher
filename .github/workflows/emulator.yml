@@ -49,8 +49,9 @@ jobs:
           script: |
             bash .github/scripts/shizuku.sh > shizuku.log 2>&1 || true
             ./gradlew connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || touch tests_failed
-            bash .github/scripts/reinstall.sh > reinstall.log 2>&1 || touch tests_failed
             adb pull /sdcard/Android/data/com.example.m3etvlauncher/files/shots shots || true
+            bash .github/scripts/reinstall.sh > reinstall.log 2>&1 || touch tests_failed
+            adb pull /sdcard/Android/data/com.example.m3etvlauncher/files/shots/. shots/ || true
             adb logcat -d -s ScreensTest:* M3E:* AndroidRuntime:E > logcat.txt || true
 
       - name: Print results
