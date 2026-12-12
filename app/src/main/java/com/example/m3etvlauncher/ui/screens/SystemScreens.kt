@@ -25,7 +25,7 @@ import androidx.compose.material.icons.rounded.ClearAll
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Hdmi
+import androidx.compose.material.icons.rounded.SettingsInputHdmi
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
@@ -125,7 +125,7 @@ fun QuickSettingsScreen(vm: LauncherViewModel) {
         item { SwitchRow("Bluetooth", checked = bt, icon = Icons.Rounded.Bluetooth) { v -> bt = v; scope.launch { ShizukuManager.tryExec("cmd bluetooth_manager ${if (v) "enable" else "disable"}") } } }
         item { SettingRow("スリープタイマー", if (remaining > 0) "あと約 $remaining 分" else "オフ", Icons.Rounded.Bedtime) { timerDialog = true } }
         item { SettingRow("画面オフ", "画面を消します（スリープ）", Icons.Rounded.DarkMode, trailing = null) { vm.shell("input keyevent 223", "画面オフ") } }
-        item { SettingRow("入力切替", icon = Icons.Rounded.Hdmi) { vm.go(Route.Inputs) } }
+        item { SettingRow("入力切替", icon = Icons.Rounded.SettingsInputHdmi) { vm.go(Route.Inputs) } }
         item { SettingRow("ネットワーク", icon = Icons.Rounded.Wifi) { vm.go(Route.Network) } }
         item { SettingRow("サウンド", icon = Icons.AutoMirrored.Rounded.VolumeUp) { vm.go(Route.Sound) } }
         item { SettingRow("すべての設定", icon = Icons.Rounded.Settings) { vm.go(Route.Settings) } }
@@ -153,7 +153,7 @@ fun InputsScreen(vm: LauncherViewModel) {
                 SettingRow(
                     i.label,
                     when (i.type) { TvInputInfo.TYPE_HDMI -> "HDMI"; TvInputInfo.TYPE_TUNER -> "チューナー"; TvInputInfo.TYPE_COMPOSITE -> "コンポジット"; else -> "入力" },
-                    if (i.type == TvInputInfo.TYPE_TUNER) Icons.Rounded.LiveTv else Icons.Rounded.Hdmi,
+                    if (i.type == TvInputInfo.TYPE_TUNER) Icons.Rounded.LiveTv else Icons.Rounded.SettingsInputHdmi,
                 ) { vm.go(Route.LiveTv(i.id)) }
             }
         }
