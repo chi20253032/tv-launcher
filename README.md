@@ -37,3 +37,19 @@ adb shell pm enable com.google.android.tvlauncher           # Android TV
 ## 注意
 - ライブラリのバージョンは `gradle/libs.versions.toml`。Expressive API は `@ExperimentalMaterial3ExpressiveApi`。
 - launcherx 無効化でおすすめ・一部設定導線が消える場合があります。
+
+## リリース
+`v1.2.3` のようなタグを push すると、Actions がリリース APK をビルドして GitHub Releases に添付します。
+```
+git tag v1.0.0 && git push origin v1.0.0
+```
+
+### 署名鍵の設定（任意・推奨）
+未設定ならデバッグ鍵で署名されます。自分の鍵を使う場合:
+```
+keytool -genkeypair -v -keystore release.jks -alias launcher -keyalg RSA -keysize 4096 -validity 10000
+base64 -w0 release.jks   # 出力を KEYSTORE_BASE64 に
+```
+リポジトリの Settings → Secrets and variables → Actions に登録:
+`KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS`（例: launcher）/ `KEY_PASSWORD`
+（`release.jks` はリポジトリに入れず、安全な場所に保管）
