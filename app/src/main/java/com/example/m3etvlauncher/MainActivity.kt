@@ -87,6 +87,7 @@ class MainActivity : ComponentActivity() {
             }
 
             LauncherTheme(seed = ui.prefs.themeSeed, bannerSeed = seed) {
+              androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLowest) {
                 BackHandler { vm.back() }   // on Home this is a no-op: a launcher never exits
                 AnimatedContent(
                     targetState = route,
@@ -129,6 +130,7 @@ class MainActivity : ComponentActivity() {
                         Route.Usage -> com.example.m3etvlauncher.ui.settings.UsageScreen(vm)
                     }
                 }
+              }
             }
         }
     }

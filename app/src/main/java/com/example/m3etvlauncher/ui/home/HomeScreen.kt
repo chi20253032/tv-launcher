@@ -185,7 +185,14 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                 }
             }
         }
-        LaunchedEffect(firstPkg) { delay(150); runCatching { firstFocus.requestFocus() } }
+        LaunchedEffect(firstPkg) {
+            vm.clearFocusedApp()
+            repeat(20) {
+                delay(100)
+                if (vm.focusedApp.value != null) return@LaunchedEffect
+                runCatching { firstFocus.requestFocus() }
+            }
+        }
     }
 
     menuFor?.let { app -> AppMenu(vm, app, ui.prefs.profile.favorites.contains(app.packageName), ui.prefs.profile.kids) { menuFor = null } }

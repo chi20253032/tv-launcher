@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -143,7 +144,9 @@ fun SwitchRow(title: String, summary: String? = null, checked: Boolean, icon: Im
 @Composable
 fun SliderRow(title: String, value: Float, range: ClosedFloatingPointRange<Float>, steps: Int = 0, format: (Float) -> String, onChange: (Float) -> Unit) {
     var v by remember(value) { mutableFloatStateOf(value) }
-    Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    var focused by remember { mutableStateOf(false) }
+    val bg by animateColorAsState(if (focused) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer, label = "sbg")
+    Surface(shape = RoundedCornerShape(28.dp), color = bg, modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.hasFocus }) {
         Column(Modifier.padding(horizontal = 24.dp, vertical = 14.dp)) {
             Row {
                 Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))

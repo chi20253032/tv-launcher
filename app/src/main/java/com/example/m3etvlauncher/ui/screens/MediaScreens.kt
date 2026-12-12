@@ -192,13 +192,14 @@ fun DetailScreen(vm: LauncherViewModel, type: String, id: Int) {
 fun WatchlistScreen(vm: LauncherViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val list = ui.prefs.watchlist
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(horizontal = 56.dp, vertical = 40.dp)) {
-        Text("ウォッチリスト", style = MaterialTheme.typography.displaySmall)
-        if (list.isEmpty()) Text("まだありません。作品の詳細画面から追加できます。", Modifier.padding(top = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        LazyVerticalGrid(GridCells.Adaptive(180.dp), contentPadding = PaddingValues(vertical = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            items(list, key = { it.id }) { w ->
-                MediaCard(w.title, w.poster, width = 160.dp, height = 240.dp, onClick = { vm.go(Route.Detail(w.type, w.id)) })
+    SettingsPage("ウォッチリスト", onBack = { vm.back() },
+        subtitle = if (list.isEmpty()) "まだありません。作品の詳細画面から追加できます。" else "${list.size} 作品") {
+        if (list.isEmpty()) item { com.example.m3etvlauncher.ui.components.SettingRow("作品を検索する", trailing = null) { vm.go(Route.Search) } }
+        list.chunked(4).forEachIndexed { i, row ->
+            item(key = "w$i") {
+                Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.padding(vertical = 12.dp)) {
+                    row.forEach { w -> MediaCard(w.title, w.poster, width = 160.dp, height = 240.dp, onClick = { vm.go(Route.Detail(w.type, w.id)) }) }
+                }
             }
         }
     }

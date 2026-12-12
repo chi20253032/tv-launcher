@@ -159,6 +159,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onAppFocused(a: AppEntry) { _focusedApp.value = a }
+    fun clearFocusedApp() { _focusedApp.value = null }
 
     /** Time is up: stop the kids' apps and return to the (locked) home screen. */
     private suspend fun enforceKidsLimit(allowed: Set<String>) {
