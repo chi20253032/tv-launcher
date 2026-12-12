@@ -160,8 +160,13 @@ class DeviceTest {
         if (Shizuku.checkSelfPermission() != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             rule.runOnUiThread { ShizukuManager.requestPermission() }
             val dev = UiDevice.getInstance(instr)
-            dev.wait(Until.findObject(By.text(Pattern.compile("(?i)(allow.*|許可.*)"))), 8000)?.click()
-            Thread.sleep(1500)
+            Thread.sleep(3000)
+            screen("54_shizuku_permission_dialog")
+            Log.i("ScreensTest", "dialog texts: " + dev.findObjects(By.textContains("")).joinToString { it.text ?: "" })
+            val btn = dev.wait(Until.findObject(By.text(Pattern.compile("(?i).*(allow|許可|grant).*"))), 8000)
+            Log.i("ScreensTest", "allow button: ${btn?.text}")
+            btn?.click()
+            Thread.sleep(2000)
         }
         ShizukuManager.refresh()
         assertEquals(ShizukuState.Ready, ShizukuManager.state.value)
