@@ -214,6 +214,8 @@ class DeviceTest {
         val deadline = SystemClock.uptimeMillis() + 20_000
         while (SystemClock.uptimeMillis() < deadline && !sh("cat ${com.example.m3etvlauncher.core.Backup.SHIZUKU_PATH}").contains(fav)) Thread.sleep(1000)
         assertTrue("auto backup did not reach the Shizuku location", sh("cat ${com.example.m3etvlauncher.core.Backup.SHIZUKU_PATH}").contains(fav))
+        Log.i("ScreensTest", "manual save: " + runBlocking { com.example.m3etvlauncher.core.Backup.save(ctx, App.instance.prefs.current()).message })
+        Log.i("ScreensTest", sh("ls -laR /sdcard/Download"))
         val dl = sh("cat /sdcard/Download/${com.example.m3etvlauncher.core.Backup.DIR}/${com.example.m3etvlauncher.core.Backup.FILE}")
         assertTrue("auto backup did not reach Downloads: $dl", dl.contains(fav))
         val found = runBlocking { com.example.m3etvlauncher.core.Backup.find(ctx) }

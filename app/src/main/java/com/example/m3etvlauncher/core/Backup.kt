@@ -103,7 +103,7 @@ object Backup {
             } else {
                 File(sdcardPath).apply { parentFile?.mkdirs() }.writeText(text); true
             }
-        }.getOrDefault(false)
+        }.onFailure { android.util.Log.w("M3E", "backup to Downloads failed", it) }.getOrDefault(false)
     }
 
     data class SaveResult(val shizuku: Boolean?, val downloads: Boolean?) {
