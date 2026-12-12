@@ -1,0 +1,2 @@
+-keep class com.example.m3etvlauncher.shizuku.ShellService { *; }
+-keep class com.example.m3etvlauncher.IShellService* { *; }

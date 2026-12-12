@@ -1,0 +1,39 @@
+# M3E TV Launcher
+
+Kotlin + Jetpack Compose + **Material 3 Expressive** で作った Android TV / Google TV 用ランチャー。
+**Shizuku** を使って標準ランチャーを無効化し、自分をデフォルトのホームにします。
+
+## スタック
+- AGP 9（Kotlin 内蔵）/ Gradle 9 / Kotlin 2.5 / Compose Compiler プラグイン
+- `androidx.compose.material3` Expressive API: `MaterialExpressiveTheme`, `MotionScheme.expressive()`,
+  `MaterialShapes` + `graphics-shapes` の `Morph` によるシェイプモーフ, `LoadingIndicator`, `ButtonDefaults.shapes()`
+- Shizuku API 13（UserService + AIDL でシェルコマンド実行）
+- DataStore（お気に入り・非表示・テーマ・無効化したランチャーの記録）
+
+## 機能
+- ホーム: 時計 / お気に入り行 / TV アプリ（バナー）/ その他アプリ（フォーカスで円→Cookie に変形）
+- 長押し or メニューキー: 開く・お気に入り・並べ替え・非表示・アプリ情報・アンインストール
+- 設定: Shizuku 状態と権限要求、標準ランチャーの検出と無効化、元に戻す、テーマ、非表示アプリ管理
+
+## Shizuku で実行するコマンド
+```
+cmd role add-role-holder --user 0 android.app.role.HOME com.example.m3etvlauncher
+cmd package set-home-activity --user 0 com.example.m3etvlauncher/com.example.m3etvlauncher.MainActivity
+pm disable-user --user 0 <標準ランチャー>   # 元に戻す: pm enable --user 0 <pkg>
+```
+
+## 使い方
+1. `./gradlew assembleDebug` → `adb install app/build/outputs/apk/debug/app-debug.apk`
+2. TV に Shizuku を入れ、ワイヤレスデバッグ or `adb shell sh /sdcard/Android/data/moe.shizuku.privileged.api/start.sh` で起動
+3. ランチャー → 右上の設定 → 「権限を許可」→ 無効化したいランチャーをチェック →「デフォルトにして無効化」
+4. HOME ボタンで確認
+
+### 復旧（ランチャーが起動しなくなった場合）
+```
+adb shell pm enable com.google.android.apps.tv.launcherx   # Google TV
+adb shell pm enable com.google.android.tvlauncher           # Android TV
+```
+
+## 注意
+- ライブラリのバージョンは `gradle/libs.versions.toml`。Expressive API は `@ExperimentalMaterial3ExpressiveApi`。
+- launcherx 無効化でおすすめ・一部設定導線が消える場合があります。
