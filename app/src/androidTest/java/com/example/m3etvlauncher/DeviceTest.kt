@@ -120,7 +120,7 @@ class DeviceTest {
 
     /** Sends keys the way a physical remote does: from a real (non-virtual) D-pad device. */
     private fun remote(code: Int) {
-        val dev = InputDevice.getDeviceIds().mapNotNull { InputDevice.getDevice(it) }
+        val dev = InputDevice.getDeviceIds().toList().mapNotNull { d -> InputDevice.getDevice(d) }
             .firstOrNull { !it.isVirtual && it.supportsSource(InputDevice.SOURCE_DPAD) }
         val t = SystemClock.uptimeMillis()
         val id = dev?.id ?: 0
@@ -132,7 +132,7 @@ class DeviceTest {
     }
 
     @Test fun keyboardWorksWithPhysicalRemote() {
-        val devs = InputDevice.getDeviceIds().mapNotNull { InputDevice.getDevice(it) }
+        val devs = InputDevice.getDeviceIds().toList().mapNotNull { d -> InputDevice.getDevice(d) }
         Log.i("ScreensTest", "input devices: " + devs.joinToString { "${it.id}:${it.name} virtual=${it.isVirtual} dpad=${it.supportsSource(InputDevice.SOURCE_DPAD)}" })
         showKeyboardInSearch()
         screen("51_keyboard_remote_before")
