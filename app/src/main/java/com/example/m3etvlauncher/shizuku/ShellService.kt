@@ -41,6 +41,15 @@ class ShellService : IShellService.Stub() {
         ""
     }.getOrElse { it.cause?.message ?: it.message ?: it.toString() }
 
+    override fun startDream(): String = runCatching {
+        val sm = Class.forName("android.os.ServiceManager")
+        val binder = sm.getMethod("getService", String::class.java).invoke(null, "dreams") as IBinder
+        val stub = Class.forName("android.service.dreams.IDreamManager\$Stub")
+        val dm = stub.getMethod("asInterface", IBinder::class.java).invoke(null, binder)!!
+        dm.javaClass.getMethod("dream").invoke(dm)
+        ""
+    }.getOrElse { it.cause?.message ?: it.message ?: it.toString() }
+
     override fun setTimeZone(id: String): String = runCatching {
         val sm = Class.forName("android.os.ServiceManager")
         val binder = sm.getMethod("getService", String::class.java).invoke(null, "alarm") as IBinder

@@ -90,11 +90,28 @@ object ShizukuManager {
         withTimeout(10_000) { d.await() }
     }
 
-    suspend fun exec(command: String): ShellResult = withContext(Dispatchers.IO) {
-        check(state.value == ShizukuState.Ready) { "Shizuku が使えません" }
-        val parts = obtain().exec(command).split('\u0000')
-        ShellResult(parts[0].toIntOrNull() ?: -1, parts.getOrElse(1) { "" }, parts.getOrElse(2) { "" })
+    /** Every command run through Shizuku with its result, newest first (shown in diagnostics). */
+    data class LogEntry(val time: Long, val command: String, val code: Int, val error: String)
+    private val _commandLog = MutableStateFlow<List<LogEntry>>(emptyList())
+    val commandLog: StateFlow<List<LogEntry>> = _commandLog.asStateFlow()
+    private fun record(cmd: String, code: Int, err: String) {
+        val e = LogEntry(System.currentTimeMillis(), cmd.take(200), code, err.take(300))
+        _commandLog.value = (listOf(e) + _commandLog.value).take(200)
     }
+
+    suspend fun exec(command: String): ShellResult = withContext(Dispatchers.IO) {
+        if (state.value != ShizukuState.Ready) { record(command, -1, "Shizuku が使えません"); error("Shizuku が使えません") }
+        val result = runCatching {
+            val parts = obtain().exec(command).split('\u0000')
+            ShellResult(parts[0].toIntOrNull() ?: -1, parts.getOrElse(1) { "" }, parts.getOrElse(2) { "" })
+        }.getOrElse { record(command, -1, it.message ?: it.toString()); throw it }
+        record(command, result.code, result.err)
+        result
+    }
+
+    /** Version of the running Shizuku server, or null. */
+    fun serverVersion(): Int? = runCatching { Shizuku.getVersion() }.getOrNull()
+    fun serverUid(): Int? = runCatching { Shizuku.getUid() }.getOrNull()
 
     /** exec that never throws; returns null stdout when Shizuku is unavailable or command fails. */
     suspend fun tryExec(command: String): ShellResult? =
@@ -102,6 +119,7 @@ object ShizukuManager {
 
     suspend fun setLocales(tags: String): String = guarded { obtain().setLocales(tags) }
     suspend fun setTimeZone(id: String): String = guarded { obtain().setTimeZone(id) }
+    suspend fun startDream(): String = guarded { obtain().startDream() }
 
     /** Runs a binder call; returns an error message instead of throwing. */
     private suspend fun guarded(block: suspend () -> String): String = withContext(Dispatchers.IO) {

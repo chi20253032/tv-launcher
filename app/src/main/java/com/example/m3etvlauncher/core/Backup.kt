@@ -36,7 +36,8 @@ object Backup {
     @Serializable
     data class Envelope(val version: Int = 1, val savedAt: Long, val includesSecrets: Boolean, val prefs: Prefs)
 
-    enum class Source(val label: String) { Shizuku("Shizuku 保存"), Downloads("ダウンロードフォルダ"), Picked("選んだファイル") }
+    enum class Source(val label: String) { Shizuku("Shizuku 保存"), Downloads("ダウンロードフォルダ"), Picked("選んだファイル"), Older("過去のバックアップ") }
+    const val GENERATIONS = 5
 
     data class Found(val source: Source, val envelope: Envelope) {
         val summary: String get() {
@@ -81,6 +82,11 @@ object Backup {
         if (!shizukuReady()) return false
         val b64 = Base64.encodeToString(text.toByteArray(), Base64.NO_WRAP)
         val r = ShizukuManager.tryExec("mkdir -p $SHIZUKU_DIR && echo $b64 | base64 -d > $SHIZUKU_PATH.tmp && mv $SHIZUKU_PATH.tmp $SHIZUKU_PATH")
+        if (r?.ok == true) {
+            // Keep the last few generations so an unwanted change can be undone.
+            ShizukuManager.tryExec("mkdir -p $SHIZUKU_DIR/gen && cp $SHIZUKU_PATH $SHIZUKU_DIR/gen/backup-\$(date +%s).json && " +
+                "ls -1t $SHIZUKU_DIR/gen/*.json | tail -n +${GENERATIONS + 1} | xargs rm -f")
+        }
         return r?.ok == true
     }
 
@@ -149,7 +155,14 @@ object Backup {
         buildList {
             readShizuku(SHIZUKU_PATH)?.let { t -> runCatching { add(Found(Source.Shizuku, decodeEnvelope(t))) } }
             (readDownloadsDirect(ctx) ?: readShizuku(sdcardPath))?.let { t -> runCatching { add(Found(Source.Downloads, decodeEnvelope(t))) } }
-        }.sortedByDescending { it.envelope.savedAt }
+            if (shizukuReady()) {
+                val files = ShizukuManager.tryExec("ls -1t $SHIZUKU_DIR/gen/ 2>/dev/null")?.out?.lines()?.filter { it.endsWith(".json") }.orEmpty()
+                // The newest generation equals the main file; list the older ones.
+                files.drop(1).take(GENERATIONS).forEach { f ->
+                    readShizuku("$SHIZUKU_DIR/gen/$f")?.let { t -> runCatching { add(Found(Source.Older, decodeEnvelope(t))) } }
+                }
+            }
+        }.sortedWith(compareBy<Found> { it.source == Source.Older }.thenByDescending { it.envelope.savedAt })
     }
 
     fun readPicked(ctx: Context, uri: android.net.Uri): Found =

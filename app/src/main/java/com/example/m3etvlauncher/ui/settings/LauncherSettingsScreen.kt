@@ -59,6 +59,11 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
     var bgDialog by remember { mutableStateOf(false) }
     var bgUrlDialog by remember { mutableStateOf(false) }
     var restoreConfirm by remember { mutableStateOf(false) }
+    var ssIntervalDialog by remember { mutableStateOf(false) }
+    var ssTimeoutDialog by remember { mutableStateOf(false) }
+    var bedDialog by remember { mutableStateOf(false) }
+    val sleepTimeout = rememberSetting("system", "screen_off_timeout", "画面オフまで")
+    val ssTimeoutLabel = (sleepTimeout.value.value?.toLongOrNull())?.let { "${it / 60_000} 分" } ?: "端末の設定"
     var found by remember { mutableStateOf<List<com.example.m3etvlauncher.core.Backup.Found>?>(null) }
     var chosen by remember { mutableStateOf<com.example.m3etvlauncher.core.Backup.Found?>(null) }
     var backupTick by remember { mutableIntStateOf(0) }
@@ -87,7 +92,14 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
             }
         }
         item { SettingRow("権限をまとめて付与", "通知・使用状況・Bluetooth・マイク・写真・番組情報", Icons.Rounded.Key, enabled = ready, trailing = null) {
-            vm.runShell { Privileges.grantAll(ctx).joinToString("\n") { "${it.first}: ${if (it.second) "OK" else "失敗"}" } }
+            vm.runShell {
+                val r = Privileges.grantAll(ctx); val failed = r.filterNot { it.second }.map { it.first }
+                "${r.size - failed.size} / ${r.size} 件付与" + if (failed.isEmpty()) "" else "（失敗: ${failed.joinToString("・")}）"
+            }
+        } }
+        item { SettingRow("Shizuku 診断", "接続状態・各機能・実行したコマンドの記録", Icons.Rounded.Security) { vm.go(com.example.m3etvlauncher.core.Route.ShizukuDiag) } }
+        item { SwitchRow("連携機能を自動で維持", "キーボード・スクリーンセーバー・音量表示がリセットされたら Shizuku で戻します", checked = prefs.keepServices, enabled = ready) { v ->
+            vm.updatePrefs { it.copy(keepServices = v) }
         } }
 
         header("標準ランチャーの置き換え")
@@ -108,6 +120,13 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         item { SettingRow("ホームの並び", "行の並べ替えと表示・非表示") { vm.go(com.example.m3etvlauncher.core.Route.HomeLayout) } }
         item { SwitchRow("フォーカス時に動画プレビュー", checked = prefs.previewVideos) { v -> vm.updatePrefs { it.copy(previewVideos = v) } } }
 
+        header("省エネモード")
+        item { SwitchRow("省エネモード", "オンにすると下で選んだ項目を控えめにします（自動では切り替わりません）", checked = prefs.ecoMode) { v -> vm.updatePrefs { it.copy(ecoMode = v) } } }
+        item { SwitchRow("背景のぼかしをやめる", checked = prefs.ecoBlur, enabled = prefs.ecoMode) { v -> vm.updatePrefs { it.copy(ecoBlur = v) } } }
+        item { SwitchRow("動画プレビューを止める", checked = prefs.ecoVideo, enabled = prefs.ecoMode) { v -> vm.updatePrefs { it.copy(ecoVideo = v) } } }
+        item { SwitchRow("アニメーションを控えめにする", checked = prefs.ecoMotion, enabled = prefs.ecoMode) { v -> vm.updatePrefs { it.copy(ecoMotion = v) } } }
+        item { SwitchRow("自動更新の間隔を長くする", "天気・番組情報", checked = prefs.ecoRefresh, enabled = prefs.ecoMode) { v -> vm.updatePrefs { it.copy(ecoRefresh = v) } } }
+
         header("情報")
         item { SettingRow("天気の地域", prefs.weatherCity, Icons.Rounded.Cloud) { cityQuery = true } }
         item { SettingRow("TMDB API キー", if (prefs.tmdbKey.isBlank()) "未設定（作品の詳細・検索・ウォッチリストに必要）" else "設定済み", Icons.Rounded.Movie) { tmdbDialog = true } }
@@ -123,9 +142,18 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         item { SwitchRow("スクリーンセーバーに端末内の写真を使う", checked = prefs.screensaverLocalPhotos) { v -> vm.updatePrefs { it.copy(screensaverLocalPhotos = v) } } }
         item { SettingRow("スクリーンセーバーの写真 URL", "${prefs.screensaverUrls.size} 件 ・ 選択して追加") { urlDialog = true } }
         if (prefs.screensaverUrls.isNotEmpty()) item { SettingRow("写真 URL をすべて削除", trailing = null) { vm.updatePrefs { it.copy(screensaverUrls = emptyList()) } } }
-        item { SettingRow("スクリーンセーバーを今すぐ開始", trailing = null, enabled = ready) { vm.shell("am start -n com.android.systemui/.Somnambulator", "開始") } }
+        item { SettingRow("スクリーンセーバーを今すぐ開始", if (ready) "M3E スクリーンセーバーを表示します" else "Shizuku なしではアプリ内で表示します", trailing = null) { vm.runShell { Privileges.startScreensaver(ctx) } } }
+
+        header("スクリーンセーバー")
+        item { SettingRow("写真の切り替え間隔", "${prefs.ssIntervalSec} 秒") { ssIntervalDialog = true } }
+        item { SwitchRow("時計を表示", checked = prefs.ssClock) { v -> vm.updatePrefs { it.copy(ssClock = v) } } }
+        item { SwitchRow("天気を表示", checked = prefs.ssWeather) { v -> vm.updatePrefs { it.copy(ssWeather = v) } } }
+        item { SwitchRow("画面焼け防止（時計の位置を少しずつずらす）", checked = prefs.ssShift) { v -> vm.updatePrefs { it.copy(ssShift = v) } } }
+        item { SwitchRow("写真をシャッフル", checked = prefs.ssShuffle) { v -> vm.updatePrefs { it.copy(ssShuffle = v) } } }
+        item { SettingRow("スクリーンセーバーが始まるまで", ssTimeoutLabel, enabled = ready) { ssTimeoutDialog = true } }
 
         header("保護者向け")
+        item { SettingRow("キッズの就寝時間", if (prefs.kidsBedStart < 0) "オフ" else "${prefs.kidsBedStart}:00 〜 ${prefs.kidsBedEnd}:00 は使えません") { bedDialog = true } }
         item { SettingRow("PIN", if (prefs.pin.isBlank()) "未設定（キッズプロフィールから出るときに使います）" else "設定済み", Icons.Rounded.Lock) { pinDialog = true } }
 
         header("バックアップ（アンインストールしても残ります）")
@@ -195,4 +223,11 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
     if (urlDialog) TextInputDialog("写真の URL を追加", label = "https://…", onConfirm = { u ->
         if (u.startsWith("http")) vm.updatePrefs { it.copy(screensaverUrls = it.screensaverUrls + u.trim()) }
     }, onDismiss = { urlDialog = false })
+    if (ssIntervalDialog) ChoiceDialog("写真の切り替え間隔", listOf(5, 10, 20, 30, 60, 120), prefs.ssIntervalSec, label = { "$it 秒" },
+        onSelect = { v -> vm.updatePrefs { it.copy(ssIntervalSec = v) }; ssIntervalDialog = false }, onDismiss = { ssIntervalDialog = false })
+    if (ssTimeoutDialog) ChoiceDialog("スクリーンセーバーが始まるまで", listOf(1, 3, 5, 10, 15, 30, 60), sleepTimeout.value.value?.toLongOrNull()?.let { (it / 60_000).toInt() },
+        label = { "$it 分" }, onSelect = { m -> sleepTimeout.set((m * 60_000L).toString()); ssTimeoutDialog = false }, onDismiss = { ssTimeoutDialog = false })
+    if (bedDialog) ChoiceDialog("キッズの就寝時間", listOf(-1 to -1, 19 to 7, 20 to 7, 21 to 7, 22 to 7, 21 to 6), prefs.kidsBedStart to prefs.kidsBedEnd,
+        label = { if (it.first < 0) "オフ" else "${it.first}:00 〜 翌 ${it.second}:00" },
+        onSelect = { (a, b) -> vm.updatePrefs { it.copy(kidsBedStart = a, kidsBedEnd = b) }; bedDialog = false }, onDismiss = { bedDialog = false })
 }

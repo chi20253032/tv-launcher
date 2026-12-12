@@ -57,4 +57,31 @@ class PrefsTest {
         assertEquals("雨", Weather(20.0, 61, 25.0, 15.0).label)
         assertEquals("雪", Weather(0.0, 73, 1.0, -3.0).label)
     }
+
+    @Test fun bedtimeWindow_wrapsPastMidnight() {
+        val p = Prefs(kidsBedStart = 21, kidsBedEnd = 7)
+        assertEquals(true, p.inBedtime(21)); assertEquals(true, p.inBedtime(23)); assertEquals(true, p.inBedtime(0)); assertEquals(true, p.inBedtime(6))
+        assertEquals(false, p.inBedtime(7)); assertEquals(false, p.inBedtime(20)); assertEquals(false, p.inBedtime(12))
+    }
+
+    @Test fun bedtimeWindow_sameDayAndOff() {
+        val p = Prefs(kidsBedStart = 13, kidsBedEnd = 15)
+        assertEquals(true, p.inBedtime(14)); assertEquals(false, p.inBedtime(15)); assertEquals(false, p.inBedtime(12))
+        assertEquals(false, Prefs().inBedtime(22))
+        assertEquals(false, Prefs(kidsBedStart = 5, kidsBedEnd = 5).inBedtime(5))
+    }
+
+    @Test fun ecoMode_isManualAndPerItem() {
+        val off = Prefs()
+        assertEquals(false, off.noBlur || off.noVideo || off.calmMotion || off.slowRefresh)
+        val on = Prefs(ecoMode = true, ecoVideo = false)
+        assertEquals(true, on.noBlur); assertEquals(false, on.noVideo); assertEquals(true, on.calmMotion); assertEquals(true, on.slowRefresh)
+    }
+
+    @Test fun newSettingsSurviveBackup() {
+        val p = Prefs(ecoMode = true, ssIntervalSec = 30, ssClock = false, kidsBedStart = 21, kidsBedEnd = 7, searchHistory = listOf("a"), keepServices = true)
+        val r = Backup.decode(Backup.encode(p))
+        assertEquals(p.ecoMode, r.ecoMode); assertEquals(30, r.ssIntervalSec); assertEquals(false, r.ssClock)
+        assertEquals(21, r.kidsBedStart); assertEquals(listOf("a"), r.searchHistory); assertEquals(true, r.keepServices)
+    }
 }

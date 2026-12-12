@@ -246,4 +246,144 @@ class DeviceTest {
         }
         assertEquals("札幌", runBlocking { App.instance.prefs.current() }.weatherCity)
     }
+
+    private fun resumedActivity(): String = sh("dumpsys activity activities").lines().firstOrNull { "mResumedActivity" in it || "topResumedActivity" in it }.orEmpty()
+
+    /** "Start screensaver now" must really show a screensaver (system dream or the in-app one). */
+    @Test fun screensaverStartsNow() {
+        ensureShizuku()
+        home()
+        val msg = runBlocking { Privileges.startScreensaver(ctx) }
+        Log.i("ScreensTest", "startScreensaver -> $msg")
+        Thread.sleep(2500)
+        screen("70_screensaver_running")
+        val dreams = sh("dumpsys dreams")
+        val dreaming = Regex("mCurrentDream=(?!null)\\S").containsMatchIn(dreams) || dreams.contains("isDreaming=true")
+        val inApp = resumedActivity().contains("ScreensaverActivity")
+        Log.i("ScreensTest", "dreaming=$dreaming inApp=$inApp resumed=${resumedActivity()}")
+        assertTrue("no screensaver on screen ($msg)", dreaming || inApp)
+        sh("input keyevent KEYCODE_WAKEUP"); sh("input keyevent KEYCODE_DPAD_CENTER")
+        Thread.sleep(1500)
+    }
+
+    /** Without Shizuku the in-app screensaver is shown and any key closes it. */
+    @Test fun inAppScreensaverOpensAndCloses() {
+        home()
+        rule.runOnUiThread {
+            ctx.startActivity(android.content.Intent(ctx, com.example.m3etvlauncher.ui.screensaver.ScreensaverActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        Thread.sleep(2500)
+        screen("71_inapp_screensaver")
+        assertTrue("in-app screensaver not shown: ${resumedActivity()}", resumedActivity().contains("ScreensaverActivity"))
+        remote(KeyEvent.KEYCODE_DPAD_CENTER)
+        Thread.sleep(1500)
+        assertTrue("screensaver did not close on a key", !resumedActivity().contains("ScreensaverActivity"))
+    }
+
+    private val traversalRoutes = listOf(
+        Route.Home, Route.Settings, Route.LauncherSettings, Route.QuickSettings, Route.Profiles, Route.PowerMenu,
+        Route.Notifications, Route.Inputs, Route.Network, Route.Display, Route.Sound, Route.Apps, Route.Storage,
+        Route.DateLanguage, Route.Accessibility, Route.Developer, Route.DeviceInfo, Route.Keyboard, Route.HomeLayout,
+        Route.Usage, Route.ShizukuDiag, Route.Watchlist, Route.AllApps, Route.Recents, Route.History,
+    )
+
+    private fun focusedNow(): Boolean = runCatching { rule.onNode(androidx.compose.ui.test.isFocused(), useUnmergedTree = true).assertExists() }.isSuccess
+
+    /** On every screen, D-pad presses from a real remote keep focus on something (never lost). */
+    @Test fun dpadNeverLosesFocus() {
+        val lost = mutableListOf<String>()
+        for (r in traversalRoutes) {
+            home()
+            if (r != Route.Home) rule.runOnUiThread { rule.activity.vm.go(r) }
+            settle(1500)
+            val keys = listOf(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT,
+                KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP)
+            for ((n, k) in keys.withIndex()) {
+                remote(k)
+                if (!focusedNow()) { lost += "$r after key #$n"; break }
+                if (rule.activity.vm.stack.last() != r) break // a key opened something; fine
+            }
+        }
+        Log.i("ScreensTest", "focus lost: $lost")
+        assertTrue("focus lost: $lost", lost.isEmpty())
+    }
+
+    /** Back from every screen returns towards Home and never leaves the launcher. */
+    @Test fun backAlwaysReturnsHome() {
+        val wrong = mutableListOf<String>()
+        for (r in traversalRoutes.filter { it != Route.Home }) {
+            home()
+            rule.runOnUiThread { rule.activity.vm.go(r) }
+            settle(1200)
+            remote(KeyEvent.KEYCODE_BACK)
+            settle(800)
+            val stack = rule.activity.vm.stack.toList()
+            if (stack != listOf(Route.Home)) wrong += "$r -> $stack"
+            if (!resumedActivity().contains("MainActivity")) wrong += "$r left the launcher: ${resumedActivity()}"
+        }
+        // Back on Home itself stays on Home.
+        home(); remote(KeyEvent.KEYCODE_BACK); settle(800)
+        if (rule.activity.vm.stack.toList() != listOf(Route.Home)) wrong += "Home -> ${rule.activity.vm.stack.toList()}"
+        assertTrue("back went wrong: $wrong", wrong.isEmpty())
+    }
+
+    /** Eco mode is manual: off by default, and switching it changes the home screen immediately. */
+    @Test fun ecoModeTogglesLive() {
+        runBlocking { App.instance.prefs.update { it.copy(ecoMode = false) } }
+        home(); screen("72_eco_off")
+        assertTrue(!runBlocking { App.instance.prefs.current() }.noBlur)
+        runBlocking { App.instance.prefs.update { it.copy(ecoMode = true) } }
+        settle(1500); screen("73_eco_on")
+        val p = runBlocking { App.instance.prefs.current() }
+        assertTrue(p.noBlur && p.noVideo && p.calmMotion)
+        assertTrue("home lost focus after switching eco mode", focusedNow() || run { home(); focusedNow() })
+        runBlocking { App.instance.prefs.update { it.copy(ecoMode = false) } }
+    }
+
+    /** Large font scale must not push the top bar buttons off screen either. */
+    @Test fun largeFontKeepsTopBar() {
+        sh("settings put system font_scale 1.3")
+        try {
+            Thread.sleep(1500)
+            rule.activityRule.scenario.recreate()
+            rule.waitUntil(10_000) { runCatching { rule.activity.hasWindowFocus() }.getOrDefault(false) }
+            home()
+            screen("74_font_1_3")
+            val width = ctx.resources.displayMetrics.widthPixels
+            for (label in listOf("設定", "電源")) {
+                val r = rule.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInWindow
+                assertTrue("$label cut off at font 1.3: $r", r.right <= width && r.width > 20f)
+            }
+        } finally { sh("settings put system font_scale 1.0") }
+    }
+
+    /** Older backup generations are kept and listed. */
+    @Test fun backupGenerationsAreKept() {
+        ensureShizuku()
+        runBlocking {
+            for (city in listOf("仙台", "名古屋", "福岡")) {
+                App.instance.prefs.update { it.copy(weatherCity = city, backupShizuku = true, backupDownloads = false) }
+                com.example.m3etvlauncher.core.Backup.save(ctx, App.instance.prefs.current())
+                Thread.sleep(1100) // generation files are named by second
+            }
+        }
+        val found = runBlocking { com.example.m3etvlauncher.core.Backup.find(ctx) }
+        Log.i("ScreensTest", "generations: " + found.joinToString { "${it.source}:${it.envelope.prefs.weatherCity}" })
+        assertEquals("福岡", found.first { it.source == com.example.m3etvlauncher.core.Backup.Source.Shizuku }.envelope.prefs.weatherCity)
+        val older = found.filter { it.source == com.example.m3etvlauncher.core.Backup.Source.Older }.map { it.envelope.prefs.weatherCity }
+        assertTrue("older generations missing: $older", older.containsAll(listOf("仙台", "名古屋")))
+    }
+
+    /** Diagnostics screen lists the integrations and the commands that were run. */
+    @Test fun shizukuDiagnosticsShowsCommands() {
+        ensureShizuku()
+        runBlocking { ShizukuManager.tryExec("echo diag-test") }
+        home()
+        rule.runOnUiThread { rule.activity.vm.go(Route.ShizukuDiag) }
+        settle(2000)
+        screen("75_shizuku_diag")
+        rule.onNode(androidx.compose.ui.test.hasText("M3E キーボード")).assertExists()
+        rule.onNode(androidx.compose.ui.test.hasText("echo diag-test", substring = true)).assertExists()
+    }
 }

@@ -82,7 +82,36 @@ data class Prefs(
     val backupDownloads: Boolean = true,
     /** Include the PIN and TMDB key in backups. */
     val backupSecrets: Boolean = false,
+    /** Power saving: chosen manually in settings, never switched on automatically. */
+    val ecoMode: Boolean = false,
+    val ecoBlur: Boolean = true,      // in eco mode: plain background instead of blur
+    val ecoVideo: Boolean = true,     // in eco mode: no video previews
+    val ecoMotion: Boolean = true,    // in eco mode: shorter, calmer animations
+    val ecoRefresh: Boolean = true,   // in eco mode: refresh weather/programs less often
+    /** Screensaver. */
+    val ssIntervalSec: Int = 10,
+    val ssClock: Boolean = true,
+    val ssWeather: Boolean = true,
+    val ssShift: Boolean = true,      // move the clock slowly to avoid burn-in
+    val ssShuffle: Boolean = true,
+    /** Kids bedtime: hours (0-23), -1 = off. Kids profiles are locked from start to end. */
+    val kidsBedStart: Int = -1,
+    val kidsBedEnd: Int = -1,
+    val searchHistory: List<String> = emptyList(),
+    /** Re-apply keyboard / screensaver / volume overlay through Shizuku when they get reset. */
+    val keepServices: Boolean = false,
 ) {
+    val noBlur: Boolean get() = ecoMode && ecoBlur
+    val noVideo: Boolean get() = ecoMode && ecoVideo
+    val calmMotion: Boolean get() = ecoMode && ecoMotion
+    val slowRefresh: Boolean get() = ecoMode && ecoRefresh
+
+    /** True when [hour] falls in the kids bedtime window (which may wrap past midnight). */
+    fun inBedtime(hour: Int): Boolean {
+        if (kidsBedStart !in 0..23 || kidsBedEnd !in 0..23 || kidsBedStart == kidsBedEnd) return false
+        return if (kidsBedStart < kidsBedEnd) hour in kidsBedStart until kidsBedEnd else hour >= kidsBedStart || hour < kidsBedEnd
+    }
+
     /** Saved rows plus any rows added in newer versions. */
     val rows: List<RowSetting> get() = homeRows + HomeRow.entries.filter { r -> homeRows.none { it.row == r } }.map { RowSetting(it) }
     val profile: Profile get() = profiles.firstOrNull { it.id == currentProfileId } ?: profiles.first()

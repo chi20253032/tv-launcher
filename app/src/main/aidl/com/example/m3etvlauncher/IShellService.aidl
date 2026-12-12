@@ -12,4 +12,7 @@ interface IShellService {
 
     /** Sets the system time zone (IANA id). Returns error message or empty. */
     String setTimeZone(String id) = 3;
+
+    /** Starts the screensaver now through IDreamManager. Returns error message or empty. */
+    String startDream() = 4;
 }

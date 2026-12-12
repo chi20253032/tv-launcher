@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher.ui.home
 
+import kotlinx.coroutines.launch
 import com.example.m3etvlauncher.ui.components.requestWhenReady
 import android.os.Build
 import androidx.compose.animation.Crossfade
@@ -125,7 +126,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
     Box(Modifier.fillMaxSize().background(colors.surfaceContainerLowest)) {
         // Backdrop: blurred banner of the focused app (API 31+ blur), plus scrim.
         when (prefs.backgroundMode) {
-            BackgroundMode.Banner -> Crossfade(focused?.banner, label = "backdrop") { b ->
+            BackgroundMode.Banner -> if (!prefs.noBlur) Crossfade(focused?.banner, label = "backdrop") { b ->
                 if (b != null) Image(
                     b, null, contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().alpha(0.35f).let { if (Build.VERSION.SDK_INT >= 31) it.blur(60.dp) else it },
@@ -146,18 +147,28 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
             return@Box
         }
 
+        // The top bar stays fixed above the rows (inside the TV safe area) instead of scrolling away,
+        // which cut the clock off at the top edge on dense screens.
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        // Back on Home: scroll to the top and focus the first card, instead of doing nothing.
+        androidx.activity.compose.BackHandler(enabled = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
+            scope.launch { listState.animateScrollToItem(0); firstFocus.requestWhenReady() }
+        }
+        Column(Modifier.fillMaxSize().onFocusChanged { homeHasFocus = it.hasFocus }) {
+        Box(Modifier.padding(top = 27.dp, bottom = 8.dp)) { TopBar(vm, onVoice) }
         LazyColumn(
-            contentPadding = PaddingValues(vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(24.dp),
-            modifier = Modifier.onFocusChanged { homeHasFocus = it.hasFocus },
+            state = listState,
+            contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(24.dp),
+            modifier = Modifier.weight(1f),
         ) {
-            item { TopBar(vm, onVoice) }
 
             prefs.rows.filter { it.visible }.forEach { rs ->
                 when (rs.row) {
                     HomeRow.WatchNext -> if (!prefs.profile.kids && watchNext.isNotEmpty()) row("続きを見る", "wn") {
                         itemsIndexed(watchNext, key = { i, _ -> "wn$i" }) { _, p ->
                             MediaCard(p.title, p.poster, onClick = { vm.launchIntent(App.instance.tv.intentFor(p)) },
-                                subtitle = p.description, previewVideo = p.previewVideo.takeIf { prefs.previewVideos })
+                                subtitle = p.description, previewVideo = p.previewVideo.takeIf { prefs.previewVideos && !prefs.noVideo })
                         }
                     }
                     HomeRow.Favorites -> if (ui.favorites.isNotEmpty()) row("お気に入り", "fav") {
@@ -176,7 +187,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                         row(ch.name.ifBlank { ch.packageName }, "ch${ch.id}") {
                             itemsIndexed(ch.programs, key = { i, _ -> "c${ch.id}_$i" }) { _, p ->
                                 MediaCard(p.title, p.poster, onClick = { vm.launchIntent(App.instance.tv.intentFor(p)) },
-                                    subtitle = p.description, previewVideo = p.previewVideo.takeIf { prefs.previewVideos })
+                                    subtitle = p.description, previewVideo = p.previewVideo.takeIf { prefs.previewVideos && !prefs.noVideo })
                             }
                         }
                     }
@@ -194,6 +205,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                     }
                 }
             }
+        }
         }
         val windowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
         LaunchedEffect(firstPkg, vm.homeFocusTick.intValue, windowFocused, menuFor) {

@@ -106,6 +106,13 @@
             <meta-data android:name="android.view.im" android:resource="@xml/method" />
         </service>
 
+        <activity
+            android:name=".ui.screensaver.ScreensaverActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+
         <receiver android:name=".service.SleepTimerReceiver" android:exported="false" />
 
         <provider

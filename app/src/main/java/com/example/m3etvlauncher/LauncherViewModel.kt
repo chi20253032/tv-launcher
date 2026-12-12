@@ -113,18 +113,23 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     // ---- kids daily limit ----
     private val _kidsUsedMin = MutableStateFlow(0L)
     val kidsUsedMin = _kidsUsedMin.asStateFlow()
-    val kidsLocked: StateFlow<Boolean> = combine(_kidsUsedMin, prefsRepo.prefs) { used, p ->
-        p.profile.kids && p.profile.dailyLimitMin > 0 && used >= p.profile.dailyLimitMin
+    private val _hour = MutableStateFlow(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))
+    /** Kids profiles lock when the daily limit is used up or during bedtime. */
+    val kidsLocked: StateFlow<Boolean> = combine(_kidsUsedMin, prefsRepo.prefs, _hour) { used, p, hour ->
+        p.profile.kids && ((p.profile.dailyLimitMin > 0 && used >= p.profile.dailyLimitMin) || p.inBedtime(hour))
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     init {
         reload()
         viewModelScope.launch { g.apps.packageChanges().collect { reload() } }
         viewModelScope.launch {
-            prefsRepo.prefs.map { it.weatherLat to it.weatherLon }.distinctUntilChanged().collectLatest { (lat, lon) ->
+            while (true) { _hour.value = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY); delay(60_000) }
+        }
+        viewModelScope.launch {
+            prefsRepo.prefs.map { Triple(it.weatherLat, it.weatherLon, it.slowRefresh) }.distinctUntilChanged().collectLatest { (lat, lon, slow) ->
                 while (true) {
                     _weather.value = runCatching { g.weather.current(lat, lon) }.getOrNull() ?: _weather.value
-                    delay(30 * 60_000L)
+                    delay((if (slow) 120 else 30) * 60_000L)
                 }
             }
         }

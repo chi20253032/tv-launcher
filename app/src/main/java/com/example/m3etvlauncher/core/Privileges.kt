@@ -67,14 +67,90 @@ object Privileges {
         val en = ShizukuManager.tryExec("ime enable ${Parsers.shQuote(id)}") ?: return "Shizuku でコマンドを実行できませんでした"
         val set = ShizukuManager.tryExec("ime set ${Parsers.shQuote(id)}") ?: return "Shizuku でコマンドを実行できませんでした"
         kotlinx.coroutines.delay(300)
+        if (isKeyboardSelected(ctx)) ctx.getSharedPreferences("keep", Context.MODE_PRIVATE).edit().putBoolean("keyboard", true).apply()
         return if (isKeyboardSelected(ctx)) null
         else (set.err.ifBlank { set.out }.ifBlank { en.err.ifBlank { en.out } }).trim().ifBlank { "切り替えが反映されませんでした" }
     }
 
     suspend fun enableScreensaver(ctx: Context): Boolean {
         val comp = c(ctx, "com.example.m3etvlauncher.service.LauncherDream")
-        return ShizukuManager.tryExec(
+        val ok = ShizukuManager.tryExec(
             "settings put secure screensaver_components $comp && settings put secure screensaver_enabled 1"
         )?.ok == true
+        if (ok) ctx.getSharedPreferences("keep", Context.MODE_PRIVATE).edit().putBoolean("screensaver", true).apply()
+        return ok
+    }
+
+    private suspend fun dreaming(): Boolean {
+        val d = ShizukuManager.tryExec("dumpsys dreams")?.out ?: return false
+        return Regex("mCurrentDream=(?!null)\\S").containsMatchIn(d) || d.contains("mIsDreaming=true") || d.contains("isDreaming=true")
+    }
+
+    /**
+     * Starts the screensaver now. The old way (`am start com.android.systemui/.Somnambulator`) does
+     * nothing on Android TV, whose System UI has no such activity. Tries, in order:
+     * `cmd dreams start-dreaming`, IDreamManager.dream() through Shizuku, then the in-app screensaver.
+     * Returns a message describing what happened.
+     */
+    suspend fun startScreensaver(ctx: Context): String {
+        val tried = mutableListOf<String>()
+        if (ShizukuManager.ready) {
+            enableScreensaver(ctx)
+            val r = ShizukuManager.tryExec("cmd dreams start-dreaming")
+            kotlinx.coroutines.delay(1500)
+            if (dreaming()) return "スクリーンセーバーを開始しました"
+            tried += "cmd dreams: ${(r?.err?.ifBlank { r.out } ?: "実行できません").trim().take(80)}"
+            val e = ShizukuManager.startDream()
+            kotlinx.coroutines.delay(1500)
+            if (dreaming()) return "スクリーンセーバーを開始しました"
+            tried += "IDreamManager: ${e.ifBlank { "開始されませんでした" }.take(80)}"
+        } else tried += "Shizuku 未接続"
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+            ctx.startActivity(android.content.Intent(ctx, com.example.m3etvlauncher.ui.screensaver.ScreensaverActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        return "アプリ内のスクリーンセーバーを表示しました（${tried.joinToString(" / ")}）"
+    }
+
+    /** One line per integration: is it set up, and if not, what is missing. */
+    suspend fun diagnose(ctx: Context): List<Pair<String, String>> {
+        val cr = ctx.contentResolver
+        fun secure(k: String) = runCatching { android.provider.Settings.Secure.getString(cr, k) }.getOrNull().orEmpty()
+        val pkg = ctx.packageName
+        val ime = imeId(ctx)
+        val keyboard = when {
+            secure("default_input_method") == ime -> "使用中"
+            secure("enabled_input_methods").contains(ime) -> "有効（未選択）"
+            else -> "無効"
+        }
+        val dream = if (secure("screensaver_components").contains(pkg)) "M3E を使用中" else "他のスクリーンセーバー"
+        val a11y = if (secure("enabled_accessibility_services").contains(pkg)) "有効" else "無効"
+        val notif = if (secure("enabled_notification_listeners").contains(pkg)) "許可済み" else "未許可"
+        val usage = runCatching {
+            val ops = ctx.getSystemService(android.app.AppOpsManager::class.java)
+            ops.unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), pkg) == android.app.AppOpsManager.MODE_ALLOWED
+        }.getOrDefault(false)
+        val home = runCatching {
+            ctx.packageManager.resolveActivity(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME), 0)?.activityInfo?.packageName
+        }.getOrNull()
+        return listOf(
+            "デフォルトのホーム" to if (home == pkg) "M3E Launcher" else (home ?: "未設定（選択画面）"),
+            "M3E キーボード" to keyboard,
+            "スクリーンセーバー" to dream,
+            "音量表示（ユーザー補助）" to a11y,
+            "通知の読み取り" to notif,
+            "使用状況へのアクセス" to if (usage) "許可済み" else "未許可",
+        )
+    }
+
+    /** Re-applies integrations the user turned on, if the system reset them. */
+    suspend fun keepServices(ctx: Context, prefs: com.example.m3etvlauncher.data.Prefs) {
+        if (!prefs.keepServices || !ShizukuManager.ready) return
+        val cr = ctx.contentResolver
+        fun secure(k: String) = runCatching { android.provider.Settings.Secure.getString(cr, k) }.getOrNull().orEmpty()
+        if (secure("enabled_input_methods").contains(imeId(ctx)) && secure("default_input_method").isNotEmpty() &&
+            ctx.getSharedPreferences("keep", Context.MODE_PRIVATE).getBoolean("keyboard", false) && !isKeyboardSelected(ctx)) enableKeyboard(ctx)
+        if (prefs.volumeOverlay && !secure("enabled_accessibility_services").contains(ctx.packageName)) enableVolumeOverlay(ctx, true)
+        if (ctx.getSharedPreferences("keep", Context.MODE_PRIVATE).getBoolean("screensaver", false) && !secure("screensaver_components").contains(ctx.packageName)) enableScreensaver(ctx)
     }
 }

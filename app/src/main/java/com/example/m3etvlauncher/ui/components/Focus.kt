@@ -14,9 +14,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 fun animateFocus(focused: Boolean): State<Float> =
     animateFloatAsState(
         targetValue = if (focused) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        animationSpec = if (LocalCalmMotion.current) androidx.compose.animation.core.tween(90) else MaterialTheme.motionScheme.fastSpatialSpec(),
         label = "focus",
     )
+
+/** Eco mode "calmer animations" (set from Prefs.calmMotion at the root). */
+val LocalCalmMotion = androidx.compose.runtime.staticCompositionLocalOf { false }
 
 /**
  * Focus lift. The shadow follows [shape]; without it graphicsLayer draws a rectangular shadow,

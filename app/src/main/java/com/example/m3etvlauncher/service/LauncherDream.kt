@@ -48,45 +48,12 @@ class LauncherDream : DreamService() {
         val cv = ComposeView(this)
         owners.attach(cv)
         window.decorView.let(owners::attach)
-        cv.setContent { LauncherTheme(ThemeSeed.Dynamic) { DreamContent() } }
+        cv.setContent { LauncherTheme(ThemeSeed.Dynamic) { com.example.m3etvlauncher.ui.screensaver.ScreensaverContent() } }
         setContentView(cv)
     }
 
     override fun onDetachedFromWindow() {
         owners.destroy()
         super.onDetachedFromWindow()
-    }
-
-    private suspend fun loadPhotos(): List<Any> = withContext(Dispatchers.IO) {
-        val prefs = App.instance.prefs.current()
-        val local = if (!prefs.screensaverLocalPhotos) emptyList() else runCatching {
-            contentResolver.query(
-                MediaStore.Images.Media.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.Images.Media._ID),
-                null, null, "${MediaStore.Images.Media.DATE_ADDED} DESC"
-            )?.use { c ->
-                buildList { while (c.moveToNext() && size < 200) add(ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, c.getLong(0))) }
-            }.orEmpty()
-        }.getOrDefault(emptyList())
-        (local + prefs.screensaverUrls).shuffled()
-    }
-
-    @androidx.compose.runtime.Composable
-    private fun DreamContent() {
-        val photos by produceState<List<Any>>(emptyList()) { value = loadPhotos() }
-        var index by remember { mutableIntStateOf(0) }
-        val now by produceState(Date()) { while (true) { value = Date(); delay(1000) } }
-        LaunchedEffect(photos) { while (photos.isNotEmpty()) { delay(10_000); index = (index + 1) % photos.size } }
-
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            Crossfade(photos.getOrNull(index), animationSpec = tween(1500), label = "photo") { p ->
-                if (p != null) AsyncImage(p, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            }
-            Column(Modifier.align(Alignment.BottomStart).padding(64.dp)) {
-                Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(now), color = Color.White, fontSize = 96.sp,
-                    style = MaterialTheme.typography.displayLarge)
-                Text(SimpleDateFormat("M月d日 (E)", Locale.JAPAN).format(now), color = Color.White.copy(alpha = 0.8f),
-                    style = MaterialTheme.typography.headlineSmall)
-            }
-        }
     }
 }

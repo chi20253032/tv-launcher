@@ -33,4 +33,5 @@ sealed interface Route {
     data object Keyboard : Route
     data object HomeLayout : Route
     data object Usage : Route
+    data object ShizukuDiag : Route
 }

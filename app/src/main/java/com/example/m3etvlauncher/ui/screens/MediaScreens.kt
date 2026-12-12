@@ -82,6 +82,11 @@ fun SearchScreen(vm: LauncherViewModel, initialQuery: String, onVoice: () -> Uni
             .filter { !ui.prefs.profile.kids || it.packageName in ui.prefs.profile.allowed }
     }
     var media by remember { mutableStateOf<List<TmdbItem>>(emptyList()) }
+    /** Recent searches, newest first (kept in prefs, max 10). */
+    fun saveHistory(text: String) {
+        val t = text.trim(); if (t.isEmpty()) return
+        vm.updatePrefs { p -> p.copy(searchHistory = (listOf(t) + p.searchHistory.filter { it != t }).take(10)) }
+    }
     var loading by remember { mutableStateOf(false) }
     LaunchedEffect(q, ui.prefs.effectiveTmdbKey) {
         media = emptyList()
@@ -98,7 +103,7 @@ fun SearchScreen(vm: LauncherViewModel, initialQuery: String, onVoice: () -> Uni
                 leadingIcon = { Icon(Icons.Rounded.Search, null) },
                 placeholder = { Text("アプリ・映画・番組を検索") },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = {}),
+                keyboardActions = KeyboardActions(onSearch = { saveHistory(q) }),
                 shape = MaterialTheme.shapes.extraLarge,
                 modifier = Modifier.width(720.dp).focusRequester(focus),
             )
@@ -107,10 +112,21 @@ fun SearchScreen(vm: LauncherViewModel, initialQuery: String, onVoice: () -> Uni
             if (loading) LoadingIndicator(Modifier.padding(start = 16.dp).size(48.dp))
         }
         LazyColumn(contentPadding = PaddingValues(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            if (q.isBlank() && ui.prefs.searchHistory.isNotEmpty()) item {
+                Text("最近の検索", style = MaterialTheme.typography.titleLarge)
+                LazyRow(contentPadding = PaddingValues(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(ui.prefs.searchHistory, key = { "h$it" }) { h ->
+                        FilledTonalButton(onClick = { q = h }, shapes = ButtonDefaults.shapes()) { Text(h) }
+                    }
+                    item(key = "clear") {
+                        androidx.compose.material3.TextButton(onClick = { vm.updatePrefs { it.copy(searchHistory = emptyList()) } }) { Text("履歴を消去") }
+                    }
+                }
+            }
             if (apps.isNotEmpty()) item {
                 Text("アプリ", style = MaterialTheme.typography.titleLarge)
                 LazyRow(contentPadding = PaddingValues(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    items(apps, key = { it.packageName }) { a -> IconCard(a, { vm.launch(a.packageName) }, { vm.go(Route.AppInfo(a.packageName)) }) }
+                    items(apps, key = { it.packageName }) { a -> IconCard(a, { saveHistory(q); vm.launch(a.packageName) }, { vm.go(Route.AppInfo(a.packageName)) }) }
                 }
             }
             if (media.isNotEmpty()) item {
@@ -118,7 +134,7 @@ fun SearchScreen(vm: LauncherViewModel, initialQuery: String, onVoice: () -> Uni
                 LazyRow(contentPadding = PaddingValues(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     items(media, key = { "m${it.mediaType}${it.id}" }) { t ->
                         MediaCard(t.displayTitle, t.poster, width = 160.dp, height = 240.dp, subtitle = t.year,
-                            onClick = { vm.go(Route.Detail(t.mediaType ?: "movie", t.id)) })
+                            onClick = { saveHistory(q); vm.go(Route.Detail(t.mediaType ?: "movie", t.id)) })
                     }
                 }
             }

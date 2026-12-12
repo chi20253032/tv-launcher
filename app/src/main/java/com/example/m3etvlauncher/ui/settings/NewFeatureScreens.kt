@@ -87,3 +87,39 @@ fun UsageScreen(vm: LauncherViewModel) {
     }
 }
 
+
+/** Shizuku diagnostics: server state, what each integration needs, and every command run. */
+@Composable
+fun ShizukuDiagScreen(vm: LauncherViewModel) {
+    val ctx = LocalContext.current
+    val state by com.example.m3etvlauncher.shizuku.ShizukuManager.state.collectAsStateWithLifecycle()
+    val log by com.example.m3etvlauncher.shizuku.ShizukuManager.commandLog.collectAsStateWithLifecycle()
+    val checks by produceState<List<Pair<String, String>>>(emptyList(), state) {
+        value = com.example.m3etvlauncher.core.Privileges.diagnose(ctx)
+    }
+    val fmt = remember { java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.JAPAN) }
+    SettingsPage("Shizuku 診断", onBack = { vm.back() }) {
+        header("接続")
+        item { SettingRow("状態", when (state) {
+            com.example.m3etvlauncher.shizuku.ShizukuState.Ready -> "接続済み"
+            com.example.m3etvlauncher.shizuku.ShizukuState.NoPermission -> "権限がありません（選択して許可）"
+            com.example.m3etvlauncher.shizuku.ShizukuState.NotRunning -> "起動していません"
+        }, trailing = null) {
+            if (state == com.example.m3etvlauncher.shizuku.ShizukuState.NoPermission) com.example.m3etvlauncher.shizuku.ShizukuManager.requestPermission()
+            else com.example.m3etvlauncher.shizuku.ShizukuManager.refresh()
+        } }
+        item { SettingRow("サーバー", com.example.m3etvlauncher.shizuku.ShizukuManager.serverVersion()?.let { v ->
+            "バージョン $v ・ ${when (com.example.m3etvlauncher.shizuku.ShizukuManager.serverUid()) { 0 -> "root"; 2000 -> "adb（shell）"; null -> "不明"; else -> "uid ${com.example.m3etvlauncher.shizuku.ShizukuManager.serverUid()}" }}"
+        } ?: "不明", trailing = null) {} }
+        header("連携機能")
+        checks.forEach { (k, v) -> item(key = "c_$k") { SettingRow(k, v, trailing = null) {} } }
+        header("実行したコマンド（新しい順）")
+        if (log.isEmpty()) item { SettingRow("まだありません", trailing = null) {} }
+        log.take(100).forEachIndexed { i, e ->
+            item(key = "l_${e.time}_$i") {
+                SettingRow("${fmt.format(java.util.Date(e.time))}  ${if (e.code == 0) "成功" else "失敗 (${e.code})"}",
+                    e.command + if (e.error.isNotBlank()) "\n${e.error}" else "", trailing = null) {}
+            }
+        }
+    }
+}

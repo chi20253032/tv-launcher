@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher
 
+import kotlinx.coroutines.launch
 import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognizerIntent
@@ -93,10 +94,14 @@ class MainActivity : ComponentActivity() {
 
             LauncherTheme(seed = ui.prefs.themeSeed, bannerSeed = seed) {
               androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLowest) {
+              androidx.compose.runtime.CompositionLocalProvider(com.example.m3etvlauncher.ui.components.LocalCalmMotion provides ui.prefs.calmMotion) {
                 BackHandler { vm.back() }   // on Home this is a no-op: a launcher never exits
                 AnimatedContent(
                     targetState = route,
-                    transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.97f)) togetherWith fadeOut() },
+                    transitionSpec = {
+                        if (ui.prefs.calmMotion) fadeIn(androidx.compose.animation.core.tween(120)) togetherWith fadeOut(androidx.compose.animation.core.tween(80))
+                        else (fadeIn() + scaleIn(initialScale = 0.97f)) togetherWith fadeOut()
+                    },
                     label = "route",
                 ) { r ->
                     // Kids profile: lock out system areas.
@@ -133,8 +138,10 @@ class MainActivity : ComponentActivity() {
                         Route.Keyboard -> KeyboardScreen(vm)
                         Route.HomeLayout -> com.example.m3etvlauncher.ui.settings.HomeLayoutScreen(vm)
                         Route.Usage -> com.example.m3etvlauncher.ui.settings.UsageScreen(vm)
+                        Route.ShizukuDiag -> com.example.m3etvlauncher.ui.settings.ShizukuDiagScreen(vm)
                     }
                 }
+              }
               }
             }
         }
@@ -152,5 +159,8 @@ class MainActivity : ComponentActivity() {
         vm.refreshHomes()
         vm.refreshTvContent()
         if (vm.stack.lastOrNull() == Route.Home) vm.homeFocusTick.intValue++
+        com.example.m3etvlauncher.core.App.instance.let { app ->
+            app.scope.launch { com.example.m3etvlauncher.core.Privileges.keepServices(app, app.prefs.current()) }
+        }
     }
 }

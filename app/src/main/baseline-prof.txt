@@ -1,0 +1,12 @@
+# Baseline profile: code compiled ahead of time at install, so start-up and the first scrolls do
+# not run in the interpreter/JIT. Covers the launcher itself and the Compose/Material libraries.
+HSPLcom/example/m3etvlauncher/**->**(**)**
+Lcom/example/m3etvlauncher/**;
+HSPLandroidx/compose/runtime/**->**(**)**
+HSPLandroidx/compose/ui/**->**(**)**
+HSPLandroidx/compose/foundation/**->**(**)**
+HSPLandroidx/compose/animation/**->**(**)**
+HSPLandroidx/compose/material3/**->**(**)**
+HSPLandroidx/graphics/shapes/**->**(**)**
+HSPLcoil3/**->**(**)**
+HSPLkotlinx/coroutines/**->**(**)**

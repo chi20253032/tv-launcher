@@ -51,6 +51,7 @@ jobs:
             ./gradlew connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || touch tests_failed
             adb pull /sdcard/Android/data/com.example.m3etvlauncher/files/shots shots || true
             bash .github/scripts/reinstall.sh > reinstall.log 2>&1 || touch tests_failed
+            bash .github/scripts/stress.sh > stress.log 2>&1 || touch tests_failed
             adb pull /sdcard/Android/data/com.example.m3etvlauncher/files/shots/. shots/ || true
             adb logcat -d -s ScreensTest:* M3E:* AndroidRuntime:E > logcat.txt || true
 
@@ -59,6 +60,7 @@ jobs:
         run: |
           cat shizuku.log || true
           cat reinstall.log || true
+          cat stress.log || true
           cat logcat.txt || true
           for x in app/build/outputs/androidTest-results/connected/**/*.xml app/build/outputs/androidTest-results/connected/*.xml; do [ -f "$x" ] && grep -A8 "<failure" "$x" | head -40; done || true
           for f in shots/*.jpg; do [ -f "$f" ] || continue; echo "===SHOT $(basename "$f")==="; base64 -w0 "$f"; echo; echo "===END==="; done
