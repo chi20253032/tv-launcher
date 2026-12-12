@@ -67,9 +67,9 @@ fun MediaCard(
         if (focused && previewVideo != null) { delay(1500); playing = true }
     }
     val shape = RoundedCornerShape((24 - 10 * p).dp)
-    Column(modifier.width(width)) {
+    Column(Modifier.width(width)) {
         Box(
-            Modifier
+            modifier
                 .size(width, height)
                 .focusScale(p, 1.1f)
                 .clip(shape)

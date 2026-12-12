@@ -56,9 +56,9 @@ fun BannerCard(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, modi
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape((28 - 12 * p).dp)
 
-    Column(modifier.width(240.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.width(240.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier
+            modifier
                 .size(240.dp, 135.dp)
                 .focusScale(p, 1.12f)
                 .clip(shape)
