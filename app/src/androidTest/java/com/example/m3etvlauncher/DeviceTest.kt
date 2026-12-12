@@ -163,7 +163,7 @@ class DeviceTest {
             Thread.sleep(3000)
             screen("54_shizuku_permission_dialog")
             Log.i("ScreensTest", "dialog texts: " + dev.findObjects(By.textContains("")).joinToString { it.text ?: "" })
-            val btn = dev.wait(Until.findObject(By.text(Pattern.compile("(?i).*(allow|許可|grant).*"))), 8000)
+            val btn = dev.wait(Until.findObject(By.text(Pattern.compile("(?i)(allow all the time|always allow|常に許可.*)"))), 8000)
             Log.i("ScreensTest", "allow button: ${btn?.text}")
             btn?.click()
             Thread.sleep(2000)
