@@ -54,7 +54,15 @@ object Privileges {
 
     /** Enables and selects the keyboard; returns null on success, otherwise the reason. */
     suspend fun enableKeyboard(ctx: Context): String? {
-        if (ShizukuManager.state.value != com.example.m3etvlauncher.shizuku.ShizukuState.Ready) return "Shizuku が接続されていません"
+        ShizukuManager.refresh()
+        when (ShizukuManager.state.value) {
+            com.example.m3etvlauncher.shizuku.ShizukuState.NotRunning -> return "Shizuku が起動していません"
+            com.example.m3etvlauncher.shizuku.ShizukuState.NoPermission -> {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { ShizukuManager.requestPermission() }
+                return "Shizuku の許可が必要です。表示された画面で「常に許可」を選んでから、もう一度押してください"
+            }
+            com.example.m3etvlauncher.shizuku.ShizukuState.Ready -> Unit
+        }
         val id = imeId(ctx)
         val en = ShizukuManager.tryExec("ime enable ${Parsers.shQuote(id)}") ?: return "Shizuku でコマンドを実行できませんでした"
         val set = ShizukuManager.tryExec("ime set ${Parsers.shQuote(id)}") ?: return "Shizuku でコマンドを実行できませんでした"
