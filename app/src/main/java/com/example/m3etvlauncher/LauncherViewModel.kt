@@ -57,8 +57,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val stack = mutableStateListOf<Route>(Route.Home)
     fun go(r: Route) { if (stack.lastOrNull() != r) stack.add(r) }
     fun back(): Boolean = if (stack.size > 1) { stack.removeAt(stack.lastIndex); true } else false
-    fun home() { while (stack.size > 1) stack.removeAt(stack.lastIndex) }
-    fun replace(r: Route) { stack.clear(); stack.add(r) }
+    fun home() { while (stack.size > 1) stack.removeAt(stack.lastIndex); homeFocusTick.intValue++ }
+    fun replace(r: Route) { stack.clear(); stack.add(r); if (r == Route.Home) homeFocusTick.intValue++ }
+
+    /** Bumped whenever Home should (re)take initial focus. */
+    val homeFocusTick = androidx.compose.runtime.mutableIntStateOf(0)
 
     // ---- apps & prefs ----
     private val apps = MutableStateFlow<List<AppEntry>?>(null)

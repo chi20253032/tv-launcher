@@ -185,7 +185,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                 }
             }
         }
-        LaunchedEffect(firstPkg) {
+        LaunchedEffect(firstPkg, vm.homeFocusTick.intValue) {
             vm.clearFocusedApp()
             repeat(20) {
                 delay(100)

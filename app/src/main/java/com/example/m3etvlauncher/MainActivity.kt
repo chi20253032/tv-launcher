@@ -146,5 +146,6 @@ class MainActivity : ComponentActivity() {
         ShizukuManager.refresh()
         vm.refreshHomes()
         vm.refreshTvContent()
+        if (vm.stack.lastOrNull() == Route.Home) vm.homeFocusTick.intValue++
     }
 }
