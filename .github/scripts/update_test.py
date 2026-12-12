@@ -92,6 +92,8 @@ def onboard():
             break
         tap(n[1]); time.sleep(2)
     shot(f"onboarded_{prev_ver}")
+    if find(nodes(), r"(ようこそ|はじめる)"):
+        failures.append("test setup: could not finish the first-run guide of the old version")
 
 
 def check_after(tag, before):
@@ -120,6 +122,14 @@ def check_after(tag, before):
     if PKG in crash:
         failures.append(f"{tag}: crash after update:\n{crash[-2000:]}")
 
+
+# Make the phone emulator look like a TV: landscape 1920x1080 at 320dpi.
+sh("settings put system accelerometer_rotation 0")
+sh("settings put system user_rotation 1")
+sh("wm size 1080x1920")
+sh("wm density 320")
+time.sleep(3)
+print("screen:", sh("wm size").strip(), sh("wm density").strip(), flush=True)
 
 # ---------------- (a) adb install -r ----------------
 print("== (a) adb install -r ==", flush=True)
