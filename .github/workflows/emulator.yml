@@ -42,7 +42,7 @@ jobs:
           script: |
             ./gradlew connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || touch tests_failed
             adb pull /sdcard/Android/data/com.example.m3etvlauncher/files/shots shots || true
-            adb logcat -d -s ScreensTest:* AndroidRuntime:E > logcat.txt || true
+            adb logcat -d -s ScreensTest:* M3E:* AndroidRuntime:E > logcat.txt || true
 
       - name: Print results
         if: always()

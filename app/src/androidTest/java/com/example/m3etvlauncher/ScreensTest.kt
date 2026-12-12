@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.printToLog
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.m3etvlauncher.core.App
@@ -82,7 +83,11 @@ class ScreensTest {
         routes.forEachIndexed { i, (name, route) ->
             rule.runOnUiThread { rule.activity.vm.replace(Route.Home); if (route != Route.Home) rule.activity.vm.go(route) }
             settle(if (route == Route.Home) 2500 else 1500)
-            if (!hasFocus()) noFocus += name
+            if (!hasFocus()) {
+                noFocus += name
+                Log.i("ScreensTest", "$name: no focus, stack=${rule.activity.vm.stack.toList()} focusedApp=${rule.activity.vm.focusedApp.value?.packageName}")
+                runCatching { rule.onRoot(useUnmergedTree = true).printToLog("ScreensTest") }
+            }
             shot("%02d_%s".format(10 + i, name))
             // D-pad down must not crash and should keep focus
             runCatching { rule.onRoot().performKeyInput { pressKey(Key.DirectionDown) } }

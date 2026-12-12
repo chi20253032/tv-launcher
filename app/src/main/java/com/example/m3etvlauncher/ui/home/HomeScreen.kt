@@ -191,6 +191,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                 delay(100)
                 if (vm.focusedApp.value != null) return@LaunchedEffect
                 runCatching { firstFocus.requestFocus() }
+                    .onFailure { e -> android.util.Log.d("M3E", "home focus attempt $it ($firstPkg) failed: $e") }
             }
         }
     }
