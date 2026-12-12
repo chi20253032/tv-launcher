@@ -60,20 +60,26 @@ object ShizukuManager {
     }
 
     fun refresh() {
-        _state.value = when {
-            !Shizuku.pingBinder() -> ShizukuState.NotRunning
-            Shizuku.isPreV11() -> ShizukuState.NotRunning
-            Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED -> ShizukuState.NoPermission
-            else -> ShizukuState.Ready
-        }
+        // Shizuku calls throw "binder haven't been received" while the binder is still arriving or
+        // after the server died; that crashed the app at start-up. Treat it as not running.
+        _state.value = runCatching {
+            when {
+                !Shizuku.pingBinder() -> ShizukuState.NotRunning
+                Shizuku.isPreV11() -> ShizukuState.NotRunning
+                Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED -> ShizukuState.NoPermission
+                else -> ShizukuState.Ready
+            }
+        }.getOrDefault(ShizukuState.NotRunning)
     }
 
     /** Returns false when the user chose "deny and don't ask again" in Shizuku. */
     fun requestPermission(): Boolean {
-        if (!Shizuku.pingBinder()) return false
-        if (Shizuku.shouldShowRequestPermissionRationale()) return false
-        Shizuku.requestPermission(REQUEST_CODE)
-        return true
+        return runCatching {
+            if (!Shizuku.pingBinder()) return false
+            if (Shizuku.shouldShowRequestPermissionRationale()) return false
+            Shizuku.requestPermission(REQUEST_CODE)
+            true
+        }.getOrDefault(false)
     }
 
     private suspend fun obtain(): IShellService = bindMutex.withLock {
