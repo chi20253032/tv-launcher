@@ -187,15 +187,12 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
         }
         val windowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
         LaunchedEffect(firstPkg, vm.homeFocusTick.intValue, windowFocused) {
-            android.util.Log.d("M3E", "home focus effect: window=$windowFocused first=$firstPkg tick=${vm.homeFocusTick.intValue}")
             if (!windowFocused) return@LaunchedEffect
             vm.clearFocusedApp()
             repeat(20) {
                 delay(100)
-                android.util.Log.d("M3E", "home focus attempt $it focusedApp=${vm.focusedApp.value?.packageName}")
                 if (vm.focusedApp.value != null) return@LaunchedEffect
                 runCatching { firstFocus.requestFocus() }
-                    .onFailure { e -> android.util.Log.d("M3E", "home focus attempt $it ($firstPkg) failed: $e") }
             }
         }
     }

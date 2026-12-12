@@ -49,7 +49,11 @@ class ScreensTest {
 
     private fun settle(ms: Long = 1200) { rule.waitForIdle(); Thread.sleep(ms); rule.waitForIdle() }
 
-    private fun hasFocus(): Boolean = runCatching { rule.onNode(isFocused(), useUnmergedTree = true).assertExists() }.isSuccess
+    private fun focusedNow(): Boolean = runCatching { rule.onNode(isFocused(), useUnmergedTree = true).assertExists() }.isSuccess
+
+    /** Waits (advancing the Compose clock) until something has focus. */
+    private fun hasFocus(timeoutMs: Long = 5_000): Boolean =
+        runCatching { rule.waitUntil(timeoutMs) { focusedNow() } }.isSuccess
 
     @Test fun onboardingFlowReachesHome() {
         runBlocking { App.instance.prefs.update { it.copy(onboardingDone = false) } }

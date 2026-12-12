@@ -51,7 +51,7 @@ private fun Modifier.menuKey(onMenu: () -> Unit) = onPreviewKeyEvent {
 fun BannerCard(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier, onFocused: () -> Unit = {}) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
-    androidx.compose.runtime.LaunchedEffect(focused) { android.util.Log.d("M3E", "card ${app.packageName} focused=$focused"); if (focused) onFocused() }
+    androidx.compose.runtime.LaunchedEffect(focused) { if (focused) onFocused() }
     val p by animateFocus(focused)
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape((28 - 12 * p).dp)
@@ -90,7 +90,7 @@ fun BannerCard(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, modi
 fun IconCard(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier, onFocused: () -> Unit = {}) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
-    androidx.compose.runtime.LaunchedEffect(focused) { android.util.Log.d("M3E", "card ${app.packageName} focused=$focused"); if (focused) onFocused() }
+    androidx.compose.runtime.LaunchedEffect(focused) { if (focused) onFocused() }
     val p by animateFocus(focused)
     val colors = MaterialTheme.colorScheme
     val morph = remember { Morph(MaterialShapes.Circle, MaterialShapes.Cookie9Sided) }
