@@ -1,2 +1,4 @@
 -keep class com.example.m3etvlauncher.shizuku.ShellService { *; }
 -keep class com.example.m3etvlauncher.IShellService* { *; }
+-keep class com.example.m3etvlauncher.service.** { *; }
+-keep class com.example.m3etvlauncher.core.App { *; }

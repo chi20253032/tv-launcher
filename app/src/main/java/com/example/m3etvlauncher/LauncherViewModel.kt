@@ -1,26 +1,45 @@
 package com.example.m3etvlauncher
 
 import android.app.Application
+import android.app.usage.UsageStatsManager
+import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.palette.graphics.Palette
+import com.example.m3etvlauncher.core.App
+import com.example.m3etvlauncher.core.Route
 import com.example.m3etvlauncher.data.AppEntry
-import com.example.m3etvlauncher.data.AppRepository
 import com.example.m3etvlauncher.data.Prefs
-import com.example.m3etvlauncher.data.PrefsRepository
-import com.example.m3etvlauncher.data.ThemeSeed
+import com.example.m3etvlauncher.data.TvChannelRow
+import com.example.m3etvlauncher.data.TvProgram
+import com.example.m3etvlauncher.data.Weather
 import com.example.m3etvlauncher.shizuku.HomeApp
 import com.example.m3etvlauncher.shizuku.LauncherSwitcher
 import com.example.m3etvlauncher.shizuku.ShizukuManager
+import com.example.m3etvlauncher.shizuku.ShizukuState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class HomeUi(
     val loading: Boolean = true,
+    val all: List<AppEntry> = emptyList(),
     val favorites: List<AppEntry> = emptyList(),
     val tvApps: List<AppEntry> = emptyList(),
     val otherApps: List<AppEntry> = emptyList(),
@@ -28,64 +47,162 @@ data class HomeUi(
     val prefs: Prefs = Prefs(),
 )
 
+data class NetState(val connected: Boolean = false, val wifi: Boolean = false, val ethernet: Boolean = false)
+
 class LauncherViewModel(app: Application) : AndroidViewModel(app) {
-    private val appsRepo = AppRepository(app)
-    private val prefsRepo = PrefsRepository(app)
+    private val g = app as App
+    val prefsRepo = g.prefs
 
+    // ---- navigation ----
+    val stack = mutableStateListOf<Route>(Route.Home)
+    fun go(r: Route) { if (stack.lastOrNull() != r) stack.add(r) }
+    fun back(): Boolean = if (stack.size > 1) { stack.removeAt(stack.lastIndex); true } else false
+    fun home() { while (stack.size > 1) stack.removeAt(stack.lastIndex) }
+    fun replace(r: Route) { stack.clear(); stack.add(r) }
+
+    // ---- apps & prefs ----
     private val apps = MutableStateFlow<List<AppEntry>?>(null)
-    val shizukuState = ShizukuManager.state
-
-    private val _homes = MutableStateFlow<List<HomeApp>>(emptyList())
-    val homes: StateFlow<List<HomeApp>> = _homes.asStateFlow()
-
-    private val _log = MutableStateFlow<String?>(null)
-    val log: StateFlow<String?> = _log.asStateFlow()
-
-    private val _busy = MutableStateFlow(false)
-    val busy: StateFlow<Boolean> = _busy.asStateFlow()
+    val shizukuState: StateFlow<ShizukuState> = ShizukuManager.state
 
     val ui: StateFlow<HomeUi> = combine(apps, prefsRepo.prefs) { list, prefs ->
         if (list == null) return@combine HomeUi(loading = true, prefs = prefs)
+        val p = prefs.profile
         val byPkg = list.associateBy { it.packageName }
-        val visible = list.filter { it.packageName !in prefs.hidden }
+        val allowed: (AppEntry) -> Boolean = { !p.kids || it.packageName in p.allowed }
+        val visible = list.filter { it.packageName !in p.hidden && allowed(it) }
         HomeUi(
             loading = false,
-            favorites = prefs.favorites.mapNotNull { byPkg[it] },
+            all = list,
+            favorites = p.favorites.mapNotNull { byPkg[it] }.filter(allowed),
             tvApps = visible.filter { it.isTvApp },
             otherApps = visible.filter { !it.isTvApp },
-            hiddenApps = list.filter { it.packageName in prefs.hidden },
+            hiddenApps = list.filter { it.packageName in p.hidden },
             prefs = prefs,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, HomeUi())
 
+    // ---- home content ----
+    private val _watchNext = MutableStateFlow<List<TvProgram>>(emptyList())
+    val watchNext = _watchNext.asStateFlow()
+    private val _channels = MutableStateFlow<List<TvChannelRow>>(emptyList())
+    val channels = _channels.asStateFlow()
+    private val _weather = MutableStateFlow<Weather?>(null)
+    val weather = _weather.asStateFlow()
+    private val _net = MutableStateFlow(NetState())
+    val net = _net.asStateFlow()
+
+    /** Seed colour taken from the focused app's banner (ThemeSeed.Banner). */
+    private val _focusSeed = MutableStateFlow<Color?>(null)
+    val focusSeed = _focusSeed.asStateFlow()
+    private val _focusedApp = MutableStateFlow<AppEntry?>(null)
+    val focusedApp = _focusedApp.asStateFlow()
+
+    // ---- launcher switching ----
+    private val _homes = MutableStateFlow<List<HomeApp>>(emptyList())
+    val homes = _homes.asStateFlow()
+    private val _homesEnabled = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+    val homesEnabled = _homesEnabled.asStateFlow()
+    private val _log = MutableStateFlow<String?>(null)
+    val log = _log.asStateFlow()
+    private val _busy = MutableStateFlow(false)
+    val busy = _busy.asStateFlow()
+
     init {
         reload()
-        viewModelScope.launch { appsRepo.packageChanges().collect { reload() } }
+        viewModelScope.launch { g.apps.packageChanges().collect { reload() } }
+        viewModelScope.launch {
+            prefsRepo.prefs.map { it.weatherLat to it.weatherLon }.distinctUntilChanged().collectLatest { (lat, lon) ->
+                while (true) {
+                    _weather.value = runCatching { g.weather.current(lat, lon) }.getOrNull() ?: _weather.value
+                    delay(30 * 60_000L)
+                }
+            }
+        }
+        viewModelScope.launch {
+            // refresh TV rows when Shizuku becomes ready, then periodically
+            shizukuState.collectLatest {
+                while (true) { refreshTvContent(); delay(5 * 60_000L) }
+            }
+        }
+        watchNetwork()
+        viewModelScope.launch {
+            _focusedApp.collectLatest { a ->
+                val bmp = a?.banner ?: a?.icon ?: return@collectLatest
+                delay(150)
+                _focusSeed.value = withContext(Dispatchers.Default) {
+                    runCatching {
+                        val pal = Palette.from(bmp.asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)).generate()
+                        val sw = pal.vibrantSwatch ?: pal.dominantSwatch
+                        sw?.rgb?.let { Color(it) }
+                    }.getOrNull()
+                } ?: _focusSeed.value
+            }
+        }
     }
 
+    fun onAppFocused(a: AppEntry) { _focusedApp.value = a }
+
     fun reload() = viewModelScope.launch {
-        apps.value = appsRepo.loadApps()
+        apps.value = g.apps.loadApps()
         refreshHomes()
     }
 
-    fun refreshHomes() { _homes.value = LauncherSwitcher.findOtherHomes(getApplication()) }
+    fun refreshTvContent() = viewModelScope.launch {
+        _watchNext.value = runCatching { g.tv.watchNext() }.getOrDefault(emptyList())
+        _channels.value = runCatching { g.tv.channels() }.getOrDefault(emptyList())
+    }
 
-    fun isEnabled(pkg: String) = LauncherSwitcher.isEnabled(getApplication(), pkg)
-
-    fun launch(pkg: String) {
-        val ctx = getApplication<Application>()
-        appsRepo.launchIntent(pkg)?.let {
-            it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-            runCatching { ctx.startActivity(it) }
+    private fun watchNetwork() {
+        val cm = getApplication<Application>().getSystemService(ConnectivityManager::class.java)
+        fun update() {
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
+            _net.value = NetState(
+                connected = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true,
+                wifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true,
+                ethernet = caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true,
+            )
+        }
+        update()
+        runCatching {
+            cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) = update()
+                override fun onLost(network: Network) = update()
+                override fun onCapabilitiesChanged(network: Network, c: NetworkCapabilities) = update()
+            })
         }
     }
+
+    fun refreshHomes() = viewModelScope.launch(Dispatchers.Default) {
+        val list = LauncherSwitcher.findOtherHomes(getApplication())
+        _homes.value = list
+        _homesEnabled.value = list.associate { it.packageName to LauncherSwitcher.isEnabled(getApplication(), it.packageName) }
+    }
+
+    fun launch(pkg: String) {
+        g.apps.launchIntent(pkg)?.let {
+            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { getApplication<Application>().startActivity(it) }
+        }
+    }
+
+    fun launchIntent(i: Intent?) { i?.let { runCatching { getApplication<Application>().startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } }
 
     fun toggleFavorite(pkg: String) = viewModelScope.launch { prefsRepo.toggleFavorite(pkg) }
     fun moveFavorite(pkg: String, d: Int) = viewModelScope.launch { prefsRepo.moveFavorite(pkg, d) }
     fun toggleHidden(pkg: String) = viewModelScope.launch { prefsRepo.toggleHidden(pkg) }
-    fun setTheme(seed: ThemeSeed) = viewModelScope.launch { prefsRepo.setTheme(seed) }
+    fun updatePrefs(t: (Prefs) -> Prefs) = viewModelScope.launch { prefsRepo.update(t) }
 
-    /** Makes us the default HOME and disables the selected stock launchers. */
+    /** Recently used apps from UsageStats (permission granted via Shizuku appops). */
+    suspend fun recents(): List<AppEntry> = withContext(Dispatchers.IO) {
+        val usm = getApplication<Application>().getSystemService(UsageStatsManager::class.java)
+        val now = System.currentTimeMillis()
+        val stats = runCatching { usm.queryUsageStats(UsageStatsManager.INTERVAL_BEST, now - 7 * 86_400_000L, now) }.getOrNull().orEmpty()
+        val byPkg = ui.value.all.associateBy { it.packageName }
+        stats.filter { it.lastTimeUsed > 0 }.sortedByDescending { it.lastTimeUsed }
+            .mapNotNull { byPkg[it.packageName] }.distinctBy { it.packageName }.take(20)
+    }
+
+    // ---- shell-backed actions ----
     fun takeOver(targets: Set<String>) = runShell {
         val sb = StringBuilder()
         val r = LauncherSwitcher.setAsDefaultHome(getApplication())
@@ -96,25 +213,29 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             sb.appendLine("$pkg を無効化: ${if (d.ok) "OK" else "失敗 ${d.err.ifBlank { d.out }}"}")
             if (d.ok) disabled += pkg
         }
-        prefsRepo.setDisabledLaunchers(disabled)
+        prefsRepo.update { it.copy(disabledLaunchers = disabled) }
         sb.toString()
     }
 
-    /** Re-enables everything we disabled. */
     fun restore() = runShell {
         val sb = StringBuilder()
-        val all = ui.value.prefs.disabledLaunchers + _homes.value.filter { !isEnabled(it.packageName) }.map { it.packageName }
+        val all = ui.value.prefs.disabledLaunchers + _homesEnabled.value.filterValues { !it }.keys
         val remaining = all.toMutableSet()
         for (pkg in all) {
             val r = LauncherSwitcher.enable(pkg)
             sb.appendLine("$pkg を有効化: ${if (r.ok) "OK" else "失敗 ${r.err}"}")
             if (r.ok) remaining -= pkg
         }
-        prefsRepo.setDisabledLaunchers(remaining)
+        prefsRepo.update { it.copy(disabledLaunchers = remaining) }
         sb.toString()
     }
 
-    private fun runShell(block: suspend () -> String) = viewModelScope.launch {
+    fun shell(cmd: String, label: String = cmd) = runShell {
+        val r = ShizukuManager.exec(cmd)
+        "$label: ${if (r.ok) "OK" else "失敗 ${r.err.ifBlank { r.out }}"}"
+    }
+
+    fun runShell(block: suspend () -> String) = viewModelScope.launch {
         _busy.value = true
         _log.value = runCatching { block() }.getOrElse { "エラー: ${it.message}" }
         refreshHomes()

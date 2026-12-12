@@ -72,16 +72,32 @@ private val TvShapes = Shapes(
     extraLarge = RoundedCornerShape(36.dp),
 )
 
+@Composable
+private fun ColorScheme.animated(): ColorScheme {
+    val spec = androidx.compose.animation.core.tween<Color>(600)
+    @Composable fun a(c: Color) = androidx.compose.animation.animateColorAsState(c, spec, label = "scheme").value
+    return copy(
+        primary = a(primary), onPrimary = a(onPrimary),
+        primaryContainer = a(primaryContainer), onPrimaryContainer = a(onPrimaryContainer),
+        secondaryContainer = a(secondaryContainer), tertiaryContainer = a(tertiaryContainer),
+        surface = a(surface), background = a(background),
+        surfaceContainerLowest = a(surfaceContainerLowest), surfaceContainerLow = a(surfaceContainerLow),
+        surfaceContainer = a(surfaceContainer), surfaceContainerHigh = a(surfaceContainerHigh),
+        surfaceContainerHighest = a(surfaceContainerHighest),
+    )
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun LauncherTheme(seed: ThemeSeed, content: @Composable () -> Unit) {
+fun LauncherTheme(seed: ThemeSeed, bannerSeed: Color? = null, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val scheme = when {
-        seed == ThemeSeed.Dynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+        seed == ThemeSeed.Banner && bannerSeed != null -> schemeFromSeed(bannerSeed)
+        (seed == ThemeSeed.Dynamic || seed == ThemeSeed.Banner) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             dynamicDarkColorScheme(context)
-        seed == ThemeSeed.Dynamic -> schemeFromSeed(Color(ThemeSeed.Violet.argb))
+        seed == ThemeSeed.Dynamic || seed == ThemeSeed.Banner -> schemeFromSeed(Color(ThemeSeed.Violet.argb))
         else -> schemeFromSeed(Color(seed.argb))
-    }
+    }.animated()
     MaterialExpressiveTheme(
         colorScheme = scheme,
         motionScheme = MotionScheme.expressive(),

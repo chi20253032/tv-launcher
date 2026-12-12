@@ -1,0 +1,94 @@
+package com.example.m3etvlauncher.ui.screens
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.m3etvlauncher.LauncherViewModel
+import com.example.m3etvlauncher.core.Privileges
+import com.example.m3etvlauncher.core.Route
+import com.example.m3etvlauncher.shizuku.ShizukuManager
+import com.example.m3etvlauncher.shizuku.ShizukuState
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun OnboardingScreen(vm: LauncherViewModel) {
+    val ctx = LocalContext.current
+    val shizuku by vm.shizukuState.collectAsStateWithLifecycle()
+    val busy by vm.busy.collectAsStateWithLifecycle()
+    val log by vm.log.collectAsStateWithLifecycle()
+    var step by remember { mutableIntStateOf(0) }
+    val focus = remember { FocusRequester() }
+    fun finish() { vm.updatePrefs { it.copy(onboardingDone = true) }; vm.replace(Route.Home) }
+
+    data class Step(val title: String, val body: String, val primary: String, val action: () -> Unit)
+    val steps = listOf(
+        Step("ようこそ", "M3E Launcher は Material 3 Expressive で作られた Android TV 用のホームです。\nいくつかの準備をしましょう。", "はじめる") { step++ },
+        Step(
+            "Shizuku に接続",
+            when (shizuku) {
+                ShizukuState.NotRunning -> "Shizuku アプリを入れて、ワイヤレスデバッグか adb でサービスを開始してください。開始したら「再確認」を押します。"
+                ShizukuState.NoPermission -> "「許可」を押して、Shizuku の権限を与えてください。"
+                ShizukuState.Ready -> "接続できました。"
+            },
+            when (shizuku) { ShizukuState.NotRunning -> "再確認"; ShizukuState.NoPermission -> "許可"; ShizukuState.Ready -> "次へ" },
+        ) {
+            when (shizuku) { ShizukuState.NotRunning -> ShizukuManager.refresh(); ShizukuState.NoPermission -> ShizukuManager.requestPermission(); ShizukuState.Ready -> step++ }
+        },
+        Step("権限をまとめて付与", "通知・使用状況・Bluetooth・マイク・写真・番組情報の権限を Shizuku で付与します。", "付与する") {
+            vm.runShell { Privileges.grantAll(ctx).joinToString("\n") { "${it.first}: ${if (it.second) "OK" else "失敗"}" } }; step++
+        },
+        Step("標準ランチャーを置き換え", "このアプリをデフォルトのホームにして、標準ランチャーを無効化します。\nいつでも設定の「元に戻す」で戻せます。", "置き換える") {
+            vm.takeOver(vm.homes.value.filter { it.known && vm.homesEnabled.value[it.packageName] == true }.map { it.packageName }.toSet()); step++
+        },
+        Step("準備完了", "ホームの右上から、検索・通知・クイック設定・設定を開けます。\nアプリを長押し（またはメニューキー）で操作メニューが出ます。", "ホームへ") { finish() },
+    )
+    val s = steps[step.coerceIn(steps.indices)]
+
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest), contentAlignment = Alignment.Center) {
+        AnimatedContent(step, label = "step") { _ ->
+            Column(Modifier.widthIn(max = 820.dp).padding(48.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                Box(Modifier.size(96.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(MaterialTheme.colorScheme.primaryContainer))
+                Text("${step + 1} / ${steps.size}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Text(s.title, style = MaterialTheme.typography.displaySmall)
+                Text(s.body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                log?.takeIf { step in 2..4 }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = s.action, enabled = !busy, shapes = ButtonDefaults.shapes(), modifier = Modifier.focusRequester(focus)) { Text(s.primary) }
+                    if (step in 1..3) OutlinedButton(onClick = { step++ }, shapes = ButtonDefaults.shapes()) { Text("スキップ") }
+                    if (busy) LoadingIndicator(Modifier.size(48.dp))
+                }
+            }
+        }
+    }
+    LaunchedEffect(step) { runCatching { focus.requestFocus() } }
+}

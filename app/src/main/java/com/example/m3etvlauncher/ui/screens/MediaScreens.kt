@@ -1,0 +1,232 @@
+package com.example.m3etvlauncher.ui.screens
+
+import android.content.Intent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import com.example.m3etvlauncher.LauncherViewModel
+import com.example.m3etvlauncher.core.App
+import com.example.m3etvlauncher.core.Route
+import com.example.m3etvlauncher.data.CountryProviders
+import com.example.m3etvlauncher.data.TmdbItem
+import com.example.m3etvlauncher.data.TmdbRepository
+import com.example.m3etvlauncher.data.WatchItem
+import com.example.m3etvlauncher.ui.components.SettingsPage
+import com.example.m3etvlauncher.ui.home.IconCard
+import com.example.m3etvlauncher.ui.home.MediaCard
+import kotlinx.coroutines.delay
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun SearchScreen(vm: LauncherViewModel, initialQuery: String, onVoice: () -> Unit) {
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    var q by remember(initialQuery) { mutableStateOf(initialQuery) }
+    val focus = remember { FocusRequester() }
+    val apps = remember(q, ui.all) {
+        if (q.isBlank()) emptyList() else ui.all.filter { it.label.contains(q, ignoreCase = true) }
+            .filter { !ui.prefs.profile.kids || it.packageName in ui.prefs.profile.allowed }
+    }
+    var media by remember { mutableStateOf<List<TmdbItem>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    LaunchedEffect(q, ui.prefs.tmdbKey) {
+        media = emptyList()
+        if (q.length < 2 || ui.prefs.tmdbKey.isBlank() || ui.prefs.profile.kids) return@LaunchedEffect
+        delay(400); loading = true
+        media = runCatching { App.instance.tmdb.search(ui.prefs.tmdbKey, q) }.getOrDefault(emptyList())
+        loading = false
+    }
+
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(horizontal = 56.dp, vertical = 40.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = q, onValueChange = { q = it }, singleLine = true,
+                leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                placeholder = { Text("アプリ・映画・番組を検索") },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = {}),
+                shape = MaterialTheme.shapes.extraLarge,
+                modifier = Modifier.width(720.dp).focusRequester(focus),
+            )
+            Spacer(Modifier.width(16.dp))
+            FilledTonalButton(onClick = onVoice, shapes = ButtonDefaults.shapes()) { Icon(Icons.Rounded.Mic, null); Text("  音声で検索") }
+            if (loading) LoadingIndicator(Modifier.padding(start = 16.dp).size(48.dp))
+        }
+        LazyColumn(contentPadding = PaddingValues(vertical = 24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            if (apps.isNotEmpty()) item {
+                Text("アプリ", style = MaterialTheme.typography.titleLarge)
+                LazyRow(contentPadding = PaddingValues(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    items(apps, key = { it.packageName }) { a -> IconCard(a, { vm.launch(a.packageName) }, { vm.go(Route.AppInfo(a.packageName)) }) }
+                }
+            }
+            if (media.isNotEmpty()) item {
+                Text("映画・番組", style = MaterialTheme.typography.titleLarge)
+                LazyRow(contentPadding = PaddingValues(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    items(media, key = { "m${it.id}" }) { t ->
+                        MediaCard(t.displayTitle, t.poster, width = 160.dp, height = 240.dp, subtitle = t.year,
+                            onClick = { vm.go(Route.Detail(t.mediaType ?: "movie", t.id)) })
+                    }
+                }
+            }
+            if (q.isNotBlank() && apps.isEmpty() && media.isEmpty() && !loading) item {
+                Text(
+                    if (ui.prefs.tmdbKey.isBlank()) "アプリが見つかりません。映画・番組の検索は TMDB の API キーを設定すると使えます。"
+                    else "見つかりませんでした", color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun DetailScreen(vm: LauncherViewModel, type: String, id: Int) {
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val key = ui.prefs.tmdbKey
+    val item by produceState<TmdbItem?>(null, id) { value = runCatching { App.instance.tmdb.details(key, type, id) }.getOrNull() }
+    val providers by produceState(CountryProviders(), id) { value = runCatching { App.instance.tmdb.providers(key, type, id) }.getOrDefault(CountryProviders()) }
+    val inList = ui.prefs.watchlist.any { it.id == id }
+    val focus = remember { FocusRequester() }
+    val installed = remember(ui.all) { ui.all.map { it.packageName }.toSet() }
+
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest)) {
+        val t = item
+        if (t == null) { LoadingIndicator(Modifier.align(Alignment.Center).size(96.dp)); return@Box }
+        t.backdrop?.let { AsyncImage(it, null, Modifier.fillMaxSize().alpha(0.5f), contentScale = ContentScale.Crop) }
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.surfaceContainerLowest, Color.Transparent))))
+        Row(Modifier.padding(64.dp), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
+            AsyncImage(t.poster, null, Modifier.width(240.dp).height(360.dp), contentScale = ContentScale.Crop)
+            Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text(t.displayTitle, style = MaterialTheme.typography.displaySmall)
+                Text(
+                    listOfNotNull(t.year.ifBlank { null }, t.runtime?.let { "${it}分" }, "★ %.1f".format(t.vote), t.genres.joinToString(" / ") { it.name }.ifBlank { null })
+                        .joinToString("  ・  "),
+                    style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(t.overview.ifBlank { "あらすじはありません。" }, style = MaterialTheme.typography.bodyLarge, maxLines = 8)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val watchable = providers.flatrate.mapNotNull { p -> TmdbRepository.PROVIDER_PACKAGES[p.name]?.takeIf { it in installed }?.let { p.name to it } }
+                    watchable.forEachIndexed { i, (name, pkg) ->
+                        Button(onClick = { vm.launchSearchIn(pkg, t.displayTitle) }, shapes = ButtonDefaults.shapes(),
+                            modifier = if (i == 0) Modifier.focusRequester(focus) else Modifier) {
+                            Icon(Icons.Rounded.PlayArrow, null); Text(" $name で見る")
+                        }
+                    }
+                    FilledTonalButton(
+                        onClick = {
+                            vm.updatePrefs { p ->
+                                p.copy(watchlist = if (inList) p.watchlist.filter { it.id != id } else p.watchlist + WatchItem(id, type, t.displayTitle, t.poster))
+                            }
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                        modifier = if (watchable.isEmpty()) Modifier.focusRequester(focus) else Modifier,
+                    ) {
+                        Icon(if (inList) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder, null)
+                        Text(if (inList) " ウォッチリストから外す" else " ウォッチリストに追加")
+                    }
+                }
+                val all = (providers.flatrate.map { it.name + "（見放題）" } + providers.rent.map { it.name + "（レンタル）" } + providers.buy.map { it.name + "（購入）" }).distinct()
+                if (all.isNotEmpty()) Text("配信: " + all.joinToString("、"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("データ提供: TMDB", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+            }
+        }
+        LaunchedEffect(t) { delay(100); runCatching { focus.requestFocus() } }
+    }
+}
+
+@Composable
+fun WatchlistScreen(vm: LauncherViewModel) {
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val list = ui.prefs.watchlist
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest).padding(horizontal = 56.dp, vertical = 40.dp)) {
+        Text("ウォッチリスト", style = MaterialTheme.typography.displaySmall)
+        if (list.isEmpty()) Text("まだありません。作品の詳細画面から追加できます。", Modifier.padding(top = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyVerticalGrid(GridCells.Adaptive(180.dp), contentPadding = PaddingValues(vertical = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            items(list, key = { it.id }) { w ->
+                MediaCard(w.title, w.poster, width = 160.dp, height = 240.dp, onClick = { vm.go(Route.Detail(w.type, w.id)) })
+            }
+        }
+    }
+}
+
+/** Opens a streaming app's search for a title (falls back to just launching it). */
+fun LauncherViewModel.launchSearchIn(pkg: String, title: String) {
+    val search = Intent(Intent.ACTION_SEARCH).setPackage(pkg).putExtra("query", title)
+    val ctx = App.instance
+    if (search.resolveActivity(ctx.packageManager) != null) launchIntent(search) else launch(pkg)
+}
+
+@Composable
+fun AllAppsScreen(vm: LauncherViewModel) {
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    var menu by remember { mutableStateOf<com.example.m3etvlauncher.data.AppEntry?>(null) }
+    val list = ui.tvApps + ui.otherApps
+    SettingsPage("すべてのアプリ", onBack = { vm.back() }, subtitle = "${list.size} 個") {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                list.chunked(5).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        row.forEach { a -> IconCard(a, { vm.launch(a.packageName) }, { menu = a }) }
+                    }
+                }
+            }
+        }
+    }
+    menu?.let { a -> com.example.m3etvlauncher.ui.home.AppMenu(vm, a, a.packageName in ui.prefs.profile.favorites, ui.prefs.profile.kids) { menu = null } }
+}
+

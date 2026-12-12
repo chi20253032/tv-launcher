@@ -83,13 +83,17 @@ object ShizukuManager {
     }
 
     suspend fun exec(command: String): ShellResult = withContext(Dispatchers.IO) {
-        check(state.value == ShizukuState.Ready) { "Shizuku is not ready" }
-        val raw = obtain().exec(command)
-        val lines = raw.split('\n', limit = 2)
-        val code = lines[0].toIntOrNull() ?: -1
-        val rest = lines.getOrElse(1) { "" }
-        // stdout and stderr were joined by a single newline; best effort split
-        val idx = rest.lastIndexOf('\n')
-        ShellResult(code, if (idx >= 0) rest.substring(0, idx) else rest, if (idx >= 0) rest.substring(idx + 1) else "")
+        check(state.value == ShizukuState.Ready) { "Shizuku が使えません" }
+        val parts = obtain().exec(command).split('\u0000')
+        ShellResult(parts[0].toIntOrNull() ?: -1, parts.getOrElse(1) { "" }, parts.getOrElse(2) { "" })
     }
+
+    /** exec that never throws; returns null stdout when Shizuku is unavailable or command fails. */
+    suspend fun tryExec(command: String): ShellResult? =
+        runCatching { exec(command) }.getOrNull()
+
+    suspend fun setLocales(tags: String): String = withContext(Dispatchers.IO) { obtain().setLocales(tags) }
+    suspend fun setTimeZone(id: String): String = withContext(Dispatchers.IO) { obtain().setTimeZone(id) }
+
+    val ready: Boolean get() = state.value == ShizukuState.Ready
 }

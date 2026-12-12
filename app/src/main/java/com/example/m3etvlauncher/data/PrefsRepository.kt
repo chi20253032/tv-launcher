@@ -1,66 +1,106 @@
 package com.example.m3etvlauncher.data
 
 import android.content.Context
-import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.util.UUID
 
 private val Context.dataStore by preferencesDataStore("launcher_prefs")
 
 enum class ThemeSeed(val argb: Long, val label: String) {
-    Dynamic(0, "壁紙"), Violet(0xFF6750A4, "バイオレット"), Ocean(0xFF006A6A, "オーシャン"),
-    Sunset(0xFFB3261E, "サンセット"), Forest(0xFF386A20, "フォレスト"),
+    Banner(0, "フォーカス中のアプリ"), Dynamic(0, "システム"), Violet(0xFF6750A4, "バイオレット"),
+    Ocean(0xFF006A6A, "オーシャン"), Sunset(0xFFB3261E, "サンセット"), Forest(0xFF386A20, "フォレスト"),
 }
 
-data class Prefs(
+@Serializable
+data class Profile(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String,
     val favorites: List<String> = emptyList(),
     val hidden: Set<String> = emptySet(),
-    val disabledLaunchers: Set<String> = emptySet(),
-    val themeSeed: ThemeSeed = ThemeSeed.Dynamic,
+    val kids: Boolean = false,
+    val allowed: Set<String> = emptySet(),   // kids mode: only these apps
+    val avatar: Int = 0,
 )
 
+@Serializable
+data class WatchItem(val id: Int, val type: String, val title: String, val poster: String?)
+
+/** One reversible change made through our own settings screens. */
+@Serializable
+data class HistoryEntry(
+    val label: String,
+    val namespace: String,
+    val key: String,
+    val oldValue: String?,
+    val newValue: String,
+    val time: Long = System.currentTimeMillis(),
+)
+
+@Serializable
+data class Prefs(
+    val profiles: List<Profile> = listOf(Profile(id = "default", name = "メイン")),
+    val currentProfileId: String = "default",
+    val disabledLaunchers: Set<String> = emptySet(),
+    val themeSeed: ThemeSeed = ThemeSeed.Banner,
+    val weatherCity: String = "東京",
+    val weatherLat: Double = 35.6895,
+    val weatherLon: Double = 139.6917,
+    val tmdbKey: String = "",
+    val watchlist: List<WatchItem> = emptyList(),
+    val pin: String = "",
+    val onboardingDone: Boolean = false,
+    val history: List<HistoryEntry> = emptyList(),
+    val screensaverUrls: List<String> = emptyList(),
+    val screensaverLocalPhotos: Boolean = true,
+    val volumeOverlay: Boolean = false,
+    val previewVideos: Boolean = true,
+) {
+    val profile: Profile get() = profiles.firstOrNull { it.id == currentProfileId } ?: profiles.first()
+}
+
 class PrefsRepository(private val context: Context) {
-    private object K {
-        val FAV = stringPreferencesKey("favorites")          // ordered, '\n' joined
-        val HIDDEN = stringSetPreferencesKey("hidden")
-        val DISABLED = stringSetPreferencesKey("disabled_launchers")
-        val THEME = stringPreferencesKey("theme_seed")
+    private val key = stringPreferencesKey("prefs_json")
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+    val prefs: Flow<Prefs> = context.dataStore.data.map { p ->
+        p[key]?.let { runCatching { json.decodeFromString<Prefs>(it) }.getOrNull() } ?: Prefs()
     }
 
-    val prefs: Flow<Prefs> = context.dataStore.data.map { p: Preferences ->
-        Prefs(
-            favorites = p[K.FAV]?.split('\n')?.filter { it.isNotBlank() } ?: emptyList(),
-            hidden = p[K.HIDDEN] ?: emptySet(),
-            disabledLaunchers = p[K.DISABLED] ?: emptySet(),
-            themeSeed = p[K.THEME]?.let { runCatching { ThemeSeed.valueOf(it) }.getOrNull() } ?: ThemeSeed.Dynamic,
-        )
+    suspend fun current(): Prefs = prefs.first()
+
+    suspend fun update(transform: (Prefs) -> Prefs) {
+        context.dataStore.edit { p ->
+            val cur = p[key]?.let { runCatching { json.decodeFromString<Prefs>(it) }.getOrNull() } ?: Prefs()
+            p[key] = json.encodeToString(Prefs.serializer(), transform(cur))
+        }
     }
 
-    suspend fun toggleFavorite(pkg: String) = context.dataStore.edit { p ->
-        val list = p[K.FAV]?.split('\n')?.filter { it.isNotBlank() }?.toMutableList() ?: mutableListOf()
-        if (!list.remove(pkg)) list.add(pkg)
-        p[K.FAV] = list.joinToString("\n")
+    suspend fun updateProfile(transform: (Profile) -> Profile) = update { p ->
+        p.copy(profiles = p.profiles.map { if (it.id == p.profile.id) transform(it) else it })
     }
 
-    suspend fun moveFavorite(pkg: String, delta: Int) = context.dataStore.edit { p ->
-        val list = p[K.FAV]?.split('\n')?.filter { it.isNotBlank() }?.toMutableList() ?: return@edit
-        val i = list.indexOf(pkg).takeIf { it >= 0 } ?: return@edit
-        val j = (i + delta).coerceIn(0, list.lastIndex)
-        list.add(j, list.removeAt(i))
-        p[K.FAV] = list.joinToString("\n")
+    suspend fun toggleFavorite(pkg: String) = updateProfile {
+        it.copy(favorites = if (pkg in it.favorites) it.favorites - pkg else it.favorites + pkg)
     }
 
-    suspend fun toggleHidden(pkg: String) = context.dataStore.edit { p ->
-        val s = p[K.HIDDEN].orEmpty().toMutableSet()
-        if (!s.remove(pkg)) s.add(pkg)
-        p[K.HIDDEN] = s
+    suspend fun moveFavorite(pkg: String, delta: Int) = updateProfile {
+        val list = it.favorites.toMutableList()
+        val i = list.indexOf(pkg)
+        if (i < 0) return@updateProfile it
+        list.add((i + delta).coerceIn(0, list.lastIndex), list.removeAt(i))
+        it.copy(favorites = list)
     }
 
-    suspend fun setDisabledLaunchers(set: Set<String>) = context.dataStore.edit { it[K.DISABLED] = set }
+    suspend fun toggleHidden(pkg: String) = updateProfile {
+        it.copy(hidden = if (pkg in it.hidden) it.hidden - pkg else it.hidden + pkg)
+    }
 
-    suspend fun setTheme(seed: ThemeSeed) = context.dataStore.edit { it[K.THEME] = seed.name }
+    suspend fun addHistory(e: HistoryEntry) = update { it.copy(history = (listOf(e) + it.history).take(100)) }
 }

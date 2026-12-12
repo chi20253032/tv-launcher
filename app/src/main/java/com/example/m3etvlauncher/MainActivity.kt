@@ -1,66 +1,130 @@
 package com.example.m3etvlauncher
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
-import android.provider.Settings
+import android.speech.RecognizerIntent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.m3etvlauncher.core.Route
 import com.example.m3etvlauncher.shizuku.ShizukuManager
 import com.example.m3etvlauncher.ui.home.HomeScreen
-import com.example.m3etvlauncher.ui.settings.SettingsScreen
+import com.example.m3etvlauncher.ui.screens.AllAppsScreen
+import com.example.m3etvlauncher.ui.screens.DetailScreen
+import com.example.m3etvlauncher.ui.screens.InputsScreen
+import com.example.m3etvlauncher.ui.screens.LiveTvScreen
+import com.example.m3etvlauncher.ui.screens.NotificationsScreen
+import com.example.m3etvlauncher.ui.screens.OnboardingScreen
+import com.example.m3etvlauncher.ui.screens.PowerMenuScreen
+import com.example.m3etvlauncher.ui.screens.ProfilesScreen
+import com.example.m3etvlauncher.ui.screens.QuickSettingsScreen
+import com.example.m3etvlauncher.ui.screens.RecentsScreen
+import com.example.m3etvlauncher.ui.screens.SearchScreen
+import com.example.m3etvlauncher.ui.screens.WatchlistScreen
+import com.example.m3etvlauncher.ui.settings.AccessibilityScreen
+import com.example.m3etvlauncher.ui.settings.AppInfoScreen
+import com.example.m3etvlauncher.ui.settings.AppsScreen
+import com.example.m3etvlauncher.ui.settings.BluetoothScreen
+import com.example.m3etvlauncher.ui.settings.DateLanguageScreen
+import com.example.m3etvlauncher.ui.settings.DeveloperScreen
+import com.example.m3etvlauncher.ui.settings.DeviceInfoScreen
+import com.example.m3etvlauncher.ui.settings.DisplayScreen
+import com.example.m3etvlauncher.ui.settings.HistoryScreen
+import com.example.m3etvlauncher.ui.settings.KeyboardScreen
+import com.example.m3etvlauncher.ui.settings.LauncherSettingsScreen
+import com.example.m3etvlauncher.ui.settings.NetworkScreen
+import com.example.m3etvlauncher.ui.settings.SettingsRootScreen
+import com.example.m3etvlauncher.ui.settings.SoundScreen
+import com.example.m3etvlauncher.ui.settings.StorageScreen
 import com.example.m3etvlauncher.ui.theme.LauncherTheme
 
 class MainActivity : ComponentActivity() {
     private val vm: LauncherViewModel by viewModels()
-    private var homePressed by mutableStateOf(0)
+    private var homePressed by mutableIntStateOf(0)
+    private var voiceQuery by mutableStateOf("")
+
+    private val voice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val text = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!text.isNullOrBlank()) { voiceQuery = text; vm.go(Route.Search) }
+    }
+
+    private fun startVoice() {
+        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, "話してください")
+        // Prefer the system assistant if the user configured one, else speech recognizer.
+        runCatching { voice.launch(i) }.onFailure {
+            runCatching { startActivity(Intent(Intent.ACTION_ASSIST).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        ShizukuManager.init()
 
         setContent {
             val ui by vm.ui.collectAsStateWithLifecycle()
-            var screen by rememberSaveable { mutableStateOf(Screen.Home) }
+            val seed by vm.focusSeed.collectAsStateWithLifecycle()
+            val route = vm.stack.last()
 
-            // HOME press while already on top → go back to home screen.
-            androidx.compose.runtime.LaunchedEffect(homePressed) { screen = Screen.Home }
+            LaunchedEffect(homePressed) { if (homePressed > 0) vm.home() }
+            LaunchedEffect(ui.loading, ui.prefs.onboardingDone) {
+                if (!ui.loading && !ui.prefs.onboardingDone && route == Route.Home) vm.replace(Route.Onboarding)
+            }
 
-            LauncherTheme(seed = ui.prefs.themeSeed) {
+            LauncherTheme(seed = ui.prefs.themeSeed, bannerSeed = seed) {
+                BackHandler { vm.back() }   // on Home this is a no-op: a launcher never exits
                 AnimatedContent(
-                    targetState = screen,
-                    transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.96f)) togetherWith fadeOut() },
-                    label = "screen",
-                ) { s ->
-                    when (s) {
-                        Screen.Home -> {
-                            BackHandler { /* launcher: swallow back */ }
-                            HomeScreen(
-                                vm = vm,
-                                onOpenSettings = { screen = Screen.Settings },
-                                onAppInfo = ::openAppInfo,
-                                onUninstall = ::uninstall,
-                                onOpenSystemSettings = ::openSystemSettings,
-                            )
-                        }
-                        Screen.Settings -> {
-                            BackHandler { screen = Screen.Home }
-                            SettingsScreen(vm = vm, onBack = { screen = Screen.Home })
-                        }
+                    targetState = route,
+                    transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.97f)) togetherWith fadeOut() },
+                    label = "route",
+                ) { r ->
+                    // Kids profile: lock out system areas.
+                    val locked = ui.prefs.profile.kids && r !in setOf(Route.Home, Route.Search, Route.Profiles, Route.PowerMenu, Route.AllApps)
+                    if (locked) { LaunchedEffect(r) { vm.home() }; return@AnimatedContent }
+                    when (r) {
+                        Route.Home -> HomeScreen(vm, ::startVoice)
+                        Route.Onboarding -> OnboardingScreen(vm)
+                        Route.Search -> SearchScreen(vm, voiceQuery, ::startVoice)
+                        is Route.Detail -> DetailScreen(vm, r.type, r.id)
+                        Route.Watchlist -> WatchlistScreen(vm)
+                        Route.Notifications -> NotificationsScreen(vm)
+                        Route.QuickSettings -> QuickSettingsScreen(vm)
+                        Route.Inputs -> InputsScreen(vm)
+                        is Route.LiveTv -> LiveTvScreen(vm, r.inputId)
+                        Route.Recents -> RecentsScreen(vm)
+                        Route.AllApps -> AllAppsScreen(vm)
+                        is Route.AppInfo -> AppInfoScreen(vm, r.pkg)
+                        Route.Profiles -> ProfilesScreen(vm)
+                        Route.PowerMenu -> PowerMenuScreen(vm)
+                        Route.Settings -> SettingsRootScreen(vm)
+                        Route.Network -> NetworkScreen(vm)
+                        Route.Bluetooth -> BluetoothScreen(vm)
+                        Route.Display -> DisplayScreen(vm)
+                        Route.Sound -> SoundScreen(vm)
+                        Route.Apps -> AppsScreen(vm)
+                        Route.Storage -> StorageScreen(vm)
+                        Route.DateLanguage -> DateLanguageScreen(vm)
+                        Route.Accessibility -> AccessibilityScreen(vm)
+                        Route.Developer -> DeveloperScreen(vm)
+                        Route.DeviceInfo -> DeviceInfoScreen(vm)
+                        Route.LauncherSettings -> LauncherSettingsScreen(vm)
+                        Route.History -> HistoryScreen(vm)
+                        Route.Keyboard -> KeyboardScreen(vm)
                     }
                 }
             }
@@ -70,26 +134,13 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) homePressed++
+        if (intent.action == Intent.ACTION_SEARCH || intent.action == Intent.ACTION_ASSIST) vm.go(Route.Search)
     }
 
     override fun onResume() {
         super.onResume()
         ShizukuManager.refresh()
         vm.refreshHomes()
+        vm.refreshTvContent()
     }
-
-    private fun openAppInfo(pkg: String) = runCatching {
-        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")))
-    }
-
-    @Suppress("DEPRECATION")
-    private fun uninstall(pkg: String) = runCatching {
-        startActivity(Intent(Intent.ACTION_UNINSTALL_PACKAGE, Uri.parse("package:$pkg")))
-    }
-
-    private fun openSystemSettings() = runCatching {
-        startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
-
-    enum class Screen { Home, Settings }
 }

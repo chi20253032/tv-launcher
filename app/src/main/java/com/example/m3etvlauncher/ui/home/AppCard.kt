@@ -48,9 +48,10 @@ private fun Modifier.menuKey(onMenu: () -> Unit) = onPreviewKeyEvent {
 /** 16:9 banner card for TV apps. Corner radius tightens & card scales on focus. */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun BannerCard(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
+fun BannerCard(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier, onFocused: () -> Unit = {}) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
+    androidx.compose.runtime.LaunchedEffect(focused) { if (focused) onFocused() }
     val p by animateFocus(focused)
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape((28 - 12 * p).dp)
@@ -86,9 +87,10 @@ fun BannerCard(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, modi
 /** Icon card for phone apps: the backdrop morphs Circle → Cookie9 on focus (M3E MaterialShapes). */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun IconCard(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier) {
+fun IconCard(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, modifier: Modifier = Modifier, onFocused: () -> Unit = {}) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
+    androidx.compose.runtime.LaunchedEffect(focused) { if (focused) onFocused() }
     val p by animateFocus(focused)
     val colors = MaterialTheme.colorScheme
     val morph = remember { Morph(MaterialShapes.Circle, MaterialShapes.Cookie9Sided) }

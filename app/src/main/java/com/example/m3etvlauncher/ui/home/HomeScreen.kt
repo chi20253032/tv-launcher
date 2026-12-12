@@ -1,5 +1,8 @@
 package com.example.m3etvlauncher.ui.home
 
+import android.os.Build
+import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -18,18 +21,34 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Block
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Input
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SettingsEthernet
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.WifiOff
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
@@ -44,13 +63,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.m3etvlauncher.LauncherViewModel
+import com.example.m3etvlauncher.core.App
+import com.example.m3etvlauncher.core.Route
 import com.example.m3etvlauncher.data.AppEntry
+import com.example.m3etvlauncher.data.TmdbItem
+import com.example.m3etvlauncher.service.NotificationService
 import com.example.m3etvlauncher.ui.components.ContextMenuDialog
 import com.example.m3etvlauncher.ui.components.MenuAction
 import com.example.m3etvlauncher.ui.components.animateFocus
@@ -62,115 +90,188 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun HomeScreen(
-    vm: LauncherViewModel,
-    onOpenSettings: () -> Unit,
-    onAppInfo: (String) -> Unit,
-    onUninstall: (String) -> Unit,
-    onOpenSystemSettings: () -> Unit,
-) {
+fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val watchNext by vm.watchNext.collectAsStateWithLifecycle()
+    val channels by vm.channels.collectAsStateWithLifecycle()
+    val focused by vm.focusedApp.collectAsStateWithLifecycle()
     var menuFor by remember { mutableStateOf<AppEntry?>(null) }
     val firstFocus = remember { FocusRequester() }
     val colors = MaterialTheme.colorScheme
+    val prefs = ui.prefs
+    val trending by produceState<List<TmdbItem>>(emptyList(), prefs.tmdbKey) {
+        if (prefs.tmdbKey.isNotBlank()) value = runCatching { App.instance.tmdb.trending(prefs.tmdbKey) }.getOrDefault(emptyList())
+    }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(colors.surfaceContainer, colors.surfaceContainerLowest)))
-    ) {
+    Box(Modifier.fillMaxSize().background(colors.surfaceContainerLowest)) {
+        // Backdrop: blurred banner of the focused app (API 31+ blur), plus scrim.
+        Crossfade(focused?.banner, label = "backdrop") { b ->
+            if (b != null) Image(
+                b, null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().alpha(0.35f).let { if (Build.VERSION.SDK_INT >= 31) it.blur(60.dp) else it },
+            )
+        }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, colors.surfaceContainerLowest.copy(alpha = 0.9f)))))
+
         if (ui.loading) {
             LoadingIndicator(Modifier.align(Alignment.Center).size(96.dp))
             return@Box
         }
-        LazyColumn(
-            contentPadding = PaddingValues(vertical = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(28.dp),
-        ) {
-            item { TopBar(onOpenSettings, onOpenSystemSettings) }
 
-            val rows = buildList {
-                if (ui.favorites.isNotEmpty()) add("お気に入り" to ui.favorites)
-                if (ui.tvApps.isNotEmpty()) add("TV アプリ" to ui.tvApps)
-                if (ui.otherApps.isNotEmpty()) add("その他のアプリ" to ui.otherApps)
+        LazyColumn(contentPadding = PaddingValues(vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            item { TopBar(vm, onVoice) }
+
+            if (!prefs.profile.kids && watchNext.isNotEmpty()) row("続きを見る") {
+                items(watchNext, key = { "wn" + it.title + it.intentUri }) { p ->
+                    MediaCard(p.title, p.poster, onClick = { vm.launchIntent(App.instance.tv.intentFor(p)) },
+                        subtitle = p.description, previewVideo = p.previewVideo.takeIf { prefs.previewVideos })
+                }
             }
-            rows.forEachIndexed { rowIndex, (title, apps) ->
-                item(key = title) {
-                    Column {
-                        Text(
-                            title, style = MaterialTheme.typography.titleLarge, color = colors.onSurface,
-                            modifier = Modifier.padding(start = 56.dp, bottom = 12.dp),
-                        )
-                        LazyRow(
-                            contentPadding = PaddingValues(horizontal = 56.dp, vertical = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(24.dp),
-                        ) {
-                            items(apps, key = { it.packageName }) { app ->
-                                val mod = if (rowIndex == 0 && app == apps.first()) Modifier.focusRequester(firstFocus) else Modifier
-                                val open = { vm.launch(app.packageName) }
-                                val menu = { menuFor = app }
-                                if (title == "その他のアプリ") IconCard(app, open, menu, mod)
-                                else BannerCard(app, open, menu, mod)
-                            }
-                        }
+
+            if (ui.favorites.isNotEmpty()) row("お気に入り") {
+                items(ui.favorites, key = { "f" + it.packageName }) { app ->
+                    val mod = if (app == ui.favorites.first()) Modifier.focusRequester(firstFocus) else Modifier
+                    BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { vm.onAppFocused(app) }
+                }
+            }
+
+            if (!prefs.profile.kids && trending.isNotEmpty()) row("話題の作品") {
+                items(trending, key = { "t${it.id}" }) { t ->
+                    MediaCard(t.displayTitle, t.poster, width = 160.dp, height = 240.dp, subtitle = t.year,
+                        onClick = { vm.go(Route.Detail(t.mediaType ?: "movie", t.id)) })
+                }
+            }
+
+            if (!prefs.profile.kids) channels.forEach { ch ->
+                row(ch.name.ifBlank { ch.packageName }) {
+                    items(ch.programs, key = { "c${ch.id}" + it.title + it.intentUri }) { p ->
+                        MediaCard(p.title, p.poster, onClick = { vm.launchIntent(App.instance.tv.intentFor(p)) },
+                            subtitle = p.description, previewVideo = p.previewVideo.takeIf { prefs.previewVideos })
                     }
                 }
             }
+
+            if (ui.tvApps.isNotEmpty()) row("TV アプリ") {
+                items(ui.tvApps, key = { "tv" + it.packageName }) { app ->
+                    val mod = if (ui.favorites.isEmpty() && app == ui.tvApps.first()) Modifier.focusRequester(firstFocus) else Modifier
+                    BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { vm.onAppFocused(app) }
+                }
+            }
+            if (ui.otherApps.isNotEmpty()) row("その他のアプリ") {
+                items(ui.otherApps, key = { "o" + it.packageName }) { app ->
+                    IconCard(app, { vm.launch(app.packageName) }, { menuFor = app }) { vm.onAppFocused(app) }
+                }
+            }
         }
-        LaunchedEffect(Unit) { runCatching { firstFocus.requestFocus() } }
+        LaunchedEffect(Unit) { delay(100); runCatching { firstFocus.requestFocus() } }
     }
 
-    menuFor?.let { app ->
-        val isFav = ui.prefs.favorites.contains(app.packageName)
-        ContextMenuDialog(
-            title = app.label,
-            onDismiss = { menuFor = null },
-            actions = buildList {
-                add(MenuAction("開く", Icons.Rounded.PlayArrow) { vm.launch(app.packageName) })
-                add(MenuAction(if (isFav) "お気に入りから外す" else "お気に入りに追加",
-                    if (isFav) Icons.Rounded.StarBorder else Icons.Rounded.Star) { vm.toggleFavorite(app.packageName) })
-                if (isFav) {
-                    add(MenuAction("左へ移動", Icons.Rounded.ArrowBack) { vm.moveFavorite(app.packageName, -1) })
-                    add(MenuAction("右へ移動", Icons.Rounded.ArrowForward) { vm.moveFavorite(app.packageName, 1) })
-                }
-                add(MenuAction("非表示", Icons.Rounded.VisibilityOff) { vm.toggleHidden(app.packageName) })
-                add(MenuAction("アプリ情報", Icons.Rounded.Info) { onAppInfo(app.packageName) })
-                add(MenuAction("アンインストール", Icons.Rounded.Delete) { onUninstall(app.packageName) })
-            },
+    menuFor?.let { app -> AppMenu(vm, app, ui.prefs.profile.favorites.contains(app.packageName), ui.prefs.profile.kids) { menuFor = null } }
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.row(
+    title: String,
+    content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
+) = item(key = "row_$title") {
+    Column {
+        Text(
+            title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(start = 56.dp, bottom = 8.dp),
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 56.dp, vertical = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            content = content,
         )
     }
 }
 
 @Composable
-private fun TopBar(onOpenSettings: () -> Unit, onOpenSystemSettings: () -> Unit) {
+fun AppMenu(vm: LauncherViewModel, app: AppEntry, isFav: Boolean, kids: Boolean, onDismiss: () -> Unit) {
+    ContextMenuDialog(
+        title = app.label,
+        onDismiss = onDismiss,
+        actions = buildList {
+            add(MenuAction("開く", Icons.Rounded.PlayArrow) { vm.launch(app.packageName) })
+            add(MenuAction(if (isFav) "お気に入りから外す" else "お気に入りに追加",
+                if (isFav) Icons.Rounded.StarBorder else Icons.Rounded.Star) { vm.toggleFavorite(app.packageName) })
+            if (isFav) {
+                add(MenuAction("左へ移動", Icons.AutoMirrored.Rounded.ArrowBack) { vm.moveFavorite(app.packageName, -1) })
+                add(MenuAction("右へ移動", Icons.AutoMirrored.Rounded.ArrowForward) { vm.moveFavorite(app.packageName, 1) })
+            }
+            if (!kids) {
+                add(MenuAction("非表示", Icons.Rounded.VisibilityOff) { vm.toggleHidden(app.packageName) })
+                add(MenuAction("強制停止", Icons.Rounded.StopCircle) { vm.shell("am force-stop ${app.packageName}", "強制停止") })
+                add(MenuAction("キャッシュ削除", Icons.Rounded.CleaningServices) { vm.shell("pm clear --cache-only ${app.packageName}", "キャッシュ削除") })
+                add(MenuAction("凍結（無効化）", Icons.Rounded.Block) { vm.shell("pm disable-user --user 0 ${app.packageName}", "凍結") })
+                add(MenuAction("アプリ情報", Icons.Rounded.Info) { vm.go(Route.AppInfo(app.packageName)) })
+                add(MenuAction("アンインストール", Icons.Rounded.Delete) { vm.go(Route.AppInfo(app.packageName)) })
+            }
+        },
+    )
+}
+
+@Composable
+private fun TopBar(vm: LauncherViewModel, onVoice: () -> Unit) {
     val now by produceState(Date()) { while (true) { value = Date(); delay(1_000) } }
+    val weather by vm.weather.collectAsStateWithLifecycle()
+    val net by vm.net.collectAsStateWithLifecycle()
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    val notifs by NotificationService.items.collectAsStateWithLifecycle()
     val time = remember(now) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(now) }
     val date = remember(now) { SimpleDateFormat("M月d日 (E)", Locale.JAPAN).format(now) }
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 56.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    val kids = ui.prefs.profile.kids
+    Row(Modifier.fillMaxWidth().padding(horizontal = 56.dp), verticalAlignment = Alignment.CenterVertically) {
         Column {
             Text(time, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface)
-            Text(date, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(date, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                weather?.let {
+                    Text(
+                        "   ${it.emoji} ${it.tempC.toInt()}°  ${ui.prefs.weatherCity} ${it.max.toInt()}°/${it.min.toInt()}°",
+                        style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Icon(
+                    when { !net.connected -> Icons.Rounded.WifiOff; net.ethernet -> Icons.Rounded.SettingsEthernet; else -> Icons.Rounded.Wifi },
+                    null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp),
+                )
+            }
         }
         Spacer(Modifier.weight(1f))
-        TopIcon(Icons.Rounded.Tune, "ランチャー設定", onOpenSettings)
-        Spacer(Modifier.width(16.dp))
-        TopIcon(Icons.Rounded.Settings, "システム設定", onOpenSystemSettings)
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            TopIcon(Icons.Rounded.Search, "検索") { vm.go(Route.Search) }
+            TopIcon(Icons.Rounded.Mic, "音声") { onVoice() }
+            if (!kids) {
+                TopIcon(Icons.Rounded.Bookmark, "ウォッチリスト") { vm.go(Route.Watchlist) }
+                TopIcon(Icons.Rounded.Input, "入力切替") { vm.go(Route.Inputs) }
+                TopIcon(Icons.Rounded.Apps, "最近使ったアプリ") { vm.go(Route.Recents) }
+                TopIcon(Icons.Rounded.Notifications, "通知", badge = notifs.size) { vm.go(Route.Notifications) }
+                TopIcon(Icons.Rounded.Tune, "クイック設定") { vm.go(Route.QuickSettings) }
+            }
+            TopIcon(Icons.Rounded.Person, ui.prefs.profile.name) { vm.go(Route.Profiles) }
+            if (!kids) TopIcon(Icons.Rounded.Settings, "設定") { vm.go(Route.Settings) }
+            TopIcon(Icons.Rounded.PowerSettingsNew, "電源") { vm.go(Route.PowerMenu) }
+        }
     }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun TopIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, desc: String, onClick: () -> Unit) {
+private fun TopIcon(icon: ImageVector, desc: String, badge: Int = 0, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val p by animateFocus(focused)
-    FilledIconButton(
-        onClick = onClick,
-        interactionSource = source,
-        shapes = IconButtonDefaults.shapes(),
-        modifier = Modifier.size(56.dp).focusScale(p, 1.15f),
-    ) { Icon(icon, desc) }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        FilledTonalIconButton(
+            onClick = onClick,
+            interactionSource = source,
+            shapes = IconButtonDefaults.shapes(),
+            modifier = Modifier.size(52.dp).focusScale(p, 1.15f),
+        ) {
+            BadgedBox(badge = { if (badge > 0) Badge { Text("$badge") } }) { Icon(icon, desc) }
+        }
+        if (focused) Text(desc, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
+    }
 }

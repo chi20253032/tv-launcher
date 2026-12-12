@@ -1,0 +1,64 @@
+package com.example.m3etvlauncher.ui.settings
+
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Accessibility
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Bluetooth
+import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.m3etvlauncher.LauncherViewModel
+import com.example.m3etvlauncher.core.Route
+import com.example.m3etvlauncher.shizuku.ShizukuState
+import com.example.m3etvlauncher.ui.components.SettingRow
+import com.example.m3etvlauncher.ui.components.SettingsPage
+import com.example.m3etvlauncher.ui.components.header
+
+@Composable
+fun SettingsRootScreen(vm: LauncherViewModel) {
+    val shizuku by vm.shizukuState.collectAsStateWithLifecycle()
+    SettingsPage("設定", onBack = { vm.back() }) {
+        if (shizuku != ShizukuState.Ready) item {
+            SettingRow("Shizuku が使えません", "多くの設定は Shizuku が必要です。ランチャー設定から接続してください", Icons.Rounded.Warning) {
+                vm.go(Route.LauncherSettings)
+            }
+        }
+        header("ランチャー")
+        item { SettingRow("ランチャー設定", "テーマ・標準ランチャー・天気・TMDB・スクリーンセーバー", Icons.Rounded.Dashboard) { vm.go(Route.LauncherSettings) } }
+        item { SettingRow("プロフィール", icon = Icons.Rounded.Person) { vm.go(Route.Profiles) } }
+        item { SettingRow("変更履歴（元に戻す）", "ここで変えたシステム設定を戻せます", Icons.Rounded.History) { vm.go(Route.History) } }
+        header("デバイス")
+        item { SettingRow("ネットワークとインターネット", icon = Icons.Rounded.Wifi) { vm.go(Route.Network) } }
+        item { SettingRow("Bluetooth とリモコン", icon = Icons.Rounded.Bluetooth) { vm.go(Route.Bluetooth) } }
+        item { SettingRow("画面と映像", icon = Icons.Rounded.Tv) { vm.go(Route.Display) } }
+        item { SettingRow("サウンド", icon = Icons.AutoMirrored.Rounded.VolumeUp) { vm.go(Route.Sound) } }
+        item { SettingRow("アプリ", icon = Icons.Rounded.Apps) { vm.go(Route.Apps) } }
+        item { SettingRow("ストレージ", icon = Icons.Rounded.Storage) { vm.go(Route.Storage) } }
+        item { SettingRow("日付・時刻・言語", icon = Icons.Rounded.Language) { vm.go(Route.DateLanguage) } }
+        item { SettingRow("キーボード", icon = Icons.Rounded.Keyboard) { vm.go(Route.Keyboard) } }
+        item { SettingRow("ユーザー補助", icon = Icons.Rounded.Accessibility) { vm.go(Route.Accessibility) } }
+        item { SettingRow("開発者向けオプション", icon = Icons.Rounded.Code) { vm.go(Route.Developer) } }
+        item { SettingRow("デバイス情報", icon = Icons.Rounded.Info) { vm.go(Route.DeviceInfo) } }
+        header("その他")
+        item {
+            SettingRow("標準の設定を開く", "メーカー独自の項目や、ここにない設定", Icons.AutoMirrored.Rounded.OpenInNew) {
+                vm.launchIntent(Intent(Settings.ACTION_SETTINGS))
+            }
+        }
+    }
+}
