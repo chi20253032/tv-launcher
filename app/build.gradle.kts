@@ -24,6 +24,15 @@ android {
     // Release signing comes from CI secrets; without them, release falls back to the debug key.
     val keystorePath = System.getenv("KEYSTORE_FILE")
     signingConfigs {
+        // Fixed, intentionally public debug key. CI runners otherwise generate a new random debug
+        // key each run, so every build had a different signature and could not be installed over
+        // the previous one ("package conflicts with an existing package" / signature mismatch).
+        getByName("debug") {
+            storeFile = file("ci-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (keystorePath != null && file(keystorePath).exists()) {
             create("release") {
                 storeFile = file(keystorePath)
