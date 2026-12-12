@@ -25,9 +25,11 @@ jobs:
           ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest --stacktrace
 
       - name: Download Shizuku
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          url=$(curl -s https://api.github.com/repos/RikkaApps/Shizuku/releases/latest | grep -o '"browser_download_url": *"[^"]*\.apk"' | head -1 | sed 's/.*"\(http[^"]*\)"/\1/')
-          echo "Shizuku: $url"; curl -sL "$url" -o shizuku.apk || true; ls -la shizuku.apk || true
+          gh release download -R RikkaApps/Shizuku -p '*.apk' -O shizuku.apk || true
+          ls -la shizuku.apk || true
 
       - name: Enable KVM
         run: |
