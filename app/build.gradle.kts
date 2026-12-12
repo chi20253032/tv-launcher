@@ -7,7 +7,9 @@ plugins {
 
 android {
     namespace = "com.example.m3etvlauncher"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "com.example.m3etvlauncher"
