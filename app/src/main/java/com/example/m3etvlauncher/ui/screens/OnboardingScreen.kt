@@ -3,6 +3,7 @@ package com.example.m3etvlauncher.ui.screens
 import com.example.m3etvlauncher.ui.components.requestWhenReady
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,6 +59,12 @@ fun OnboardingScreen(vm: LauncherViewModel) {
         if (step == 2) backups = com.example.m3etvlauncher.core.Backup.find(ctx)
     }
     val latest = backups?.firstOrNull()
+    // Result messages belong to the step that produced them; they must never push the next step's
+    // buttons off screen (the long permission list used to hide the "replace launcher" step).
+    var logStep by remember { mutableIntStateOf(-1) }
+    var granted by remember { mutableStateOf(false) }
+    var restored by remember { mutableStateOf(false) }
+    LaunchedEffect(step) { if (logStep != step) vm.clearLog() }
 
     data class Step(val title: String, val body: String, val primary: String, val action: () -> Unit)
     val steps = listOf(
@@ -82,14 +89,29 @@ fun OnboardingScreen(vm: LauncherViewModel) {
                     (if (shizuku != ShizukuState.Ready) "\nShizuku に接続すると、アンインストール前の設定を探せます。" else "") +
                     "\n設定の「バックアップ」で自動バックアップをオンにすると、次回から復元できます。"
             },
-            if (latest != null) "復元する" else "次へ",
+            if (latest != null && !restored) "復元する" else "次へ",
         ) {
             val f = latest
-            if (f != null) vm.runShell { com.example.m3etvlauncher.core.App.instance.prefs.update { com.example.m3etvlauncher.core.Backup.merge(it, f.envelope).copy(onboardingDone = false) }; "復元しました" }
-            step++
+            if (f != null && !restored) {
+                logStep = step
+                vm.runShell {
+                    com.example.m3etvlauncher.core.App.instance.prefs.update { com.example.m3etvlauncher.core.Backup.merge(it, f.envelope).copy(onboardingDone = false) }
+                    restored = true
+                    "復元しました"
+                }
+            } else step++
         },
-        Step("権限をまとめて付与", "通知・使用状況・Bluetooth・マイク・写真・番組情報の権限を Shizuku で付与します。", "付与する") {
-            vm.runShell { Privileges.grantAll(ctx).joinToString("\n") { "${it.first}: ${if (it.second) "OK" else "失敗"}" } }; step++
+        Step("権限をまとめて付与", "通知・使用状況・Bluetooth・マイク・写真・番組情報の権限を Shizuku で付与します。", if (granted) "次へ" else "付与する") {
+            if (granted) step++ else {
+                logStep = step
+                vm.runShell {
+                    val r = Privileges.grantAll(ctx)
+                    granted = true
+                    val failed = r.filterNot { it.second }.map { it.first }
+                    "${r.size - failed.size} / ${r.size} 件の権限を付与しました" +
+                        if (failed.isEmpty()) "" else "（付与できなかった: ${failed.joinToString("・")}。Shizuku がなくても基本機能は使えます）"
+                }
+            }
         },
         Step("標準ランチャーを置き換え", "このアプリをデフォルトのホームにして、標準ランチャーを無効化します。\nいつでも設定の「元に戻す」で戻せます。", "置き換える") {
             vm.takeOver(vm.homes.value.filter { it.known && vm.homesEnabled.value[it.packageName] == true }.map { it.packageName }.toSet()); step++
@@ -100,12 +122,14 @@ fun OnboardingScreen(vm: LauncherViewModel) {
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest), contentAlignment = Alignment.Center) {
         AnimatedContent(step, label = "step") { _ ->
-            Column(Modifier.widthIn(max = 820.dp).padding(48.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            Column(Modifier.widthIn(max = 820.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(48.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                 Box(Modifier.size(96.dp).clip(MaterialShapes.Cookie9Sided.toShape()).background(MaterialTheme.colorScheme.primaryContainer))
                 Text("${step + 1} / ${steps.size}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 Text(s.title, style = MaterialTheme.typography.displaySmall)
                 Text(s.body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                log?.takeIf { step in 2..5 }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                log?.takeIf { logStep == step }?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 4, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Button(onClick = s.action, enabled = !busy, shapes = ButtonDefaults.shapes(), modifier = Modifier.focusRequester(focus)) { Text(s.primary) }
                     if (step in 1..4) OutlinedButton(onClick = { step++ }, shapes = ButtonDefaults.shapes()) { Text("スキップ") }

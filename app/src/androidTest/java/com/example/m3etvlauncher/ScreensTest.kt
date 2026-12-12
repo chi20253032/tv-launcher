@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.printToLog
@@ -74,6 +75,27 @@ class ScreensTest {
         runCatching {
             rule.waitUntil(timeoutMs) { focusedNow() || run { rule.mainClock.advanceTimeBy(100); false } }
         }.isSuccess
+    }
+
+    /** The permission results must not hide the next step ("replace the launcher") or its buttons. */
+    @Test fun onboardingPermissionResultDoesNotHideLauncherStep() {
+        runBlocking { App.instance.prefs.update { it.copy(onboardingDone = false) } }
+        rule.waitUntil(10_000) { rule.activity.hasWindowFocus() }
+        dpadMode()
+        rule.runOnUiThread { rule.activity.vm.replace(Route.Onboarding) }
+        settle()
+        rule.onNodeWithText("はじめる").performClick(); settle()
+        rule.onNodeWithText("スキップ").performClick(); settle()      // Shizuku
+        rule.onNodeWithText("スキップ").performClick(); settle()      // restore
+        rule.onNodeWithText("付与する").performClick(); settle(3000)
+        shot("04_onboarding_permissions_result")
+        rule.onNodeWithText("次へ").performClick(); settle()
+        shot("05_onboarding_launcher_step")
+        rule.onNodeWithText("標準ランチャーを置き換え").assertIsDisplayed()
+        rule.onNodeWithText("置き換える").assertIsDisplayed()
+        rule.onNodeWithText("スキップ").assertIsDisplayed()
+        assertTrue("permission log leaked into the launcher step",
+            rule.onAllNodesWithText("件の権限を付与しました", substring = true).fetchSemanticsNodes().isEmpty())
     }
 
     @Test fun onboardingFlowReachesHome() {
