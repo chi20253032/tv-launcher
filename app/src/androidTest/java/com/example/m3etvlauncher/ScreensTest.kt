@@ -53,6 +53,7 @@ class ScreensTest {
 
     @Test fun onboardingFlowReachesHome() {
         runBlocking { App.instance.prefs.update { it.copy(onboardingDone = false) } }
+        rule.waitUntil(10_000) { rule.activity.hasWindowFocus() }
         rule.runOnUiThread { rule.activity.vm.replace(Route.Onboarding) }
         settle()
         shot("00_onboarding_welcome")
@@ -67,6 +68,7 @@ class ScreensTest {
 
     @Test fun everyScreenRendersWithFocus() {
         runBlocking { App.instance.prefs.update { it.copy(onboardingDone = true) } }
+        rule.waitUntil(10_000) { rule.activity.hasWindowFocus() }
         val pkg = InstrumentationRegistry.getInstrumentation().targetContext.packageName
         val routes = listOf(
             "home" to Route.Home, "search" to Route.Search, "watchlist" to Route.Watchlist,

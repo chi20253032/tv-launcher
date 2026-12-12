@@ -185,7 +185,9 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                 }
             }
         }
-        LaunchedEffect(firstPkg, vm.homeFocusTick.intValue) {
+        val windowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+        LaunchedEffect(firstPkg, vm.homeFocusTick.intValue, windowFocused) {
+            if (!windowFocused) return@LaunchedEffect
             vm.clearFocusedApp()
             repeat(20) {
                 delay(100)
