@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""Update test on an emulator: install the previous release by hand, then update it to the latest
+release (a) with `adb install -r` and (b) through Obtainium, and check version, signature, kept
+data and that the launcher still starts. Prints screenshots as ===SHOT name=== base64 blocks."""
+import base64, io, re, subprocess, sys, time, xml.etree.ElementTree as ET
+
+PKG = "com.example.m3etvlauncher"
+OBT = "dev.imranr.obtainium"
+REPO = "https://github.com/chi20253032/tv-launcher"
+prev_apk, latest_apk, prev_ver, latest_ver, obtainium_apk = sys.argv[1:6]
+failures = []
+
+
+def adb(*a, check=False):
+    r = subprocess.run(["adb", *a], capture_output=True, text=True)
+    if check and r.returncode != 0:
+        raise RuntimeError(f"adb {' '.join(a)}: {r.stdout}{r.stderr}")
+    return r.stdout + r.stderr
+
+
+def sh(cmd):
+    return adb("shell", cmd)
+
+
+def shot(name):
+    png = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout
+    try:
+        from PIL import Image
+        im = Image.open(io.BytesIO(png)).convert("RGB")
+        im.thumbnail((960, 960))
+        buf = io.BytesIO(); im.save(buf, "JPEG", quality=70); data = buf.getvalue()
+    except Exception:
+        data = png
+    print(f"===SHOT {name}.jpg===\n{base64.b64encode(data).decode()}\n===END===", flush=True)
+
+
+def nodes():
+    for _ in range(3):
+        sh("uiautomator dump /sdcard/ui.xml >/dev/null 2>&1")
+        xml = adb("exec-out", "cat", "/sdcard/ui.xml")
+        try:
+            root = ET.fromstring(xml[xml.index("<?xml"):] if "<?xml" in xml else xml)
+            break
+        except Exception:
+            time.sleep(1)
+    else:
+        return []
+    out = []
+    for n in root.iter("node"):
+        label = (n.get("text") or "").strip() or (n.get("content-desc") or "").strip()
+        b = re.findall(r"\d+", n.get("bounds", ""))
+        if label and len(b) == 4:
+            out.append((label, tuple(map(int, b)), n.get("package", ""), n.get("clickable") == "true"))
+    return out
+
+
+def tap(b):
+    sh(f"input tap {(b[0] + b[2]) // 2} {(b[1] + b[3]) // 2}")
+
+
+def find(ns, pattern):
+    rx = re.compile(pattern, re.I | re.S)
+    return next((n for n in ns if rx.fullmatch(n[0])), None)
+
+
+def info():
+    d = sh(f"dumpsys package {PKG}")
+    def g(k):
+        m = re.search(rf"{k}=(\S+(?: \S+)?)", d)
+        return m.group(1) if m else None
+    return {"version": (re.search(r"versionName=(\S+)", d) or [None, None])[1],
+            "firstInstall": g("firstInstallTime"), "lastUpdate": g("lastUpdateTime")}
+
+
+def cert():
+    d = sh(f"dumpsys package {PKG} | grep -A3 -i 'signatures'")
+    return d.strip()
+
+
+def launch():
+    sh(f"am start -W -n {PKG}/.MainActivity")
+    time.sleep(4)
+
+
+def onboard():
+    """Finish the first-run guide of the old version (data the update must keep)."""
+    launch()
+    for _ in range(12):
+        ns = nodes()
+        n = find(ns, r"(はじめる|スキップ|次へ|ホームへ)")
+        if not n:
+            break
+        tap(n[1]); time.sleep(2)
+    shot(f"onboarded_{prev_ver}")
+
+
+def check_after(tag, before):
+    a = info()
+    print(f"[{tag}] before={before} after={a}", flush=True)
+    if a["version"] != latest_ver:
+        failures.append(f"{tag}: version is {a['version']}, expected {latest_ver}")
+    if before["firstInstall"] != a["firstInstall"]:
+        failures.append(f"{tag}: app was reinstalled, not updated (data lost)")
+    sh("logcat -c")
+    launch()
+    ns = nodes()
+    shot(f"{tag}_after_update")
+    labels = [n[0] for n in ns if n[2] == PKG]
+    print(f"[{tag}] screen: {labels[:40]}", flush=True)
+    if find(ns, r"ようこそ"):
+        failures.append(f"{tag}: first-run guide shown again (settings were lost)")
+    width = int(re.search(r"(\d+)x\d+", sh("wm size")).group(1))
+    for want in ("設定", "電源"):
+        n = find(ns, want)
+        if not n:
+            failures.append(f"{tag}: '{want}' button not on screen")
+        elif n[1][2] > width:
+            failures.append(f"{tag}: '{want}' button cut off {n[1]}")
+    crash = sh("logcat -d -b crash")
+    if PKG in crash:
+        failures.append(f"{tag}: crash after update:\n{crash[-2000:]}")
+
+
+# ---------------- (a) adb install -r ----------------
+print("== (a) adb install -r ==", flush=True)
+adb("uninstall", PKG)
+print(adb("install", prev_apk), flush=True)
+onboard()
+before = info(); cert_before = cert()
+r = adb("install", "-r", latest_apk)
+print(r, flush=True)
+if "Success" not in r:
+    failures.append(f"adb install -r failed: {r.strip()}")
+else:
+    check_after("adb", before)
+    if cert() != cert_before:
+        failures.append("adb: signing certificate changed")
+
+# ---------------- (b) Obtainium ----------------
+print("== (b) Obtainium ==", flush=True)
+adb("uninstall", PKG)
+print(adb("install", prev_apk), flush=True)
+onboard()
+before = info()
+print(adb("install", "-r", "-g", obtainium_apk), flush=True)
+sh(f"appops set {OBT} REQUEST_INSTALL_PACKAGES allow")
+sh(f"pm grant {OBT} android.permission.POST_NOTIFICATIONS")
+sh(f"am start -W -n {OBT}/.MainActivity || monkey -p {OBT} -c android.intent.category.LAUNCHER 1")
+time.sleep(6)
+shot("obtainium_start")
+sh(f"am start -W -a android.intent.action.VIEW -d obtainium://add/{REPO} {OBT}")
+time.sleep(5)
+
+# Buttons we may press, in priority order. System installer and Obtainium labels (English UI).
+steps = [
+    r"(Update|UPDATE|更新|Install|INSTALL|インストール)",
+    r"(Add|ADD|追加)",
+    r"(Continue|OK|Ok|Okay|Got it|Allow|ALLOW|Done|Yes|続行|許可)",
+]
+done = False
+seen = []
+for i in range(45):
+    if info()["version"] == latest_ver:
+        done = True
+        break
+    ns = nodes()
+    labels = [f"{n[0]}@{n[2].split('.')[-1]}" for n in ns]
+    if labels != seen:
+        print(f"[obtainium {i}] {labels[:50]}", flush=True)
+        shot(f"obtainium_{i:02d}")
+        seen = labels
+    pressed = False
+    for p in steps:
+        n = find([x for x in ns if x[3] or x[2] != PKG], p)
+        if n:
+            print(f"[obtainium {i}] tap '{n[0]}' ({n[2]})", flush=True)
+            tap(n[1]); pressed = True
+            break
+    if not pressed:
+        # Obtainium may need a refresh to see the release.
+        n = find(ns, r"(Check for updates|Refresh|更新を確認)")
+        if n: tap(n[1])
+    time.sleep(4)
+
+shot("obtainium_final")
+if not done:
+    failures.append(f"Obtainium did not update the app to {latest_ver} (installed: {info()['version']})")
+else:
+    check_after("obtainium", before)
+
+print("\n==== RESULT ====")
+if failures:
+    print("FAILED:\n- " + "\n- ".join(failures))
+    sys.exit(1)
+print(f"OK: {prev_ver} -> {latest_ver} via adb install -r and via Obtainium; version, data and launch verified")
