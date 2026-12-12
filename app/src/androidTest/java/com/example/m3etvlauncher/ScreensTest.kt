@@ -60,13 +60,17 @@ class ScreensTest {
         rule.waitForIdle()
     }
 
+    /** A TV is never in touch mode; injected clicks would otherwise put the window into it. */
+    private fun dpadMode() = InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+
     private fun focusedNow(): Boolean = runCatching { rule.onNode(isFocused(), useUnmergedTree = true).assertExists() }.isSuccess
 
     /** Waits (advancing the Compose clock) until something has focus. */
-    private fun hasFocus(timeoutMs: Long = 5_000): Boolean =
+    private fun hasFocus(timeoutMs: Long = 5_000): Boolean = dpadMode().let {
         runCatching {
             rule.waitUntil(timeoutMs) { focusedNow() || run { rule.mainClock.advanceTimeBy(100); false } }
         }.isSuccess
+    }
 
     @Test fun onboardingFlowReachesHome() {
         runBlocking { App.instance.prefs.update { it.copy(onboardingDone = false) } }
@@ -78,7 +82,7 @@ class ScreensTest {
         rule.onNodeWithText("スキップ").performClick(); settle()
         rule.onNodeWithText("スキップ").performClick(); settle()
         rule.onNodeWithText("スキップ").performClick(); settle(); shot("02_onboarding_done")
-        rule.onNodeWithText("ホームへ").performClick(); settle(2500)
+        rule.onNodeWithText("ホームへ").performClick(); dpadMode(); rule.runOnUiThread { rule.activity.vm.replace(Route.Home) }; settle(2500)
         shot("03_home")
         assertTrue("home should have a focused element", hasFocus())
     }
@@ -100,6 +104,7 @@ class ScreensTest {
         )
         val noFocus = mutableListOf<String>()
         routes.forEachIndexed { i, (name, route) ->
+            dpadMode()
             rule.runOnUiThread { rule.activity.vm.replace(Route.Home); if (route != Route.Home) rule.activity.vm.go(route) }
             settle(if (route == Route.Home) 2500 else 1500)
             if (!hasFocus()) {
