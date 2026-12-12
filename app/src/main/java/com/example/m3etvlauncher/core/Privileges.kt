@@ -6,7 +6,7 @@ import com.example.m3etvlauncher.shizuku.ShizukuManager
 
 /** Grants every permission/role our features need, using Shizuku. */
 object Privileges {
-    private fun c(ctx: Context, cls: String) = "${ctx.packageName}/$cls"
+    private fun c(ctx: Context, cls: String) = android.content.ComponentName(ctx.packageName, cls).flattenToShortString()
 
     suspend fun grantAll(ctx: Context): List<Pair<String, Boolean>> {
         val pkg = ctx.packageName
@@ -39,9 +39,28 @@ object Privileges {
         return r1?.ok == true && r2?.ok == true
     }
 
-    suspend fun enableKeyboard(ctx: Context): Boolean {
-        val comp = c(ctx, "com.example.m3etvlauncher.service.LauncherIme")
-        return ShizukuManager.tryExec("ime enable $comp && ime set $comp")?.ok == true
+    /**
+     * The keyboard's id exactly as the system lists it ("pkg/.service.LauncherIme"). `ime enable`
+     * only accepts that form; the fully-qualified "pkg/pkg.service.LauncherIme" was rejected as an
+     * unknown input method, so switching failed even with Shizuku running.
+     */
+    fun imeId(ctx: Context): String =
+        ctx.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+            ?.inputMethodList?.firstOrNull { it.packageName == ctx.packageName }?.id
+            ?: android.content.ComponentName(ctx.packageName, "${ctx.packageName}.service.LauncherIme").flattenToShortString()
+
+    fun isKeyboardSelected(ctx: Context): Boolean =
+        android.provider.Settings.Secure.getString(ctx.contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD) == imeId(ctx)
+
+    /** Enables and selects the keyboard; returns null on success, otherwise the reason. */
+    suspend fun enableKeyboard(ctx: Context): String? {
+        if (ShizukuManager.state.value != com.example.m3etvlauncher.shizuku.ShizukuState.Ready) return "Shizuku が接続されていません"
+        val id = imeId(ctx)
+        val en = ShizukuManager.tryExec("ime enable ${Parsers.shQuote(id)}") ?: return "Shizuku でコマンドを実行できませんでした"
+        val set = ShizukuManager.tryExec("ime set ${Parsers.shQuote(id)}") ?: return "Shizuku でコマンドを実行できませんでした"
+        kotlinx.coroutines.delay(300)
+        return if (isKeyboardSelected(ctx)) null
+        else (set.err.ifBlank { set.out }.ifBlank { en.err.ifBlank { en.out } }).trim().ifBlank { "切り替えが反映されませんでした" }
     }
 
     suspend fun enableScreensaver(ctx: Context): Boolean {

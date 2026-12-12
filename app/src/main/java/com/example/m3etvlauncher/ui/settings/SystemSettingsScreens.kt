@@ -338,8 +338,10 @@ fun KeyboardScreen(vm: LauncherViewModel) {
     SettingsPage("キーボード", onBack = { vm.back() }, subtitle = "現在: ${enabled.firstOrNull { it.id == current.value.value }?.loadLabel(ctx.packageManager) ?: current.value.value ?: "不明"}") {
         item { SettingRow("M3E キーボードを使う", "英数・ひらがな・記号のリモコン用キーボード", Icons.Rounded.Keyboard, trailing = null) {
             vm.runShell {
-                if (Privileges.enableKeyboard(ctx)) "M3E キーボードに切り替えました"
-                else "Shizuku で切り替えられませんでした。下の「システムのキーボード設定」で M3E キーボードを有効にしてください"
+                when (val err = Privileges.enableKeyboard(ctx)) {
+                    null -> { current.value.value = Privileges.imeId(ctx); "M3E キーボードに切り替えました" }
+                    else -> "切り替えに失敗: $err（下の「システムのキーボード設定」からも有効にできます）"
+                }
             }
         } }
         item { SettingRow("システムのキーボード設定", "Shizuku なしで M3E キーボードを有効にする", Icons.Rounded.Keyboard) {

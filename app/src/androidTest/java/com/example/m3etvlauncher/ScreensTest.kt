@@ -141,6 +141,11 @@ class ScreensTest {
         val id = "$pkg/.service.LauncherIme"
         val all = sh("ime list -a -s")
         assertTrue("IME not registered with the system: $all", all.lines().any { it.trim() == id })
+        // The id the app passes to `ime enable` via Shizuku must be exactly the listed one.
+        val appId = com.example.m3etvlauncher.core.Privileges.imeId(rule.activity)
+        assertTrue("app uses '$appId' but system lists: $all", all.lines().any { it.trim() == appId })
+        val oldId = "$pkg/$pkg.service.LauncherIme"
+        Log.i("ScreensTest", "fully-qualified id accepted? " + sh("ime enable $oldId"))
         sh("ime enable $id"); sh("ime set $id")
         assertTrue("IME not selected", sh("settings get secure default_input_method").trim() == id)
 
