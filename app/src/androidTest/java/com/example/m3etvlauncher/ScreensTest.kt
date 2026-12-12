@@ -50,13 +50,23 @@ class ScreensTest {
         }.onFailure { Log.e("ScreensTest", "screenshot $name failed", it) }
     }
 
-    private fun settle(ms: Long = 1200) { rule.waitForIdle(); Thread.sleep(ms); rule.waitForIdle() }
+    /**
+     * v2 rules run effects on a StandardTestDispatcher: delay() inside LaunchedEffect only moves
+     * when the test clock does, so advance the clock in step with real time.
+     */
+    private fun settle(ms: Long = 1200) {
+        rule.waitForIdle()
+        repeat((ms / 100).toInt().coerceAtLeast(1)) { rule.mainClock.advanceTimeBy(100); Thread.sleep(100) }
+        rule.waitForIdle()
+    }
 
     private fun focusedNow(): Boolean = runCatching { rule.onNode(isFocused(), useUnmergedTree = true).assertExists() }.isSuccess
 
     /** Waits (advancing the Compose clock) until something has focus. */
     private fun hasFocus(timeoutMs: Long = 5_000): Boolean =
-        runCatching { rule.waitUntil(timeoutMs) { focusedNow() } }.isSuccess
+        runCatching {
+            rule.waitUntil(timeoutMs) { focusedNow() || run { rule.mainClock.advanceTimeBy(100); false } }
+        }.isSuccess
 
     @Test fun onboardingFlowReachesHome() {
         runBlocking { App.instance.prefs.update { it.copy(onboardingDone = false) } }
@@ -95,7 +105,7 @@ class ScreensTest {
             if (!hasFocus()) {
                 noFocus += name
                 Log.i("ScreensTest", "$name: no focus, stack=${rule.activity.vm.stack.toList()} focusedApp=${rule.activity.vm.focusedApp.value?.packageName}")
-                runCatching { rule.onRoot(useUnmergedTree = true).printToLog("ScreensTest") }
+                try { rule.onRoot(useUnmergedTree = true).printToLog("ScreensTest") } catch (e: Throwable) { Log.w("ScreensTest", "tree dump failed", e) }
             }
             shot("%02d_%s".format(10 + i, name))
             // D-pad down must not crash and should keep focus
