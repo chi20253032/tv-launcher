@@ -71,7 +71,7 @@ fun MediaCard(
         Box(
             modifier
                 .size(width, height)
-                .focusScale(p, 1.1f)
+                .focusScale(p, 1.1f, shape)
                 .clip(shape)
                 .background(colors.surfaceContainerHigh)
                 .border((4 * p).dp, colors.primary.copy(alpha = p), shape)

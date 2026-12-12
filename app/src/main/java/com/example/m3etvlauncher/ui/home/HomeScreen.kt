@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -263,7 +266,8 @@ private fun TopBar(vm: LauncherViewModel, onVoice: () -> Unit) {
     val date = remember(now) { SimpleDateFormat("M月d日 (E)", Locale.JAPAN).format(now) }
     val kids = ui.prefs.profile.kids
     Row(Modifier.fillMaxWidth().padding(horizontal = 56.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column {
+        // The clock column takes only the space the buttons leave; the buttons never get pushed off screen.
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
             Text(time, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(date, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -271,6 +275,8 @@ private fun TopBar(vm: LauncherViewModel, onVoice: () -> Unit) {
                     Text(
                         "   ${it.emoji} ${it.tempC.toInt()}°  ${ui.prefs.weatherCity} ${it.max.toInt()}°/${it.min.toInt()}°",
                         style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
                 }
                 Spacer(Modifier.width(12.dp))
@@ -280,8 +286,7 @@ private fun TopBar(vm: LauncherViewModel, onVoice: () -> Unit) {
                 )
             }
         }
-        Spacer(Modifier.weight(1f))
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             TopIcon(Icons.Rounded.Search, "検索") { vm.go(Route.Search) }
             TopIcon(Icons.Rounded.Mic, "音声") { onVoice() }
             if (!kids) {
@@ -304,16 +309,20 @@ private fun TopIcon(icon: ImageVector, desc: String, badge: Int = 0, onClick: ()
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val p by animateFocus(focused)
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    // Fixed-width slot: the focus label may be wider than the button but must not shift the row.
+    Box(Modifier.width(52.dp).height(52.dp)) {
         FilledTonalIconButton(
             onClick = onClick,
             interactionSource = source,
             shapes = IconButtonDefaults.shapes(),
-            modifier = Modifier.size(52.dp).focusScale(p, 1.15f),
+            modifier = Modifier.size(52.dp).focusScale(p, 1.15f, androidx.compose.foundation.shape.CircleShape),
         ) {
             BadgedBox(badge = { if (badge > 0) Badge { Text("$badge") } }) { Icon(icon, desc) }
         }
-        if (focused) Text(desc, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 4.dp))
+        if (focused) Text(
+            desc, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false,
+            modifier = Modifier.align(Alignment.TopCenter).wrapContentWidth(unbounded = true).offset(y = 60.dp),
+        )
     }
 }
 

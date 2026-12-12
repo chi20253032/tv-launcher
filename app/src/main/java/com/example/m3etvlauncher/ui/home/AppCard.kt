@@ -60,7 +60,7 @@ fun BannerCard(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, modi
         Box(
             modifier
                 .size(240.dp, 135.dp)
-                .focusScale(p, 1.12f)
+                .focusScale(p, 1.12f, shape)
                 .clip(shape)
                 .background(lerp(colors.surfaceContainerHigh, colors.primaryContainer, p))
                 .border((4 * p).dp, colors.primary.copy(alpha = p), shape)
@@ -105,7 +105,7 @@ fun IconCard(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, modifi
         Box(
             Modifier
                 .size(112.dp)
-                .focusScale(p, 1.15f)
+                .focusScale(p, 1.15f, MorphShape(morph, p))
                 .clip(MorphShape(morph, p))
                 .background(lerp(colors.surfaceContainerHigh, colors.tertiaryContainer, p)),
             contentAlignment = Alignment.Center,

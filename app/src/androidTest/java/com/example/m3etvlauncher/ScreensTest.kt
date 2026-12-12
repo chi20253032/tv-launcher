@@ -7,6 +7,9 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
@@ -119,5 +122,50 @@ class ScreensTest {
         }
         Log.i("ScreensTest", "screens without initial focus: $noFocus")
         assertTrue("screens without initial focus: $noFocus", noFocus.isEmpty())
+    }
+
+    private fun sh(cmd: String): String {
+        val pfd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(cmd)
+        return android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().readText().also {
+            Log.i("ScreensTest", "$ $cmd\n$it")
+        }
+    }
+
+    private fun fieldText(): String = rule.onNode(hasSetTextAction()).fetchSemanticsNode()
+        .config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
+
+    /** The M3E keyboard must be listed by the system, selectable, shown for a text field and type. */
+    @Test fun keyboardIsRecognizedAndTypes() {
+        rule.waitUntil(10_000) { rule.activity.hasWindowFocus() }
+        val pkg = rule.activity.packageName
+        val id = "$pkg/.service.LauncherIme"
+        val all = sh("ime list -a -s")
+        assertTrue("IME not registered with the system: $all", all.lines().any { it.trim() == id })
+        sh("ime enable $id"); sh("ime set $id")
+        assertTrue("IME not selected", sh("settings get secure default_input_method").trim() == id)
+
+        dpadMode()
+        rule.runOnUiThread { rule.activity.vm.replace(Route.Home); rule.activity.vm.go(Route.Search) }
+        settle(1500)
+        rule.onNode(hasSetTextAction()).performClick()
+        settle(2000)
+        rule.runOnUiThread {
+            val v = rule.activity.currentFocus
+            v?.context?.getSystemService(android.view.inputmethod.InputMethodManager::class.java)?.showSoftInput(v, 0)
+        }
+        settle(2000)
+        val shown = sh("dumpsys input_method").lines().filter { "mInputShown" in it || "mCurMethodId" in it || "mIsInputViewShown" in it }
+        InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()?.let { bmp ->
+            val w = 960; val h = bmp.height * w / bmp.width
+            File(shotDir, "40_keyboard_shown.jpg").outputStream().use { Bitmap.createScaledBitmap(bmp, w, h, true).compress(Bitmap.CompressFormat.JPEG, 70, it) }
+        }
+        assertTrue("keyboard not shown: $shown", shown.any { it.contains("mInputShown=true") })
+
+        // Cursor starts on "q"; right -> "w", center types it.
+        sh("input keyevent KEYCODE_DPAD_RIGHT"); settle(300)
+        sh("input keyevent KEYCODE_DPAD_CENTER"); settle(800)
+        rule.waitUntil(5_000) { fieldText().isNotEmpty() || run { rule.mainClock.advanceTimeBy(100); false } }
+        Log.i("ScreensTest", "typed: '${fieldText()}'")
+        assertTrue("typed text was '${fieldText()}'", fieldText() == "w")
     }
 }

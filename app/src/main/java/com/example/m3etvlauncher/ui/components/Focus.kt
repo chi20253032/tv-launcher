@@ -18,9 +18,15 @@ fun animateFocus(focused: Boolean): State<Float> =
         label = "focus",
     )
 
-fun Modifier.focusScale(progress: Float, max: Float = 1.1f) = graphicsLayer {
+/**
+ * Focus lift. The shadow follows [shape]; without it graphicsLayer draws a rectangular shadow,
+ * which showed up as a square frame around round buttons and rounded cards.
+ */
+fun Modifier.focusScale(progress: Float, max: Float = 1.1f, shape: androidx.compose.ui.graphics.Shape) = graphicsLayer {
     val s = 1f + (max - 1f) * progress
     scaleX = s; scaleY = s
+    this.shape = shape
+    clip = false
     shadowElevation = 24f * progress
 }
 

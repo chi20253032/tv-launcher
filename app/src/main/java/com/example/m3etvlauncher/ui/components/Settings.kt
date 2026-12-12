@@ -114,14 +114,15 @@ fun SettingRow(
     val colors = MaterialTheme.colorScheme
     val bg by animateColorAsState(if (focused) colors.primaryContainer else colors.surfaceContainer, label = "bg")
     val fg = if (focused) colors.onPrimaryContainer else colors.onSurface
+    val rowShape = RoundedCornerShape((28 - 12 * p).dp)
     Surface(
         onClick = onClick,
         enabled = enabled,
         interactionSource = source,
-        shape = RoundedCornerShape((28 - 12 * p).dp),
+        shape = rowShape,
         color = bg,
         contentColor = fg,
-        modifier = Modifier.fillMaxWidth().focusScale(p, 1.02f),
+        modifier = Modifier.fillMaxWidth().focusScale(p, 1.02f, rowShape),
     ) {
         Row(Modifier.padding(horizontal = 24.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             icon?.let { Icon(it, null, Modifier.size(28.dp)); Spacer(Modifier.width(20.dp)) }

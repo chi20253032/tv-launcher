@@ -75,6 +75,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // Compose draws its own focus states; the platform's default rectangular highlight must not.
+        window.decorView.defaultFocusHighlightEnabled = false
+        window.decorView.post {
+            findViewById<android.view.ViewGroup>(android.R.id.content)?.getChildAt(0)?.defaultFocusHighlightEnabled = false
+        }
 
         setContent {
             val ui by vm.ui.collectAsStateWithLifecycle()
