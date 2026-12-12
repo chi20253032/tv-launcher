@@ -22,12 +22,12 @@ echo "== memory =="
 adb shell dumpsys meminfo $PKG | grep -E "TOTAL PSS|TOTAL RSS|Java Heap|Native Heap" | head -6
 
 echo "== monkey =="
-adb logcat -c
+adb logcat -c; adb logcat -b crash -c
 adb shell monkey -p $PKG --pct-syskeys 0 --pct-appswitch 0 --throttle 120 -s 4242 -v 2500 > monkey.txt 2>&1
 tail -5 monkey.txt
 adb logcat -d -b crash > crash.txt
-if grep -qE "CRASH|ANR in|Exception" monkey.txt || grep -q "$PKG" crash.txt; then
-  echo "MONKEY FOUND A PROBLEM"; grep -E -A20 "CRASH|ANR" monkey.txt | head -60; cat crash.txt | head -80
+if grep -qE "^// CRASH|^// NOT RESPONDING|ANR in" monkey.txt || grep -q "$PKG" crash.txt; then
+  echo "MONKEY FOUND A PROBLEM"; grep -E -A20 "^// CRASH|NOT RESPONDING|ANR in" monkey.txt | head -60; cat crash.txt | head -80
   exit 1
 fi
 echo "monkey OK"

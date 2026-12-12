@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -384,6 +385,10 @@ class DeviceTest {
         settle(2000)
         screen("75_shizuku_diag")
         rule.onNode(androidx.compose.ui.test.hasText("M3E キーボード")).assertExists()
+        // The command log sits below the integrations; scroll the list to it (LazyColumn composes lazily).
+        rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction())
+            .performScrollToNode(androidx.compose.ui.test.hasText("echo diag-test", substring = true))
         rule.onNode(androidx.compose.ui.test.hasText("echo diag-test", substring = true)).assertExists()
+        screen("76_shizuku_diag_log")
     }
 }
