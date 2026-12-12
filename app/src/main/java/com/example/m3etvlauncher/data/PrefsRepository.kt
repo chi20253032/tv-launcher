@@ -76,6 +76,12 @@ data class Prefs(
     val homeRows: List<RowSetting> = HomeRow.entries.map { RowSetting(it) },
     val backgroundMode: BackgroundMode = BackgroundMode.Banner,
     val backgroundUrl: String = "",
+    /** Automatically save a backup that survives uninstalling (see core.Backup). */
+    val autoBackup: Boolean = false,
+    val backupShizuku: Boolean = true,
+    val backupDownloads: Boolean = true,
+    /** Include the PIN and TMDB key in backups. */
+    val backupSecrets: Boolean = false,
 ) {
     /** Saved rows plus any rows added in newer versions. */
     val rows: List<RowSetting> get() = homeRows + HomeRow.entries.filter { r -> homeRows.none { it.row == r } }.map { RowSetting(it) }

@@ -150,7 +150,7 @@ class DeviceTest {
         assertTrue("back should only hide the keyboard", rule.activity.vm.stack.last() == Route.Search)
     }
 
-    @Test fun keyboardSwitchesThroughShizuku() {
+    private fun ensureShizuku() {
         assertTrue("Shizuku server is not running on the emulator", Shizuku.pingBinder())
         val pkg = ctx.packageName
         if (Shizuku.checkSelfPermission() != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -170,6 +170,10 @@ class DeviceTest {
         }
         ShizukuManager.refresh()
         assertEquals(ShizukuState.Ready, ShizukuManager.state.value)
+    }
+
+    @Test fun keyboardSwitchesThroughShizuku() {
+        ensureShizuku()
 
         // Start from another keyboard, as a user would.
         val other = sh("ime list -s").lines().map { it.trim() }.firstOrNull { it.isNotEmpty() && it != imeId }
@@ -193,5 +197,51 @@ class DeviceTest {
             sh("settings get secure default_input_method").trim() == imeId
         }
         screen("53_keyboard_settings_after_switch")
+    }
+
+    private val fav = "com.example.backup.favorite"
+
+    /** Auto backup writes to the Shizuku location and Downloads, and both can be found again. */
+    @Test fun backupIsWrittenAndFound() {
+        ensureShizuku()
+        runBlocking {
+            App.instance.prefs.update { p ->
+                p.copy(onboardingDone = true, autoBackup = true, backupShizuku = true, backupDownloads = true, weatherCity = "札幌",
+                    profiles = p.profiles.map { it.copy(favorites = listOf(fav)) })
+            }
+        }
+        // Auto backup runs a few seconds after the change.
+        val deadline = SystemClock.uptimeMillis() + 20_000
+        while (SystemClock.uptimeMillis() < deadline && !sh("cat ${com.example.m3etvlauncher.core.Backup.SHIZUKU_PATH}").contains(fav)) Thread.sleep(1000)
+        assertTrue("auto backup did not reach the Shizuku location", sh("cat ${com.example.m3etvlauncher.core.Backup.SHIZUKU_PATH}").contains(fav))
+        val dl = sh("cat /sdcard/Download/${com.example.m3etvlauncher.core.Backup.DIR}/${com.example.m3etvlauncher.core.Backup.FILE}")
+        assertTrue("auto backup did not reach Downloads: $dl", dl.contains(fav))
+        val found = runBlocking { com.example.m3etvlauncher.core.Backup.find(ctx) }
+        Log.i("ScreensTest", "found: " + found.joinToString { "${it.source} ${it.summary}" })
+        assertEquals(setOf(com.example.m3etvlauncher.core.Backup.Source.Shizuku, com.example.m3etvlauncher.core.Backup.Source.Downloads), found.map { it.source }.toSet())
+        assertTrue(found.all { it.envelope.prefs.profile.favorites == listOf(fav) })
+    }
+
+    /**
+     * Runs only after CI uninstalls and reinstalls the app (instrumentation arg reinstall=true):
+     * onboarding must find the backup and restore the favorites.
+     */
+    @Test fun backupRestoresAfterReinstall() {
+        org.junit.Assume.assumeTrue(InstrumentationRegistry.getArguments().getString("reinstall") == "true")
+        assertTrue("prefs should be fresh after reinstall", runBlocking { App.instance.prefs.current() }.profile.favorites.isEmpty())
+        ensureShizuku()
+        instr.setInTouchMode(false)
+        rule.runOnUiThread { rule.activity.vm.replace(Route.Onboarding) }
+        settle()
+        rule.onNode(androidx.compose.ui.test.hasText("はじめる")).performClick(); settle()
+        rule.onNode(androidx.compose.ui.test.hasText("次へ")).performClick(); settle(3000)
+        screen("60_onboarding_restore")
+        rule.waitUntil(10_000) { rule.mainClock.advanceTimeBy(100); rule.onAllNodes(androidx.compose.ui.test.hasText("復元する")).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNode(androidx.compose.ui.test.hasText("復元する")).performClick()
+        rule.waitUntil(10_000) {
+            rule.mainClock.advanceTimeBy(100)
+            runBlocking { App.instance.prefs.current() }.profile.favorites == listOf(fav)
+        }
+        assertEquals("札幌", runBlocking { App.instance.prefs.current() }.weatherCity)
     }
 }

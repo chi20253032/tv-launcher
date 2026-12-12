@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,6 +52,13 @@ fun OnboardingScreen(vm: LauncherViewModel) {
     val focus = remember { FocusRequester() }
     fun finish() { vm.updatePrefs { it.copy(onboardingDone = true) }; vm.replace(Route.Home) }
 
+    // Backups left by a previous install (Shizuku location or Downloads); looked up once Shizuku is ready.
+    var backups by remember { mutableStateOf<List<com.example.m3etvlauncher.core.Backup.Found>?>(null) }
+    LaunchedEffect(step, shizuku) {
+        if (step == 2) backups = com.example.m3etvlauncher.core.Backup.find(ctx)
+    }
+    val latest = backups?.firstOrNull()
+
     data class Step(val title: String, val body: String, val primary: String, val action: () -> Unit)
     val steps = listOf(
         Step("ようこそ", "M3E Launcher は Material 3 Expressive で作られた Android TV 用のホームです。\nいくつかの準備をしましょう。", "はじめる") { step++ },
@@ -64,6 +72,21 @@ fun OnboardingScreen(vm: LauncherViewModel) {
             when (shizuku) { ShizukuState.NotRunning -> "再確認"; ShizukuState.NoPermission -> "許可"; ShizukuState.Ready -> "次へ" },
         ) {
             when (shizuku) { ShizukuState.NotRunning -> ShizukuManager.refresh(); ShizukuState.NoPermission -> ShizukuManager.requestPermission(); ShizukuState.Ready -> step++ }
+        },
+        Step(
+            "前の設定を復元",
+            when {
+                backups == null -> "バックアップを探しています…"
+                latest != null -> "前のバックアップが見つかりました。\n${latest.source.label}: ${latest.summary}\n\nお気に入り・プロフィール・テーマなどを元に戻せます。"
+                else -> "バックアップは見つかりませんでした。" +
+                    (if (shizuku != ShizukuState.Ready) "\nShizuku に接続すると、アンインストール前の設定を探せます。" else "") +
+                    "\n設定の「バックアップ」で自動バックアップをオンにすると、次回から復元できます。"
+            },
+            if (latest != null) "復元する" else "次へ",
+        ) {
+            val f = latest
+            if (f != null) vm.runShell { com.example.m3etvlauncher.core.App.instance.prefs.update { com.example.m3etvlauncher.core.Backup.merge(it, f.envelope).copy(onboardingDone = false) }; "復元しました" }
+            step++
         },
         Step("権限をまとめて付与", "通知・使用状況・Bluetooth・マイク・写真・番組情報の権限を Shizuku で付与します。", "付与する") {
             vm.runShell { Privileges.grantAll(ctx).joinToString("\n") { "${it.first}: ${if (it.second) "OK" else "失敗"}" } }; step++
@@ -82,10 +105,10 @@ fun OnboardingScreen(vm: LauncherViewModel) {
                 Text("${step + 1} / ${steps.size}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                 Text(s.title, style = MaterialTheme.typography.displaySmall)
                 Text(s.body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                log?.takeIf { step in 2..4 }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                log?.takeIf { step in 2..5 }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Button(onClick = s.action, enabled = !busy, shapes = ButtonDefaults.shapes(), modifier = Modifier.focusRequester(focus)) { Text(s.primary) }
-                    if (step in 1..3) OutlinedButton(onClick = { step++ }, shapes = ButtonDefaults.shapes()) { Text("スキップ") }
+                    if (step in 1..4) OutlinedButton(onClick = { step++ }, shapes = ButtonDefaults.shapes()) { Text("スキップ") }
                     if (busy) LoadingIndicator(Modifier.size(48.dp))
                 }
             }

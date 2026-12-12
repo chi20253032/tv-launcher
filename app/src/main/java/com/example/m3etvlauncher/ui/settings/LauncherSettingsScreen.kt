@@ -15,6 +15,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -58,6 +59,18 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
     var bgDialog by remember { mutableStateOf(false) }
     var bgUrlDialog by remember { mutableStateOf(false) }
     var restoreConfirm by remember { mutableStateOf(false) }
+    var found by remember { mutableStateOf<List<com.example.m3etvlauncher.core.Backup.Found>?>(null) }
+    var chosen by remember { mutableStateOf<com.example.m3etvlauncher.core.Backup.Found?>(null) }
+    var backupTick by remember { mutableIntStateOf(0) }
+    val fmt = remember { java.text.SimpleDateFormat("M/d HH:mm", java.util.Locale.JAPAN) }
+    fun lastText(s: com.example.m3etvlauncher.core.Backup.Source): String {
+        backupTick.let { }
+        val t = com.example.m3etvlauncher.core.Backup.lastSaved(ctx, s)
+        return if (t == 0L) "なし" else fmt.format(java.util.Date(t))
+    }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.runShell { chosen = com.example.m3etvlauncher.core.Backup.readPicked(ctx, uri); "ファイルを読み込みました" }
+    }
     val ready = shizuku == ShizukuState.Ready
 
     SettingsPage("ランチャー設定", onBack = { vm.back() }, busy = busy, subtitle = log) {
@@ -115,11 +128,29 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         header("保護者向け")
         item { SettingRow("PIN", if (prefs.pin.isBlank()) "未設定（キッズプロフィールから出るときに使います）" else "設定済み", Icons.Rounded.Lock) { pinDialog = true } }
 
-        header("バックアップ")
-        item { SettingRow("設定をバックアップ", "ダウンロードフォルダに ${com.example.m3etvlauncher.core.Backup.FILE} を保存", trailing = null) {
-            vm.runShell { com.example.m3etvlauncher.core.Backup.export(ctx, prefs) }
+        header("バックアップ（アンインストールしても残ります）")
+        item { SwitchRow("自動バックアップ", "設定やお気に入りを変えるたびに保存します", checked = prefs.autoBackup) { v ->
+            vm.updatePrefs { it.copy(autoBackup = v) }
+            if (v) vm.runShell { com.example.m3etvlauncher.core.Backup.save(ctx, prefs.copy(autoBackup = true)).message }
         } }
-        item { SettingRow("バックアップから復元", "プロフィール・お気に入り・テーマなどを読み込みます", trailing = null) { restoreConfirm = true } }
+        item { SwitchRow("Shizuku に保存（おすすめ）", "${com.example.m3etvlauncher.core.Backup.SHIZUKU_PATH} ・ 最終: ${lastText(com.example.m3etvlauncher.core.Backup.Source.Shizuku)}",
+            checked = prefs.backupShizuku, enabled = ready) { v -> vm.updatePrefs { it.copy(backupShizuku = v) } } }
+        item { SwitchRow("ダウンロードフォルダに保存", "Download/${com.example.m3etvlauncher.core.Backup.DIR}/${com.example.m3etvlauncher.core.Backup.FILE} ・ 最終: ${lastText(com.example.m3etvlauncher.core.Backup.Source.Downloads)}",
+            checked = prefs.backupDownloads) { v -> vm.updatePrefs { it.copy(backupDownloads = v) } } }
+        item { SwitchRow("PIN と TMDB キーも含める", checked = prefs.backupSecrets) { v -> vm.updatePrefs { it.copy(backupSecrets = v) } } }
+        item { SettingRow("今すぐバックアップ", trailing = null) {
+            vm.runShell { com.example.m3etvlauncher.core.Backup.save(ctx, prefs).message.also { backupTick++ } }
+        } }
+        item { SettingRow("バックアップから復元", "見つかったバックアップを選んで読み込みます", trailing = null) {
+            vm.runShell {
+                found = com.example.m3etvlauncher.core.Backup.find(ctx)
+                if (found.isNullOrEmpty()) { found = null; "バックアップが見つかりません。ファイルから選ぶこともできます" } else "バックアップが ${found!!.size} 件見つかりました"
+            }
+        } }
+        item { SettingRow("ファイルから復元", "ダウンロードなどの backup.json を選びます", trailing = null) {
+            runCatching { picker.launch(arrayOf("application/json", "text/plain", "*/*")) }
+                .onFailure { vm.runShell { "この端末にはファイル選択画面がありません。Shizuku から復元してください" } }
+        } }
 
         header("その他")
         item { SettingRow("初回ガイドをもう一度表示", trailing = null) { vm.updatePrefs { it.copy(onboardingDone = false) }; vm.replace(com.example.m3etvlauncher.core.Route.Onboarding) } }
@@ -151,13 +182,16 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
     if (bgUrlDialog) TextInputDialog("背景画像の URL", prefs.backgroundUrl, "https://…", onConfirm = { u ->
         vm.updatePrefs { it.copy(backgroundUrl = u.trim()) }
     }, onDismiss = { bgUrlDialog = false })
-    if (restoreConfirm) ConfirmDialog("バックアップから復元しますか？", "今の設定は上書きされます。", "復元", onConfirm = {
-        vm.runShell {
-            val restored = com.example.m3etvlauncher.core.Backup.import(ctx)
-            App.instance.prefs.update { restored.copy(history = it.history, onboardingDone = true) }
-            "復元しました"
-        }
-    }, onDismiss = { restoreConfirm = false })
+    found?.let { list ->
+        ChoiceDialog("復元するバックアップ", list, null, label = { "${it.source.label}\n${it.summary}" },
+            onSelect = { chosen = it; found = null }, onDismiss = { found = null })
+    }
+    chosen?.let { f ->
+        ConfirmDialog("バックアップから復元しますか？", "${f.source.label}: ${f.summary}\n\n今の設定は上書きされます。", "復元", onConfirm = {
+            chosen = null
+            vm.runShell { App.instance.prefs.update { com.example.m3etvlauncher.core.Backup.merge(it, f.envelope) }; "復元しました" }
+        }, onDismiss = { chosen = null })
+    }
     if (urlDialog) TextInputDialog("写真の URL を追加", label = "https://…", onConfirm = { u ->
         if (u.startsWith("http")) vm.updatePrefs { it.copy(screensaverUrls = it.screensaverUrls + u.trim()) }
     }, onDismiss = { urlDialog = false })

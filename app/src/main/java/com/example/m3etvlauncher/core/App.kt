@@ -10,6 +10,11 @@ import com.example.m3etvlauncher.shizuku.ShizukuManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /** Simple service locator: the app is small enough that a DI framework isn't worth it. */
 class App : Application() {
@@ -25,6 +30,20 @@ class App : Application() {
         super.onCreate()
         instance = this
         ShizukuManager.init()
+        startAutoBackup()
+    }
+
+    /** Saves a backup a few seconds after settings settle, when auto backup is on. */
+    @OptIn(kotlinx.coroutines.FlowPreview::class)
+    private fun startAutoBackup() {
+        scope.launch {
+            prefs.prefs
+                .map { it.copy(history = emptyList()) }
+                .distinctUntilChanged()
+                .drop(1) // the value loaded at start-up is already backed up
+                .debounce(3_000)
+                .collect { p -> if (p.autoBackup && p.onboardingDone) runCatching { Backup.save(this@App, p) } }
+        }
     }
 
     companion object {

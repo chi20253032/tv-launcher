@@ -71,8 +71,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
+          CERT=$("$SIGNER" verify --print-certs m3e-tv-launcher-*.apk | grep -m1 'SHA-256' | sed 's/.*: //')
+          echo "Signing certificate SHA-256: $CERT"
+          NOTES="署名証明書 SHA-256: \`$CERT\`（端末の 設定 → デバイス情報 で表示される値と一致すれば上書き更新できます）"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" m3e-tv-launcher-*.apk --clobber
           else
-            gh release create "$TAG" m3e-tv-launcher-*.apk --target "$GITHUB_SHA" --generate-notes --title "$TAG"
+            gh release create "$TAG" m3e-tv-launcher-*.apk --target "$GITHUB_SHA" --generate-notes --notes "$NOTES" --title "$TAG"
           fi

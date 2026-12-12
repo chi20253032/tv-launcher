@@ -17,7 +17,23 @@ class PrefsTest {
             themeSeed = ThemeSeed.Ocean,
             homeRows = listOf(RowSetting(HomeRow.TvApps), RowSetting(HomeRow.Favorites, visible = false)),
         )
-        assertEquals(p, Backup.decode(Backup.encode(p)))
+        assertEquals(Backup.sanitize(p, true), Backup.decode(Backup.encode(p)))
+    }
+
+    @Test fun backupLeavesOutSecretsUnlessAsked_andRestoreKeepsCurrentOnes() {
+        val p = Prefs(pin = "1234", tmdbKey = "key", history = listOf())
+        val e = Backup.decodeEnvelope(Backup.encode(p, includeSecrets = false))
+        assertEquals("", e.prefs.pin); assertEquals("", e.prefs.tmdbKey)
+        val restored = Backup.merge(Prefs(pin = "9999", tmdbKey = "mine"), e)
+        assertEquals("9999", restored.pin); assertEquals("mine", restored.tmdbKey)
+        assertEquals(true, restored.onboardingDone)
+        val withSecrets = Backup.merge(Prefs(), Backup.decodeEnvelope(Backup.encode(p, includeSecrets = true)))
+        assertEquals("1234", withSecrets.pin)
+    }
+
+    @Test fun oldBareBackupsStillLoad() {
+        val e = Backup.decodeEnvelope("""{"currentProfileId":"default","weatherCity":"大阪"}""")
+        assertEquals("大阪", e.prefs.weatherCity)
     }
 
     @Test fun decodeIgnoresUnknownFieldsAndFillsDefaults() {

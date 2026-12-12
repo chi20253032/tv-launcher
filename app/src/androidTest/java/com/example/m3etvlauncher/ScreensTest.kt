@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.printToLog
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -82,9 +83,10 @@ class ScreensTest {
         settle()
         shot("00_onboarding_welcome")
         rule.onNodeWithText("はじめる").performClick(); settle(); shot("01_onboarding_shizuku")
-        rule.onNodeWithText("スキップ").performClick(); settle()
-        rule.onNodeWithText("スキップ").performClick(); settle()
-        rule.onNodeWithText("スキップ").performClick(); settle(); shot("02_onboarding_done")
+        repeat(6) {
+            if (rule.onAllNodesWithText("スキップ").fetchSemanticsNodes().isNotEmpty()) { rule.onNodeWithText("スキップ").performClick(); settle() }
+        }
+        shot("02_onboarding_done")
         rule.onNodeWithText("ホームへ").performClick(); dpadMode(); rule.runOnUiThread { rule.activity.vm.replace(Route.Home) }; settle(2500)
         shot("03_home")
         assertTrue("home should have a focused element", hasFocus())

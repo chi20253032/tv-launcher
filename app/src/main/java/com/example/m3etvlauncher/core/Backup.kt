@@ -5,53 +5,164 @@ import android.content.Context
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.util.Base64
 import com.example.m3etvlauncher.data.Prefs
+import com.example.m3etvlauncher.shizuku.ShizukuManager
+import com.example.m3etvlauncher.shizuku.ShizukuState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 
-/** Exports/imports launcher settings as JSON in the Downloads folder. */
+/**
+ * Launcher settings backup that survives uninstalling the app.
+ *
+ * Targets:
+ *  - Shizuku: /data/local/tmp/m3e/backup.json — owned by the shell user, untouched by uninstall.
+ *  - Downloads: Download/M3ELauncher/backup.json — public storage, also kept on uninstall. After a
+ *    reinstall the file belongs to the old install, so it is read through Shizuku or a file picker.
+ *  - Android backup (allowBackup): restored by the system on reinstall when device backup is on.
+ */
 object Backup {
-    const val FILE = "m3e-launcher-backup.json"
+    const val FILE = "backup.json"
+    const val DIR = "M3ELauncher"
+    const val SHIZUKU_DIR = "/data/local/tmp/m3e"
+    const val SHIZUKU_PATH = "$SHIZUKU_DIR/$FILE"
+    private val sdcardPath get() = "${Environment.getExternalStorageDirectory().absolutePath}/${Environment.DIRECTORY_DOWNLOADS}/$DIR/$FILE"
+
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
 
-    suspend fun export(ctx: Context, prefs: Prefs): String = withContext(Dispatchers.IO) {
-        val text = json.encodeToString(Prefs.serializer(), prefs.copy(history = emptyList()))
-        if (Build.VERSION.SDK_INT >= 29) {
-            val r = ctx.contentResolver
-            findDownload(ctx)?.let { r.delete(it, null, null) }
-            val uri = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
-                put(MediaStore.Downloads.DISPLAY_NAME, FILE)
-                put(MediaStore.Downloads.MIME_TYPE, "application/json")
-            }) ?: error("保存できませんでした")
-            r.openOutputStream(uri)!!.use { it.write(text.toByteArray()) }
-            "ダウンロードフォルダに $FILE を保存しました"
-        } else {
-            val f = File(ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), FILE)
-            f.writeText(text)
-            "${f.absolutePath} に保存しました"
+    @Serializable
+    data class Envelope(val version: Int = 1, val savedAt: Long, val includesSecrets: Boolean, val prefs: Prefs)
+
+    enum class Source(val label: String) { Shizuku("Shizuku 保存"), Downloads("ダウンロードフォルダ"), Picked("選んだファイル") }
+
+    data class Found(val source: Source, val envelope: Envelope) {
+        val summary: String get() {
+            val p = envelope.prefs
+            val date = java.text.SimpleDateFormat("yyyy/M/d HH:mm", java.util.Locale.JAPAN).format(java.util.Date(envelope.savedAt))
+            return "$date ・ プロフィール ${p.profiles.size} ・ お気に入り ${p.profiles.sumOf { it.favorites.size }}"
         }
     }
 
-    suspend fun import(ctx: Context): Prefs = withContext(Dispatchers.IO) {
-        val text = if (Build.VERSION.SDK_INT >= 29) {
-            val uri = findDownload(ctx) ?: error("$FILE が見つかりません")
-            ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
-        } else File(ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), FILE).readText()
-        json.decodeFromString(Prefs.serializer(), text)
+    /** What goes into a backup: no history; PIN and TMDB key only when asked. */
+    fun sanitize(p: Prefs, includeSecrets: Boolean): Prefs = p.copy(
+        history = emptyList(),
+        onboardingDone = true,
+        pin = if (includeSecrets) p.pin else "",
+        tmdbKey = if (includeSecrets) p.tmdbKey else "",
+    )
+
+    /** Restored settings keep the current secrets when the backup has none. */
+    fun merge(current: Prefs, e: Envelope): Prefs = e.prefs.copy(
+        history = current.history,
+        onboardingDone = true,
+        pin = if (e.includesSecrets) e.prefs.pin else current.pin,
+        tmdbKey = if (e.includesSecrets) e.prefs.tmdbKey else current.tmdbKey,
+    )
+
+    fun encode(p: Prefs, includeSecrets: Boolean = true, now: Long = System.currentTimeMillis()): String =
+        json.encodeToString(Envelope.serializer(), Envelope(savedAt = now, includesSecrets = includeSecrets, prefs = sanitize(p, includeSecrets)))
+
+    /** Accepts the envelope and the older bare-Prefs format. */
+    fun decodeEnvelope(text: String): Envelope =
+        runCatching { json.decodeFromString(Envelope.serializer(), text) }.getOrElse {
+            Envelope(savedAt = 0, includesSecrets = true, prefs = json.decodeFromString(Prefs.serializer(), text))
+        }
+
+    fun decode(s: String): Prefs = decodeEnvelope(s).prefs
+
+    private fun shizukuReady() = ShizukuManager.state.value == ShizukuState.Ready
+
+    // ---------------- writing ----------------
+
+    suspend fun saveShizuku(text: String): Boolean {
+        if (!shizukuReady()) return false
+        val b64 = Base64.encodeToString(text.toByteArray(), Base64.NO_WRAP)
+        val r = ShizukuManager.tryExec("mkdir -p $SHIZUKU_DIR && echo $b64 | base64 -d > $SHIZUKU_PATH.tmp && mv $SHIZUKU_PATH.tmp $SHIZUKU_PATH")
+        return r?.ok == true
     }
 
-    private fun findDownload(ctx: Context): android.net.Uri? {
+    suspend fun saveDownloads(ctx: Context, text: String): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= 29) {
+                val r = ctx.contentResolver
+                val uri = ownDownload(ctx) ?: r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, FILE)
+                    put(MediaStore.Downloads.MIME_TYPE, "application/json")
+                    put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/$DIR")
+                })
+                if (uri != null) { r.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) }; return@runCatching true }
+                // A file left by a previous install is not ours to overwrite; replace it through Shizuku.
+                if (shizukuReady()) {
+                    val b64 = Base64.encodeToString(text.toByteArray(), Base64.NO_WRAP)
+                    return@runCatching ShizukuManager.tryExec("mkdir -p \"${File(sdcardPath).parent}\" && echo $b64 | base64 -d > \"$sdcardPath\"")?.ok == true
+                }
+                false
+            } else {
+                File(sdcardPath).apply { parentFile?.mkdirs() }.writeText(text); true
+            }
+        }.getOrDefault(false)
+    }
+
+    data class SaveResult(val shizuku: Boolean?, val downloads: Boolean?) {
+        val message: String get() = buildList {
+            shizuku?.let { add("Shizuku 保存: ${if (it) "OK" else "失敗（Shizuku を確認）"}") }
+            downloads?.let { add("ダウンロード: ${if (it) "OK" else "失敗"}") }
+        }.joinToString("\n").ifEmpty { "保存先が選ばれていません" }
+    }
+
+    suspend fun save(ctx: Context, p: Prefs): SaveResult {
+        val text = encode(p, p.backupSecrets)
+        val r = SaveResult(
+            shizuku = if (p.backupShizuku) saveShizuku(text) else null,
+            downloads = if (p.backupDownloads) saveDownloads(ctx, text) else null,
+        )
+        val sp = ctx.getSharedPreferences("backup_state", Context.MODE_PRIVATE).edit()
+        val now = System.currentTimeMillis()
+        if (r.shizuku == true) sp.putLong("shizuku", now)
+        if (r.downloads == true) sp.putLong("downloads", now)
+        sp.apply()
+        return r
+    }
+
+    fun lastSaved(ctx: Context, source: Source): Long =
+        ctx.getSharedPreferences("backup_state", Context.MODE_PRIVATE).getLong(source.name.lowercase(), 0L)
+
+    // ---------------- finding ----------------
+
+    private suspend fun readShizuku(path: String): String? {
+        if (!shizukuReady()) return null
+        val r = ShizukuManager.tryExec("cat \"$path\"") ?: return null
+        return r.out.takeIf { r.ok && it.isNotBlank() }
+    }
+
+    private fun readDownloadsDirect(ctx: Context): String? {
+        ownDownload(ctx)?.let { uri -> return runCatching { ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }.getOrNull() }
+        return runCatching { File(sdcardPath).takeIf { it.canRead() }?.readText() }.getOrNull()
+    }
+
+    /** All backups we can see, newest first. */
+    suspend fun find(ctx: Context): List<Found> = withContext(Dispatchers.IO) {
+        ShizukuManager.refresh()
+        buildList {
+            readShizuku(SHIZUKU_PATH)?.let { t -> runCatching { add(Found(Source.Shizuku, decodeEnvelope(t))) } }
+            (readDownloadsDirect(ctx) ?: readShizuku(sdcardPath))?.let { t -> runCatching { add(Found(Source.Downloads, decodeEnvelope(t))) } }
+        }.sortedByDescending { it.envelope.savedAt }
+    }
+
+    fun readPicked(ctx: Context, uri: android.net.Uri): Found =
+        Found(Source.Picked, decodeEnvelope(ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }))
+
+    private fun ownDownload(ctx: Context): android.net.Uri? {
         if (Build.VERSION.SDK_INT < 29) return null
-        ctx.contentResolver.query(
-            MediaStore.Downloads.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.Downloads._ID),
-            "${MediaStore.Downloads.DISPLAY_NAME}=?", arrayOf(FILE), "${MediaStore.Downloads.DATE_MODIFIED} DESC",
-        )?.use { c -> if (c.moveToFirst()) return android.content.ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0)) }
-        return null
+        return runCatching {
+            ctx.contentResolver.query(
+                MediaStore.Downloads.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.Downloads._ID),
+                "${MediaStore.Downloads.DISPLAY_NAME}=? AND ${MediaStore.Downloads.RELATIVE_PATH} LIKE ?",
+                arrayOf(FILE, "${Environment.DIRECTORY_DOWNLOADS}/$DIR%"), "${MediaStore.Downloads.DATE_MODIFIED} DESC",
+            )?.use { c -> if (c.moveToFirst()) android.content.ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0)) else null }
+        }.getOrNull()
     }
-
-    /** Validates a backup round-trip; used by tests. */
-    fun encode(p: Prefs) = json.encodeToString(Prefs.serializer(), p)
-    fun decode(s: String) = json.decodeFromString(Prefs.serializer(), s)
 }

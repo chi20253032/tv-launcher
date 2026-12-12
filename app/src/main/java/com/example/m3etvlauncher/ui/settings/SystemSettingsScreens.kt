@@ -297,6 +297,7 @@ fun DeviceInfoScreen(vm: LauncherViewModel) {
         "メモリ" to "${Formatter.formatShortFileSize(ctx, mem.availMem)} 空き / ${Formatter.formatShortFileSize(ctx, mem.totalMem)}",
         "稼働時間" to "${upMin / 1440} 日 ${upMin / 60 % 24} 時間 ${upMin % 60} 分",
         "ランチャー" to "M3E Launcher ${runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull()}",
+        "ランチャーの署名 SHA-256" to com.example.m3etvlauncher.core.Signing.sha256(ctx),
     )
     SettingsPage("デバイス情報", onBack = { vm.back() }) {
         rows.forEach { (k, v) -> item(key = k) { SettingRow(k, v, trailing = null) {} } }
