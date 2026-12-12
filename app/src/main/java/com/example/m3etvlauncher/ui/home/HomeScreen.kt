@@ -265,9 +265,16 @@ private fun TopBar(vm: LauncherViewModel, onVoice: () -> Unit) {
     val time = remember(now) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(now) }
     val date = remember(now) { SimpleDateFormat("M月d日 (E)", Locale.JAPAN).format(now) }
     val kids = ui.prefs.profile.kids
-    Row(Modifier.fillMaxWidth().padding(horizontal = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Many TVs report a smaller width in dp than the 960dp emulator (e.g. 1080p at 480dpi = 640dp).
+    // Size the buttons from the real width so every one of them, Settings and Power included, fits.
+    val iconCount = if (kids) 4 else 10
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 56.dp)) {
+    val minClock = 150.dp
+    val gap = if (maxWidth < 760.dp) 8.dp else 12.dp
+    val slot = ((maxWidth - minClock - gap * (iconCount - 1)) / iconCount).coerceIn(30.dp, 52.dp)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         // The clock column takes only the space the buttons leave; the buttons never get pushed off screen.
-        Column(Modifier.weight(1f).padding(end = 16.dp)) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(time, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(date, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -286,7 +293,8 @@ private fun TopBar(vm: LauncherViewModel, onVoice: () -> Unit) {
                 )
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalTopIconSize provides slot) {
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
             TopIcon(Icons.Rounded.Search, "検索") { vm.go(Route.Search) }
             TopIcon(Icons.Rounded.Mic, "音声") { onVoice() }
             if (!kids) {
@@ -300,8 +308,12 @@ private fun TopBar(vm: LauncherViewModel, onVoice: () -> Unit) {
             if (!kids) TopIcon(Icons.Rounded.Settings, "設定") { vm.go(Route.Settings) }
             TopIcon(Icons.Rounded.PowerSettingsNew, "電源") { vm.go(Route.PowerMenu) }
         }
+        }
+    }
     }
 }
+
+private val LocalTopIconSize = androidx.compose.runtime.compositionLocalOf { 52.dp }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -310,19 +322,22 @@ private fun TopIcon(icon: ImageVector, desc: String, badge: Int = 0, onClick: ()
     val focused by source.collectIsFocusedAsState()
     val p by animateFocus(focused)
     // Fixed-width slot: the focus label may be wider than the button but must not shift the row.
-    Box(Modifier.width(52.dp).height(52.dp)) {
+    val size = LocalTopIconSize.current
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalMinimumInteractiveComponentSize provides 0.dp) {
+    Box(Modifier.width(size).height(size)) {
         FilledTonalIconButton(
             onClick = onClick,
             interactionSource = source,
             shapes = IconButtonDefaults.shapes(),
-            modifier = Modifier.size(52.dp).focusScale(p, 1.15f, androidx.compose.foundation.shape.CircleShape),
+            modifier = Modifier.size(size).focusScale(p, 1.15f, androidx.compose.foundation.shape.CircleShape),
         ) {
-            BadgedBox(badge = { if (badge > 0) Badge { Text("$badge") } }) { Icon(icon, desc) }
+            BadgedBox(badge = { if (badge > 0) Badge { Text("$badge") } }) { Icon(icon, desc, Modifier.size(size * 0.46f)) }
         }
         if (focused) Text(
             desc, style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false,
-            modifier = Modifier.align(Alignment.TopCenter).wrapContentWidth(unbounded = true).offset(y = 60.dp),
+            modifier = Modifier.align(Alignment.TopCenter).wrapContentWidth(unbounded = true).offset(y = size + 8.dp),
         )
+    }
     }
 }
 

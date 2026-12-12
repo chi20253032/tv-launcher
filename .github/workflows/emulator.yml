@@ -24,6 +24,11 @@ jobs:
           chmod +x gradlew
           ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest --stacktrace
 
+      - name: Download Shizuku
+        run: |
+          url=$(curl -s https://api.github.com/repos/RikkaApps/Shizuku/releases/latest | grep -o '"browser_download_url": *"[^"]*\.apk"' | head -1 | sed 's/.*"\(http[^"]*\)"/\1/')
+          echo "Shizuku: $url"; curl -sL "$url" -o shizuku.apk || true; ls -la shizuku.apk || true
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -40,6 +45,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
+            bash .github/scripts/shizuku.sh > shizuku.log 2>&1 || true
             ./gradlew connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true || touch tests_failed
             adb pull /sdcard/Android/data/com.example.m3etvlauncher/files/shots shots || true
             adb logcat -d -s ScreensTest:* M3E:* AndroidRuntime:E > logcat.txt || true
@@ -47,6 +53,7 @@ jobs:
       - name: Print results
         if: always()
         run: |
+          cat shizuku.log || true
           cat logcat.txt || true
           for x in app/build/outputs/androidTest-results/connected/**/*.xml app/build/outputs/androidTest-results/connected/*.xml; do [ -f "$x" ] && grep -A8 "<failure" "$x" | head -40; done || true
           for f in shots/*.jpg; do [ -f "$f" ] || continue; echo "===SHOT $(basename "$f")==="; base64 -w0 "$f"; echo; echo "===END==="; done
