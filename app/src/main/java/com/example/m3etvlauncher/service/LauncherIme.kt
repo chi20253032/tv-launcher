@@ -43,6 +43,8 @@ class LauncherIme : InputMethodService() {
     private var small by mutableStateOf(false)
     private var row by mutableIntStateOf(0)
     private var col by mutableIntStateOf(0)
+    /** Our own visibility flag: isInputViewShown can read false on some TVs while the keyboard is on screen. */
+    @Volatile private var visible = false
 
     override fun onCreate() {
         super.onCreate()
@@ -71,6 +73,13 @@ class LauncherIme : InputMethodService() {
     }
 
     override fun onEvaluateFullscreenMode() = false
+
+    // TV remotes register as hardware keyboards; the default would then hide the on-screen keyboard.
+    override fun onEvaluateInputViewShown(): Boolean = true
+
+    override fun onWindowShown() { super.onWindowShown(); visible = true }
+    override fun onWindowHidden() { super.onWindowHidden(); visible = false }
+    override fun onFinishInputView(finishingInput: Boolean) { super.onFinishInputView(finishingInput); visible = false }
 
     /** The current grid: character rows plus the special-key row. */
     private fun layout(): List<List<KbKey>> {
@@ -130,7 +139,7 @@ class LauncherIme : InputMethodService() {
         }
     }
 
-    private fun handles(keyCode: Int) = isInputViewShown && keyCode in setOf(
+    private fun handles(keyCode: Int) = (visible || isInputViewShown) && keyCode in setOf(
         KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
         KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BACK,
     )
