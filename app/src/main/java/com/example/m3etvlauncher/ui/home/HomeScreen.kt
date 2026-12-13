@@ -114,6 +114,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
     val firstPkg = prefs.rows.filter { it.visible }.firstNotNullOfOrNull { rs ->
         when (rs.row) {
             HomeRow.Favorites -> ui.favorites.firstOrNull()?.let { "f" + it.packageName }
+            HomeRow.Folders -> if (prefs.profile.kids) null else prefs.profile.folders.firstOrNull()?.let { "fd" + it.id }
             HomeRow.TvApps -> ui.tvApps.firstOrNull()?.let { "tv" + it.packageName }
             HomeRow.OtherApps -> ui.otherApps.firstOrNull()?.let { "o" + it.packageName }
             else -> null
@@ -182,7 +183,8 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                     HomeRow.Folders -> if (!prefs.profile.kids && prefs.profile.folders.isNotEmpty()) row("フォルダ", "folders") {
                         items(prefs.profile.folders, key = { "fd" + it.id }) { f ->
                             val members = f.apps.mapNotNull { pkg -> ui.all.firstOrNull { it.packageName == pkg } }
-                            FolderCard(f.name, members) { vm.go(Route.Folder(f.id)) }
+                            val mod = if (firstPkg == "fd" + f.id) Modifier.focusRequester(firstFocus) else Modifier
+                            FolderCard(f.name, members, mod) { vm.go(Route.Folder(f.id)) }
                         }
                     }
                     HomeRow.Trending -> if (!prefs.profile.kids && trending.isNotEmpty()) row("話題の作品", "trend") {
@@ -224,7 +226,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
             vm.clearFocusedApp()
             repeat(20) {
                 delay(100)
-                if (vm.focusedApp.value != null) return@LaunchedEffect
+                if (vm.focusedApp.value != null || homeHasFocus) return@LaunchedEffect
                 firstFocus.requestWhenReady(attempts = 3)
             }
         }
