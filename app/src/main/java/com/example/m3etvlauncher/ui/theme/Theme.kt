@@ -18,69 +18,34 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.core.graphics.ColorUtils
 import com.example.m3etvlauncher.data.ThemeSeed
 
-/** Tiny HCT-ish tonal generator so we don't need material-color-utilities. */
-private fun tone(seed: Color, lightness: Float, satScale: Float = 1f): Color {
-    val hsl = FloatArray(3)
-    ColorUtils.colorToHSL(seed.toArgb(), hsl)
-    hsl[1] = (hsl[1] * satScale).coerceIn(0f, 1f)
-    hsl[2] = lightness
-    return Color(ColorUtils.HSLToColor(hsl))
-}
-
-private fun schemeFromSeed(seed: Color, mode: com.example.m3etvlauncher.data.ThemeMode = com.example.m3etvlauncher.data.ThemeMode.Dark): ColorScheme {
-    if (mode == com.example.m3etvlauncher.data.ThemeMode.Light) return lightSchemeFromSeed(seed)
-    val dark = darkSchemeFromSeed(seed)
-    return if (mode == com.example.m3etvlauncher.data.ThemeMode.Black) dark.copy(
-        background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black,
-        surfaceContainerLow = tone(seed, 0.05f, 0.2f), surfaceContainer = tone(seed, 0.08f, 0.2f),
-    ) else dark
-}
-
-private fun lightSchemeFromSeed(seed: Color): ColorScheme {
-    val hsl = FloatArray(3).also { ColorUtils.colorToHSL(seed.toArgb(), it) }
-    val tertiary = Color(ColorUtils.HSLToColor(floatArrayOf((hsl[0] + 60f) % 360f, hsl[1], 0.5f)))
-    return androidx.compose.material3.lightColorScheme(
-        primary = tone(seed, 0.38f), onPrimary = Color.White,
-        primaryContainer = tone(seed, 0.86f), onPrimaryContainer = tone(seed, 0.12f),
-        secondary = tone(seed, 0.38f, 0.4f), onSecondary = Color.White,
-        secondaryContainer = tone(seed, 0.86f, 0.4f), onSecondaryContainer = tone(seed, 0.12f, 0.4f),
-        tertiary = tone(tertiary, 0.38f), onTertiary = Color.White,
-        tertiaryContainer = tone(tertiary, 0.86f), onTertiaryContainer = tone(tertiary, 0.12f),
-        background = tone(seed, 0.97f, 0.2f), onBackground = tone(seed, 0.10f, 0.1f),
-        surface = tone(seed, 0.97f, 0.2f), onSurface = tone(seed, 0.10f, 0.1f),
-        surfaceVariant = tone(seed, 0.88f, 0.2f), onSurfaceVariant = tone(seed, 0.30f, 0.2f),
-        surfaceContainerLowest = tone(seed, 0.99f, 0.2f),
-        surfaceContainerLow = tone(seed, 0.95f, 0.2f),
-        surfaceContainer = tone(seed, 0.92f, 0.2f),
-        surfaceContainerHigh = tone(seed, 0.89f, 0.2f),
-        surfaceContainerHighest = tone(seed, 0.86f, 0.2f),
-        outline = tone(seed, 0.45f, 0.15f), outlineVariant = tone(seed, 0.78f, 0.15f),
+/** Full Material scheme from a seed (HCT, contrast-checked roles); Black turns the surfaces pure black. */
+fun schemeFromSeed(
+    seed: Color, mode: com.example.m3etvlauncher.data.ThemeMode = com.example.m3etvlauncher.data.ThemeMode.Dark,
+    style: com.example.m3etvlauncher.core.PaletteStyle = com.example.m3etvlauncher.core.PaletteStyle.TonalSpot,
+    contrast: com.example.m3etvlauncher.core.ContrastLevel = com.example.m3etvlauncher.core.ContrastLevel.Standard,
+): ColorScheme {
+    val dark = mode != com.example.m3etvlauncher.data.ThemeMode.Light
+    val r = com.example.m3etvlauncher.core.ColorEngine.roles(seed.toArgb(), dark, style, contrast).mapValues { Color(it.value) }
+    fun c(k: String) = r.getValue(k)
+    val base = if (dark) darkColorScheme() else androidx.compose.material3.lightColorScheme()
+    val s = base.copy(
+        primary = c("primary"), onPrimary = c("onPrimary"), primaryContainer = c("primaryContainer"), onPrimaryContainer = c("onPrimaryContainer"),
+        inversePrimary = c("inversePrimary"),
+        secondary = c("secondary"), onSecondary = c("onSecondary"), secondaryContainer = c("secondaryContainer"), onSecondaryContainer = c("onSecondaryContainer"),
+        tertiary = c("tertiary"), onTertiary = c("onTertiary"), tertiaryContainer = c("tertiaryContainer"), onTertiaryContainer = c("onTertiaryContainer"),
+        background = c("background"), onBackground = c("onBackground"), surface = c("surface"), onSurface = c("onSurface"),
+        surfaceVariant = c("surfaceVariant"), onSurfaceVariant = c("onSurfaceVariant"), surfaceTint = c("surfaceTint"),
+        inverseSurface = c("inverseSurface"), inverseOnSurface = c("inverseOnSurface"),
+        error = c("error"), onError = c("onError"), errorContainer = c("errorContainer"), onErrorContainer = c("onErrorContainer"),
+        outline = c("outline"), outlineVariant = c("outlineVariant"), scrim = c("scrim"),
+        surfaceBright = c("surfaceBright"), surfaceDim = c("surfaceDim"),
+        surfaceContainerLowest = c("surfaceContainerLowest"), surfaceContainerLow = c("surfaceContainerLow"),
+        surfaceContainer = c("surfaceContainer"), surfaceContainerHigh = c("surfaceContainerHigh"), surfaceContainerHighest = c("surfaceContainerHighest"),
     )
-}
-
-private fun darkSchemeFromSeed(seed: Color): ColorScheme {
-    val hsl = FloatArray(3).also { ColorUtils.colorToHSL(seed.toArgb(), it) }
-    val tertiary = Color(ColorUtils.HSLToColor(floatArrayOf((hsl[0] + 60f) % 360f, hsl[1], 0.5f)))
-    return darkColorScheme(
-        primary = tone(seed, 0.80f), onPrimary = tone(seed, 0.20f),
-        primaryContainer = tone(seed, 0.30f), onPrimaryContainer = tone(seed, 0.90f),
-        secondary = tone(seed, 0.78f, 0.4f), onSecondary = tone(seed, 0.20f, 0.4f),
-        secondaryContainer = tone(seed, 0.28f, 0.4f), onSecondaryContainer = tone(seed, 0.90f, 0.4f),
-        tertiary = tone(tertiary, 0.80f), onTertiary = tone(tertiary, 0.20f),
-        tertiaryContainer = tone(tertiary, 0.30f), onTertiaryContainer = tone(tertiary, 0.90f),
-        background = tone(seed, 0.06f, 0.2f), onBackground = tone(seed, 0.90f, 0.1f),
-        surface = tone(seed, 0.06f, 0.2f), onSurface = tone(seed, 0.90f, 0.1f),
-        surfaceVariant = tone(seed, 0.25f, 0.2f), onSurfaceVariant = tone(seed, 0.80f, 0.2f),
-        surfaceContainerLowest = tone(seed, 0.04f, 0.2f),
-        surfaceContainerLow = tone(seed, 0.09f, 0.2f),
-        surfaceContainer = tone(seed, 0.12f, 0.2f),
-        surfaceContainerHigh = tone(seed, 0.16f, 0.2f),
-        surfaceContainerHighest = tone(seed, 0.21f, 0.2f),
-        outline = tone(seed, 0.55f, 0.15f), outlineVariant = tone(seed, 0.30f, 0.15f),
-    )
+    return if (mode == com.example.m3etvlauncher.data.ThemeMode.Black)
+        s.copy(background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black, surfaceDim = Color.Black) else s
 }
 
 // TV is viewed from ~3m: bump the scale up a notch and use emphasized weights.
@@ -120,16 +85,24 @@ private fun ColorScheme.animated(): ColorScheme {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun LauncherTheme(seed: ThemeSeed, bannerSeed: Color? = null, mode: com.example.m3etvlauncher.data.ThemeMode = com.example.m3etvlauncher.data.ThemeMode.Dark, content: @Composable () -> Unit) {
+fun LauncherTheme(
+    seed: ThemeSeed, bannerSeed: Color? = null, mode: com.example.m3etvlauncher.data.ThemeMode = com.example.m3etvlauncher.data.ThemeMode.Dark,
+    style: com.example.m3etvlauncher.core.PaletteStyle = com.example.m3etvlauncher.core.PaletteStyle.TonalSpot,
+    contrast: com.example.m3etvlauncher.core.ContrastLevel = com.example.m3etvlauncher.core.ContrastLevel.Standard,
+    customSeed: Int = 0xFF6750A4.toInt(),
+    content: @Composable () -> Unit,
+) {
     val context = LocalContext.current
-    val scheme = when {
-        seed == ThemeSeed.Banner && bannerSeed != null -> schemeFromSeed(bannerSeed, mode)
+    fun sch(c: Color, m: com.example.m3etvlauncher.data.ThemeMode) = schemeFromSeed(c, m, style, contrast)
+    val scheme = androidx.compose.runtime.remember(seed, bannerSeed, mode, style, contrast, customSeed) { when {
+        seed == ThemeSeed.Custom -> sch(Color(customSeed), mode)
+        seed == ThemeSeed.Banner && bannerSeed != null -> sch(bannerSeed, mode)
         (seed == ThemeSeed.Dynamic || seed == ThemeSeed.Banner) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (mode == com.example.m3etvlauncher.data.ThemeMode.Light) androidx.compose.material3.dynamicLightColorScheme(context)
             else dynamicDarkColorScheme(context).let { if (mode == com.example.m3etvlauncher.data.ThemeMode.Black) it.copy(background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black) else it }
-        seed == ThemeSeed.Dynamic || seed == ThemeSeed.Banner -> schemeFromSeed(Color(ThemeSeed.Violet.argb), mode)
-        else -> schemeFromSeed(Color(seed.argb), mode)
-    }.animated()
+        seed == ThemeSeed.Dynamic || seed == ThemeSeed.Banner -> sch(Color(ThemeSeed.Violet.argb), mode)
+        else -> sch(Color(seed.argb), mode)
+    } }.animated()
     MaterialExpressiveTheme(
         colorScheme = scheme,
         motionScheme = MotionScheme.expressive(),

@@ -58,6 +58,9 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
     var urlDialog by remember { mutableStateOf(false) }
     var bgDialog by remember { mutableStateOf(false) }
     var styleDialog by remember { mutableStateOf(false) }
+    var paletteDialog by remember { mutableStateOf(false) }
+    var contrastDialog by remember { mutableStateOf(false) }
+    var customColorDialog by remember { mutableStateOf(false) }
     var bgUrlDialog by remember { mutableStateOf(false) }
     var restoreConfirm by remember { mutableStateOf(false) }
     var ssIntervalDialog by remember { mutableStateOf(false) }
@@ -125,6 +128,9 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
 
         header("見た目")
         item { SettingRow("テーマ", prefs.themeSeed.label, Icons.Rounded.Palette) { themeDialog = true } }
+        if (prefs.themeSeed == ThemeSeed.Custom) item { SettingRow("好きな色", com.example.m3etvlauncher.ui.components.PRESET_COLORS.firstOrNull { it.second == prefs.customSeed }?.first ?: "カスタム") { customColorDialog = true } }
+        item { SettingRow("配色のスタイル", prefs.paletteStyle.label + " ・ 1 色から画面全体の色を作る方法") { paletteDialog = true } }
+        item { SettingRow("コントラスト", prefs.contrastLevel.label + " ・ 文字と背景の差") { contrastDialog = true } }
         item { SettingRow("明るさ", prefs.themeMode.label) { modeDialog = true } }
         if (isPhone) {
             header("スマホのホーム")
@@ -221,7 +227,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
     if (uiModeDialog) ChoiceDialog("画面の種類", com.example.m3etvlauncher.data.UiMode.entries, prefs.uiMode, { it.label }, { m -> vm.updatePrefs { it.copy(uiMode = m) }; vm.home() }, { uiModeDialog = false })
     if (modeDialog) ChoiceDialog("明るさ", com.example.m3etvlauncher.data.ThemeMode.entries, prefs.themeMode, { it.label }, { m -> vm.updatePrefs { it.copy(themeMode = m) } }, { modeDialog = false })
     if (cardDialog) ChoiceDialog("カードの大きさ", com.example.m3etvlauncher.data.CardSize.entries, prefs.cardSize, { it.label }, { c -> vm.updatePrefs { it.copy(cardSize = c) } }, { cardDialog = false })
-    if (themeDialog) ChoiceDialog("テーマ", ThemeSeed.entries, prefs.themeSeed, { it.label }, { s -> vm.updatePrefs { it.copy(themeSeed = s) } }, { themeDialog = false })
+    if (themeDialog) ChoiceDialog("テーマ", ThemeSeed.entries, prefs.themeSeed, { it.label }, { s -> vm.updatePrefs { it.copy(themeSeed = s) }; if (s == ThemeSeed.Custom) customColorDialog = true }, { themeDialog = false })
     if (cityQuery) TextInputDialog("地域名で検索", label = "例: 大阪", onConfirm = { q ->
         scope.launch { cities = runCatching { App.instance.weather.searchCity(q) }.getOrDefault(emptyList()) }
     }, onDismiss = { cityQuery = false })
@@ -238,6 +244,14 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         vm.updatePrefs { it.copy(backgroundMode = m) }
         if (m == com.example.m3etvlauncher.data.BackgroundMode.Image) bgUrlDialog = true
     }, { bgDialog = false })
+    if (paletteDialog) ChoiceDialog("配色のスタイル", com.example.m3etvlauncher.core.PaletteStyle.entries, prefs.paletteStyle, { it.label },
+        { v -> vm.updatePrefs { it.copy(paletteStyle = v) } }, { paletteDialog = false })
+    if (contrastDialog) ChoiceDialog("コントラスト", com.example.m3etvlauncher.core.ContrastLevel.entries, prefs.contrastLevel, { it.label },
+        { v -> vm.updatePrefs { it.copy(contrastLevel = v) } }, { contrastDialog = false })
+    if (customColorDialog) com.example.m3etvlauncher.ui.components.ColorPickerDialog("好きな色",
+        com.example.m3etvlauncher.ui.components.PRESET_COLORS.map { (n, c) -> n to c }, prefs.customSeed,
+        dark = prefs.themeMode != com.example.m3etvlauncher.data.ThemeMode.Light,
+        onSelect = { c -> if (c != null) vm.updatePrefs { it.copy(customSeed = c) } }, onDismiss = { customColorDialog = false })
     if (styleDialog) ChoiceDialog("背景のスタイル", com.example.m3etvlauncher.data.BackdropStyle.entries, prefs.backdropStyle, { it.label }, { st ->
         vm.updatePrefs { it.copy(backdropStyle = st) }
     }, { styleDialog = false })

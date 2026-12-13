@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher.ui.home
 
+import androidx.compose.material.icons.rounded.Palette
 import kotlinx.coroutines.launch
 import com.example.m3etvlauncher.ui.components.requestWhenReady
 import android.os.Build
@@ -135,7 +136,8 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
         // Backdrop: blurred banner of the focused app (API 31+ blur), plus scrim.
         when (prefs.backgroundMode) {
             BackgroundMode.Generated -> GeneratedBackdrop(focused, prefs.backdropStyle, prefs.backdropMotion && !prefs.calmMotion,
-                colors.surfaceContainerLowest, Modifier.fillMaxSize())
+                colors.surfaceContainerLowest, Modifier.fillMaxSize(), dark = prefs.themeMode != com.example.m3etvlauncher.data.ThemeMode.Light,
+                palette = prefs.paletteStyle, manual = focused?.let { prefs.appSeeds[it.packageName] })
             BackgroundMode.Banner -> if (!prefs.noBlur) Crossfade(focused?.banner, label = "backdrop") { b ->
                 if (b != null) Image(
                     b, null, contentScale = ContentScale.Crop,
@@ -272,7 +274,17 @@ private fun androidx.compose.foundation.lazy.LazyListScope.row(
 fun AppMenu(vm: LauncherViewModel, app: AppEntry, isFav: Boolean, kids: Boolean, folderId: String? = null, onDismiss: () -> Unit) {
     var folderPick by remember { mutableStateOf(false) }
     var newFolder by remember { mutableStateOf(false) }
+    var colorPick by remember { mutableStateOf(false) }
     val ui by vm.ui.collectAsStateWithLifecycle()
+    if (colorPick) {
+        val found = remember(app.packageName) { appSeedCandidates(app) }
+        val opts = listOf<Pair<String, Int?>>("自動" to null) + found.mapIndexed { i, c -> "アプリの色 ${i + 1}" to c } +
+            com.example.m3etvlauncher.ui.components.PRESET_COLORS.map { (n, c) -> n to c }
+        com.example.m3etvlauncher.ui.components.ColorPickerDialog("${app.label} の色", opts, ui.prefs.appSeeds[app.packageName],
+            dark = ui.prefs.themeMode != com.example.m3etvlauncher.data.ThemeMode.Light,
+            onSelect = { vm.setAppSeed(app.packageName, it) }, onDismiss = onDismiss)
+        return
+    }
     if (folderPick) {
         val folders = ui.prefs.profile.folders
         com.example.m3etvlauncher.ui.components.ChoiceDialog("フォルダに追加", folders.map { it.id } + "", null,
@@ -306,6 +318,7 @@ fun AppMenu(vm: LauncherViewModel, app: AppEntry, isFav: Boolean, kids: Boolean,
             if (!kids) {
                 if (folderId != null) add(MenuAction("フォルダから外す", Icons.Rounded.Delete) { vm.removeFromFolder(folderId, app.packageName) })
                 else add(MenuAction("フォルダに追加…", Icons.Rounded.Apps, keepOpen = true) { folderPick = true })
+                add(MenuAction("このアプリの色…", Icons.Rounded.Palette, keepOpen = true) { colorPick = true })
                 add(MenuAction("非表示", Icons.Rounded.VisibilityOff) { vm.toggleHidden(app.packageName) })
                 add(MenuAction("強制停止", Icons.Rounded.StopCircle) { vm.shell("am force-stop ${app.packageName}", "強制停止") })
                 add(MenuAction("キャッシュ削除", Icons.Rounded.CleaningServices) { vm.shell("pm clear --cache-only ${app.packageName} 2>/dev/null || pm trim-caches 999G", "キャッシュ削除") })

@@ -16,6 +16,7 @@ private val Context.dataStore by preferencesDataStore("launcher_prefs")
 enum class ThemeSeed(val argb: Long, val label: String) {
     Banner(0, "フォーカス中のアプリ"), Dynamic(0, "システム"), Violet(0xFF6750A4, "バイオレット"),
     Ocean(0xFF006A6A, "オーシャン"), Sunset(0xFFB3261E, "サンセット"), Forest(0xFF386A20, "フォレスト"),
+    Custom(0, "好きな色"),
 }
 
 @Serializable
@@ -88,7 +89,7 @@ data class RowSetting(val row: HomeRow, val visible: Boolean = true)
 
 enum class BackgroundMode(val label: String) { Generated("アプリの色から生成"), Banner("フォーカス中のアプリの画像（ぼかし）"), Image("画像（URL）"), None("なし") }
 
-enum class BackdropStyle(val label: String) { Gradient("グラデーション"), Shapes("シェイプ"), Solid("単色") }
+enum class BackdropStyle(val label: String) { Mesh("メッシュ"), Gradient("グラデーション"), Shapes("シェイプ"), Solid("単色") }
 
 @Serializable
 data class WatchItem(val id: Int, val type: String, val title: String, val poster: String?)
@@ -124,7 +125,7 @@ data class Prefs(
     val previewVideos: Boolean = true,
     val homeRows: List<RowSetting> = HomeRow.entries.map { RowSetting(it) },
     val backgroundMode: BackgroundMode = BackgroundMode.Generated,
-    val backdropStyle: BackdropStyle = BackdropStyle.Gradient,
+    val backdropStyle: BackdropStyle = BackdropStyle.Mesh,
     val backdropMotion: Boolean = true,
     val backgroundUrl: String = "",
     /** Automatically save a backup that survives uninstalling (see core.Backup). */
@@ -158,6 +159,11 @@ data class Prefs(
     val keyBindings: Map<String, KeyBinding> = emptyMap(),
     val numberKeysOpenFavorites: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.Dark,
+    val paletteStyle: com.example.m3etvlauncher.core.PaletteStyle = com.example.m3etvlauncher.core.PaletteStyle.TonalSpot,
+    val contrastLevel: com.example.m3etvlauncher.core.ContrastLevel = com.example.m3etvlauncher.core.ContrastLevel.Standard,
+    val customSeed: Int = 0xFF6750A4.toInt(),
+    /** Colors chosen by hand for single apps (package -> seed ARGB); they win over the extracted color. */
+    val appSeeds: Map<String, Int> = emptyMap(),
     val allAppsSort: AppSort = AppSort.Name,
     val uiMode: UiMode = UiMode.Auto,
     /** Phone home: columns (0 = fit the screen), gestures. */

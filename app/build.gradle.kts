@@ -95,6 +95,7 @@ dependencies {
     implementation(libs.media3.ui.compose)
     implementation(libs.androidx.palette)
     implementation(libs.zxing.core)
+    implementation(libs.mcu)
 
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.compose.bom))

@@ -29,6 +29,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        AppColors.disk = getSharedPreferences("app_colors", MODE_PRIVATE)
         ShizukuManager.init()
         startAutoBackup()
     }

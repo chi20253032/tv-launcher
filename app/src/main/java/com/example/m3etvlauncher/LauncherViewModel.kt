@@ -11,7 +11,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.palette.graphics.Palette
 import com.example.m3etvlauncher.core.App
 import com.example.m3etvlauncher.core.Route
 import com.example.m3etvlauncher.data.AppEntry
@@ -168,18 +167,21 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             _focusedApp.collectLatest { a ->
                 val bmp = a?.banner ?: a?.icon ?: return@collectLatest
                 delay(150)
-                _focusSeed.value = withContext(Dispatchers.Default) {
-                    runCatching {
-                        val pal = Palette.from(bmp.asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)).generate()
-                        val sw = pal.vibrantSwatch ?: pal.dominantSwatch
-                        sw?.rgb?.let { Color(it) }
-                    }.getOrNull()
+                val manual = ui.value.prefs.appSeeds[a.packageName]
+                _focusSeed.value = manual?.let { Color(it) } ?: withContext(Dispatchers.Default) {
+                    runCatching { Color(com.example.m3etvlauncher.ui.home.appColors(a)[0]) }.getOrNull()
                 } ?: _focusSeed.value
             }
         }
     }
 
     fun onAppFocused(a: AppEntry) { _focusedApp.value = a }
+
+    /** Choose an app's color by hand (null = automatic). Re-applies the theme if it is focused. */
+    fun setAppSeed(pkg: String, seed: Int?) {
+        updatePrefs { p -> p.copy(appSeeds = if (seed == null) p.appSeeds - pkg else p.appSeeds + (pkg to seed)) }
+        if (_focusedApp.value?.packageName == pkg) seed?.let { _focusSeed.value = Color(it) }
+    }
     fun clearFocusedApp() { _focusedApp.value = null }
 
     /** Time is up: stop the kids' apps and return to the (locked) home screen. */
@@ -193,6 +195,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun reload() = viewModelScope.launch {
         apps.value = g.apps.loadApps()
+        apps.value?.let { list -> launch(Dispatchers.Default) { com.example.m3etvlauncher.ui.home.prewarmColors(list) } }
         refreshHomes()
     }
 

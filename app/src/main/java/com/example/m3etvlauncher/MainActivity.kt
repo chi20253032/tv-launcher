@@ -92,7 +92,8 @@ class MainActivity : ComponentActivity() {
                 if (!ui.loading && !ui.prefs.onboardingDone && route == Route.Home) vm.replace(Route.Onboarding)
             }
 
-            LauncherTheme(seed = ui.prefs.themeSeed, bannerSeed = seed, mode = ui.prefs.themeMode) {
+            LauncherTheme(seed = ui.prefs.themeSeed, bannerSeed = seed, mode = ui.prefs.themeMode,
+                style = ui.prefs.paletteStyle, contrast = ui.prefs.contrastLevel, customSeed = ui.prefs.customSeed) {
               androidx.compose.material3.Surface(color = if (com.example.m3etvlauncher.core.DeviceKind.isPhoneUi(this@MainActivity, ui.prefs.uiMode) && ui.prefs.phoneShowWallpaper && route == Route.Home)
                   androidx.compose.ui.graphics.Color.Transparent else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLowest) {
               val phone = com.example.m3etvlauncher.core.DeviceKind.isPhoneUi(this@MainActivity, ui.prefs.uiMode)
