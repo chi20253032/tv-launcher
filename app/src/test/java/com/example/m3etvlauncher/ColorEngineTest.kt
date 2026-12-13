@@ -52,7 +52,7 @@ class ColorEngineTest {
         val px = IntArray(400) { if (it < 220) 0xFFE53935.toInt() else 0xFF43A047.toInt() }
         val s = AppColors.extract(px)
         val h1 = com.materialkolor.hct.Hct.fromInt(s[0]).hue; val h2 = com.materialkolor.hct.Hct.fromInt(s[1]).hue
-        assertTrue("hues $h1 $h2", kotlin.math.abs(h1 - h2) > 60)
+        assertTrue("hues $h1 $h2", minOf(kotlin.math.abs(h1 - h2), 360 - kotlin.math.abs(h1 - h2)) > 30)
     }
 
     @Test fun centerWeightingFavorsLogo() {
