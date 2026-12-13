@@ -62,6 +62,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
     var ssIntervalDialog by remember { mutableStateOf(false) }
     var ssTimeoutDialog by remember { mutableStateOf(false) }
     var bedDialog by remember { mutableStateOf(false) }
+    var cardDialog by remember { mutableStateOf(false) }
     val sleepTimeout = rememberSetting("system", "screen_off_timeout", "画面オフまで")
     val ssTimeoutLabel = (sleepTimeout.value.value?.toLongOrNull())?.let { "${it / 60_000} 分" } ?: "端末の設定"
     var found by remember { mutableStateOf<List<com.example.m3etvlauncher.core.Backup.Found>?>(null) }
@@ -118,6 +119,9 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         item { SettingRow("テーマ", prefs.themeSeed.label, Icons.Rounded.Palette) { themeDialog = true } }
         item { SettingRow("背景", prefs.backgroundMode.label + if (prefs.backgroundMode == com.example.m3etvlauncher.data.BackgroundMode.Image) "（${prefs.backgroundUrl.ifBlank { "未設定" }}）" else "") { bgDialog = true } }
         item { SettingRow("ホームの並び", "行の並べ替えと表示・非表示") { vm.go(com.example.m3etvlauncher.core.Route.HomeLayout) } }
+        item { SettingRow("カードの大きさ", prefs.cardSize.label + " ・ 小さくすると 1 列に多く並びます") { cardDialog = true } }
+        item { SwitchRow("通知をアプリごとにまとめる", checked = prefs.groupNotifications) { v -> vm.updatePrefs { it.copy(groupNotifications = v) } } }
+        item { SettingRow("リモコンのボタン", "色ボタン・数字ボタンの割り当て") { vm.go(com.example.m3etvlauncher.core.Route.Buttons) } }
         item { SwitchRow("フォーカス時に動画プレビュー", checked = prefs.previewVideos) { v -> vm.updatePrefs { it.copy(previewVideos = v) } } }
 
         header("省エネモード")
@@ -180,6 +184,8 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
                 .onFailure { vm.runShell { "この端末にはファイル選択画面がありません。Shizuku から復元してください" } }
         } }
 
+        item { SettingRow("QR でバックアップ", "スマホのカメラで設定を持ち出せます") { vm.go(com.example.m3etvlauncher.core.Route.QrBackup) } }
+
         header("その他")
         item { SettingRow("初回ガイドをもう一度表示", trailing = null) { vm.updatePrefs { it.copy(onboardingDone = false) }; vm.replace(com.example.m3etvlauncher.core.Route.Onboarding) } }
     }
@@ -190,6 +196,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
             "問題があれば「元に戻す」、または adb で `pm enable <パッケージ>` を実行してください。",
         onConfirm = { vm.takeOver(selected) }, onDismiss = { confirm = false },
     )
+    if (cardDialog) ChoiceDialog("カードの大きさ", com.example.m3etvlauncher.data.CardSize.entries, prefs.cardSize, { it.label }, { c -> vm.updatePrefs { it.copy(cardSize = c) } }, { cardDialog = false })
     if (themeDialog) ChoiceDialog("テーマ", ThemeSeed.entries, prefs.themeSeed, { it.label }, { s -> vm.updatePrefs { it.copy(themeSeed = s) } }, { themeDialog = false })
     if (cityQuery) TextInputDialog("地域名で検索", label = "例: 大阪", onConfirm = { q ->
         scope.launch { cities = runCatching { App.instance.weather.searchCity(q) }.getOrDefault(emptyList()) }

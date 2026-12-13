@@ -34,4 +34,7 @@ sealed interface Route {
     data object HomeLayout : Route
     data object Usage : Route
     data object ShizukuDiag : Route
+    data class Folder(val id: String) : Route
+    data object Buttons : Route
+    data object QrBackup : Route
 }

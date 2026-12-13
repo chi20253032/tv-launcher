@@ -28,11 +28,45 @@ data class Profile(
     val allowed: Set<String> = emptySet(),   // kids mode: only these apps
     val avatar: Int = 0,
     val dailyLimitMin: Int = 0,              // kids mode: 0 = unlimited
+    val folders: List<AppFolder> = emptyList(),
+    /** User order for the TV / other apps rows; apps not listed keep their natural order at the end. */
+    val appOrder: List<String> = emptyList(),
 )
+
+@Serializable
+data class AppFolder(val id: String = UUID.randomUUID().toString(), val name: String, val apps: List<String> = emptyList())
+
+/** How many cards fit on one row: smaller cards show more apps at once. */
+enum class CardSize(val label: String, val scale: Float) { Small("小（多く表示）", 0.75f), Normal("標準", 1f), Large("大", 1.25f) }
+
+/** Actions that remote buttons (color keys, number keys) can run. */
+enum class KeyAction(val label: String) {
+    None("なし"), Search("検索"), Notifications("通知"), QuickSettings("クイック設定"), Settings("設定"),
+    AllApps("すべてのアプリ"), Inputs("入力切替"), Screensaver("スクリーンセーバー"), Home("ホーム"), App("アプリを起動"),
+}
+
+@Serializable
+data class KeyBinding(val action: KeyAction = KeyAction.None, val pkg: String = "")
+
+/** Sort [apps] by the user's saved [order]; apps missing from it keep their relative order after the ordered ones. */
+fun <T> orderBy(apps: List<T>, order: List<String>, key: (T) -> String): List<T> {
+    if (order.isEmpty()) return apps
+    val idx = order.withIndex().associate { it.value to it.index }
+    return apps.withIndex().sortedWith(compareBy({ idx[key(it.value)] ?: Int.MAX_VALUE }, { it.index })).map { it.value }
+}
+
+/** Move [pkg] by [delta] within [visible] and return the new full order list. */
+fun moveInOrder(visible: List<String>, pkg: String, delta: Int): List<String> {
+    val list = visible.toMutableList()
+    val i = list.indexOf(pkg)
+    if (i < 0) return list
+    list.add((i + delta).coerceIn(0, list.lastIndex), list.removeAt(i))
+    return list
+}
 
 /** Home rows in display order; users can reorder and hide them. */
 enum class HomeRow(val label: String) {
-    WatchNext("続きを見る"), Favorites("お気に入り"), Trending("話題の作品"),
+    WatchNext("続きを見る"), Favorites("お気に入り"), Folders("フォルダ"), Trending("話題の作品"),
     Channels("アプリのチャンネル"), TvApps("TV アプリ"), OtherApps("その他のアプリ"),
 }
 
@@ -100,6 +134,12 @@ data class Prefs(
     val searchHistory: List<String> = emptyList(),
     /** Re-apply keyboard / screensaver / volume overlay through Shizuku when they get reset. */
     val keepServices: Boolean = false,
+    val cardSize: CardSize = CardSize.Normal,
+    /** Group notifications by app in the notification list. */
+    val groupNotifications: Boolean = true,
+    /** Remote buttons: key name (RED, GREEN, YELLOW, BLUE, 1..9) → action. Number keys default to favorites. */
+    val keyBindings: Map<String, KeyBinding> = emptyMap(),
+    val numberKeysOpenFavorites: Boolean = true,
 ) {
     val noBlur: Boolean get() = ecoMode && ecoBlur
     val noVideo: Boolean get() = ecoMode && ecoVideo
@@ -152,6 +192,31 @@ class PrefsRepository(private val context: Context) {
         list.add((i + delta).coerceIn(0, list.lastIndex), list.removeAt(i))
         it.copy(favorites = list)
     }
+
+    suspend fun moveApp(visible: List<String>, pkg: String, delta: Int) = updateProfile {
+        val moved = moveInOrder(visible, pkg, delta)
+        it.copy(appOrder = moved + it.appOrder.filter { p -> p !in moved })
+    }
+
+    suspend fun createFolder(name: String, firstApp: String?): String {
+        val f = AppFolder(name = name.ifBlank { "フォルダ" }, apps = listOfNotNull(firstApp))
+        updateProfile { it.copy(folders = it.folders + f) }
+        return f.id
+    }
+
+    suspend fun addToFolder(id: String, pkg: String) = updateProfile {
+        it.copy(folders = it.folders.map { f -> if (f.id == id && pkg !in f.apps) f.copy(apps = f.apps + pkg) else f })
+    }
+
+    suspend fun removeFromFolder(id: String, pkg: String) = updateProfile {
+        it.copy(folders = it.folders.map { f -> if (f.id == id) f.copy(apps = f.apps - pkg) else f })
+    }
+
+    suspend fun renameFolder(id: String, name: String) = updateProfile {
+        it.copy(folders = it.folders.map { f -> if (f.id == id) f.copy(name = name.ifBlank { f.name }) else f })
+    }
+
+    suspend fun deleteFolder(id: String) = updateProfile { it.copy(folders = it.folders.filter { f -> f.id != id }) }
 
     suspend fun toggleHidden(pkg: String) = updateProfile {
         it.copy(hidden = if (pkg in it.hidden) it.hidden - pkg else it.hidden + pkg)

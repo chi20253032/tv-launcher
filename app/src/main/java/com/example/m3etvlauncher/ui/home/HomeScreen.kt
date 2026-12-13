@@ -155,6 +155,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
         androidx.activity.compose.BackHandler(enabled = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
             scope.launch { listState.animateScrollToItem(0); firstFocus.requestWhenReady() }
         }
+        androidx.compose.runtime.CompositionLocalProvider(LocalCardScale provides prefs.cardSize.scale) {
         Column(Modifier.fillMaxSize().onFocusChanged { homeHasFocus = it.hasFocus }) {
         Box(Modifier.padding(top = 27.dp, bottom = 8.dp)) { TopBar(vm, onVoice) }
         LazyColumn(
@@ -175,6 +176,12 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                         items(ui.favorites, key = { "f" + it.packageName }) { app ->
                             val mod = if (firstPkg == "f" + app.packageName) Modifier.focusRequester(firstFocus) else Modifier
                             BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { vm.onAppFocused(app) }
+                        }
+                    }
+                    HomeRow.Folders -> if (!prefs.profile.kids && prefs.profile.folders.isNotEmpty()) row("フォルダ", "folders") {
+                        items(prefs.profile.folders, key = { "fd" + it.id }) { f ->
+                            val members = f.apps.mapNotNull { pkg -> ui.all.firstOrNull { it.packageName == pkg } }
+                            FolderCard(f.name, members) { vm.go(Route.Folder(f.id)) }
                         }
                     }
                     HomeRow.Trending -> if (!prefs.profile.kids && trending.isNotEmpty()) row("話題の作品", "trend") {
@@ -205,6 +212,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                     }
                 }
             }
+        }
         }
         }
         val windowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
@@ -243,7 +251,25 @@ private fun androidx.compose.foundation.lazy.LazyListScope.row(
 }
 
 @Composable
-fun AppMenu(vm: LauncherViewModel, app: AppEntry, isFav: Boolean, kids: Boolean, onDismiss: () -> Unit) {
+fun AppMenu(vm: LauncherViewModel, app: AppEntry, isFav: Boolean, kids: Boolean, folderId: String? = null, onDismiss: () -> Unit) {
+    var folderPick by remember { mutableStateOf(false) }
+    var newFolder by remember { mutableStateOf(false) }
+    val ui by vm.ui.collectAsStateWithLifecycle()
+    if (folderPick) {
+        val folders = ui.prefs.profile.folders
+        com.example.m3etvlauncher.ui.components.ChoiceDialog("フォルダに追加", folders.map { it.id } + "", null,
+            { id -> folders.firstOrNull { it.id == id }?.name ?: "＋ 新しいフォルダ" },
+            onSelect = { id -> if (id.isEmpty()) newFolder = true else { vm.addToFolder(id, app.packageName); onDismiss() } },
+            onDismiss = { folderPick = false })
+        return
+    }
+    if (newFolder) {
+        com.example.m3etvlauncher.ui.components.TextInputDialog("新しいフォルダ", label = "フォルダ名",
+            onConfirm = { vm.newFolder(it, app.packageName); onDismiss() }, onDismiss = onDismiss)
+        return
+    }
+    // Row the app sits in, for left/right moves of non-favorites.
+    val rowList = (if (app.isTvApp) ui.tvApps else ui.otherApps).map { it.packageName }
     ContextMenuDialog(
         title = app.label,
         onDismiss = onDismiss,
@@ -255,7 +281,13 @@ fun AppMenu(vm: LauncherViewModel, app: AppEntry, isFav: Boolean, kids: Boolean,
                 add(MenuAction("左へ移動", Icons.AutoMirrored.Rounded.ArrowBack) { vm.moveFavorite(app.packageName, -1) })
                 add(MenuAction("右へ移動", Icons.AutoMirrored.Rounded.ArrowForward) { vm.moveFavorite(app.packageName, 1) })
             }
+            if (!isFav && folderId == null && app.packageName in rowList) {
+                add(MenuAction("前へ移動", Icons.AutoMirrored.Rounded.ArrowBack) { vm.moveApp(rowList, app.packageName, -1) })
+                add(MenuAction("後ろへ移動", Icons.AutoMirrored.Rounded.ArrowForward) { vm.moveApp(rowList, app.packageName, 1) })
+            }
             if (!kids) {
+                if (folderId != null) add(MenuAction("フォルダから外す", Icons.Rounded.Delete) { vm.removeFromFolder(folderId, app.packageName) })
+                else add(MenuAction("フォルダに追加…", Icons.Rounded.Apps, keepOpen = true) { folderPick = true })
                 add(MenuAction("非表示", Icons.Rounded.VisibilityOff) { vm.toggleHidden(app.packageName) })
                 add(MenuAction("強制停止", Icons.Rounded.StopCircle) { vm.shell("am force-stop ${app.packageName}", "強制停止") })
                 add(MenuAction("キャッシュ削除", Icons.Rounded.CleaningServices) { vm.shell("pm clear --cache-only ${app.packageName} 2>/dev/null || pm trim-caches 999G", "キャッシュ削除") })

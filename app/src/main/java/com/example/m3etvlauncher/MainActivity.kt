@@ -139,12 +139,39 @@ class MainActivity : ComponentActivity() {
                         Route.HomeLayout -> com.example.m3etvlauncher.ui.settings.HomeLayoutScreen(vm)
                         Route.Usage -> com.example.m3etvlauncher.ui.settings.UsageScreen(vm)
                         Route.ShizukuDiag -> com.example.m3etvlauncher.ui.settings.ShizukuDiagScreen(vm)
+                        is Route.Folder -> com.example.m3etvlauncher.ui.settings.FolderScreen(vm, r.id)
+                        Route.Buttons -> com.example.m3etvlauncher.ui.settings.ButtonsScreen(vm)
+                        Route.QrBackup -> com.example.m3etvlauncher.ui.settings.QrBackupScreen(vm)
                     }
                 }
               }
               }
             }
         }
+    }
+
+    /** Color / number remote buttons, while Home is showing. */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.action == android.view.KeyEvent.ACTION_UP && vm.stack.lastOrNull() == Route.Home) {
+            val key = com.example.m3etvlauncher.core.Keys.name(event.keyCode)
+            if (key != null) {
+                val p = vm.ui.value.prefs
+                val b = p.keyBindings[key]
+                if (b != null && vm.runKeyAction(b)) return true
+                val n = key.toIntOrNull()
+                if (n != null && p.numberKeysOpenFavorites) {
+                    vm.ui.value.favorites.getOrNull(n - 1)?.let { vm.launch(it.packageName); return true }
+                }
+            }
+        }
+        if (event.action == android.view.KeyEvent.ACTION_DOWN && vm.stack.lastOrNull() == Route.Home &&
+            com.example.m3etvlauncher.core.Keys.name(event.keyCode) != null) {
+            val p = vm.ui.value.prefs
+            val key = com.example.m3etvlauncher.core.Keys.name(event.keyCode)!!
+            val bound = p.keyBindings[key]?.action?.let { it != com.example.m3etvlauncher.data.KeyAction.None } == true
+            if (bound || (key.toIntOrNull() != null && p.numberKeysOpenFavorites)) return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onNewIntent(intent: Intent) {

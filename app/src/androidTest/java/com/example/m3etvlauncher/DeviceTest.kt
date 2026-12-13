@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -289,6 +290,7 @@ class DeviceTest {
         Route.Notifications, Route.Inputs, Route.Network, Route.Display, Route.Sound, Route.Apps, Route.Storage,
         Route.DateLanguage, Route.Accessibility, Route.Developer, Route.DeviceInfo, Route.Keyboard, Route.HomeLayout,
         Route.Usage, Route.ShizukuDiag, Route.Watchlist, Route.AllApps, Route.Recents, Route.History,
+        Route.Buttons, Route.QrBackup,
     )
 
     private fun focusedNow(): Boolean = runCatching { rule.onNode(androidx.compose.ui.test.isFocused(), useUnmergedTree = true).assertExists() }.isSuccess
@@ -392,5 +394,134 @@ class DeviceTest {
             .performScrollToNode(androidx.compose.ui.test.hasText("echo diag-test", substring = true))
         rule.onNode(androidx.compose.ui.test.hasText("echo diag-test", substring = true)).assertExists()
         screen("76_shizuku_diag_log")
+    }
+
+    private fun prefsNow() = runBlocking { App.instance.prefs.current() }
+    private fun anyApp() = rule.activity.vm.ui.value.all.first()
+
+    /** Folders: created from the app menu's data path, shown on Home, opened, apps removed, renamed, deleted. */
+    @Test fun foldersWorkEndToEnd() {
+        home()
+        val app = anyApp()
+        runBlocking {
+            App.instance.prefs.updateProfile { it.copy(folders = emptyList()) }
+            App.instance.prefs.createFolder("テスト", app.packageName)
+        }
+        settle(1500)
+        rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasTestTag("folder_テスト"))
+        settle(500); screen("80_folder_row")
+        rule.onNodeWithTag("folder_テスト").performClick()
+        settle(1500); screen("81_folder_open")
+        assertTrue(rule.activity.vm.stack.last() is Route.Folder)
+        rule.onNode(androidx.compose.ui.test.hasText(app.label)).assertExists()
+        val id = prefsNow().profile.folders.single().id
+        runBlocking { App.instance.prefs.removeFromFolder(id, app.packageName); App.instance.prefs.renameFolder(id, "名前変更") }
+        settle(1000)
+        assertEquals(emptyList<String>(), prefsNow().profile.folders.single().apps)
+        assertEquals("名前変更", prefsNow().profile.folders.single().name)
+        runBlocking { App.instance.prefs.deleteFolder(id) }
+        settle(1500)
+        assertTrue("folder screen should close when its folder is deleted", rule.activity.vm.stack.last() !is Route.Folder)
+    }
+
+    /** Moving an app in a row changes the Home order and survives a reload. */
+    @Test fun appReorderPersists() {
+        home()
+        runBlocking { App.instance.prefs.updateProfile { it.copy(appOrder = emptyList()) } }
+        settle(800)
+        val ui = rule.activity.vm.ui.value
+        val row = (if (ui.otherApps.size >= 2) ui.otherApps else ui.tvApps).map { it.packageName }
+        assertTrue("need two apps in a row: $row", row.size >= 2)
+        rule.activity.vm.moveApp(row, row[1], -1)
+        settle(1000)
+        val after = rule.activity.vm.ui.value.let { if (row[0] in it.otherApps.map { a -> a.packageName }) it.otherApps else it.tvApps }.map { it.packageName }
+        assertEquals(listOf(row[1], row[0]) + row.drop(2), after)
+        runBlocking { App.instance.prefs.updateProfile { it.copy(appOrder = emptyList()) } }
+    }
+
+    /** Color and number buttons on the remote run what they are bound to. */
+    @Test fun remoteButtonsRunBoundActions() {
+        runBlocking {
+            App.instance.prefs.update {
+                it.copy(keyBindings = mapOf(
+                    "RED" to com.example.m3etvlauncher.data.KeyBinding(com.example.m3etvlauncher.data.KeyAction.Notifications),
+                    "3" to com.example.m3etvlauncher.data.KeyBinding(com.example.m3etvlauncher.data.KeyAction.Search),
+                ))
+            }
+        }
+        home()
+        remote(KeyEvent.KEYCODE_PROG_RED); settle(800)
+        assertEquals(Route.Notifications, rule.activity.vm.stack.last())
+        home()
+        remote(KeyEvent.KEYCODE_3); settle(800)
+        assertEquals(Route.Search, rule.activity.vm.stack.last())
+        // Unbound buttons do nothing and do not steal focus.
+        home()
+        remote(KeyEvent.KEYCODE_PROG_BLUE); settle(500)
+        assertEquals(listOf<Route>(Route.Home), rule.activity.vm.stack.toList())
+        assertTrue(focusedNow())
+        rule.runOnUiThread { rule.activity.vm.go(Route.Buttons) }
+        settle(1200); screen("82_buttons")
+        runBlocking { App.instance.prefs.update { it.copy(keyBindings = emptyMap()) } }
+    }
+
+    /** Card size setting changes how big the cards are (and so how many fit on a row). */
+    @Test fun cardSizeChangesCards() {
+        home()
+        runBlocking {
+            App.instance.prefs.updateProfile { it.copy(folders = emptyList()) }
+            App.instance.prefs.createFolder("大きさ", anyApp().packageName)
+        }
+        fun width(size: com.example.m3etvlauncher.data.CardSize): Float {
+            runBlocking { App.instance.prefs.update { it.copy(cardSize = size) } }
+            settle(1500)
+            rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasTestTag("folder_大きさ"))
+            settle(500)
+            return rule.onNodeWithTag("folder_大きさ").fetchSemanticsNode().boundsInWindow.width
+        }
+        val small = width(com.example.m3etvlauncher.data.CardSize.Small); screen("83_cards_small")
+        val large = width(com.example.m3etvlauncher.data.CardSize.Large); screen("84_cards_large")
+        Log.i("ScreensTest", "card widths small=$small large=$large")
+        assertTrue("large ($large) should be ~1.67x small ($small)", large / small in 1.5f..1.8f)
+        runBlocking {
+            App.instance.prefs.update { it.copy(cardSize = com.example.m3etvlauncher.data.CardSize.Normal) }
+            App.instance.prefs.updateProfile { it.copy(folders = emptyList()) }
+        }
+    }
+
+    /** QR backup renders and its text restores the settings. */
+    @Test fun qrBackupRendersAndRestores() {
+        runBlocking { App.instance.prefs.update { it.copy(weatherCity = "那覇") } }
+        home()
+        rule.runOnUiThread { rule.activity.vm.go(Route.QrBackup) }
+        settle(1500); screen("85_qr")
+        rule.onNodeWithTag("qr").assertExists()
+        rule.onNodeWithContentDescription("バックアップの QR コード").assertExists()
+        val code = com.example.m3etvlauncher.core.Backup.compact(prefsNow())
+        assertTrue("QR text too long: ${code.length}", code.length < 2900)
+        runBlocking { App.instance.prefs.update { it.copy(weatherCity = "東京") } }
+        val env = com.example.m3etvlauncher.core.Backup.fromCompact(code)!!
+        runBlocking { App.instance.prefs.update { cur -> com.example.m3etvlauncher.core.Backup.merge(cur, env) } }
+        assertEquals("那覇", prefsNow().weatherCity)
+    }
+
+    /** Notifications from one app are grouped under one header that clears them together. */
+    @Test fun notificationsAreGroupedByApp() {
+        sh("cmd notification allow_listener ${ctx.packageName}/${com.example.m3etvlauncher.service.NotificationService::class.java.name}")
+        sh("cmd notification post -t 一件目 grp1 本文1")
+        sh("cmd notification post -t 二件目 grp2 本文2")
+        runBlocking { App.instance.prefs.update { it.copy(groupNotifications = true) } }
+        home()
+        rule.runOnUiThread { rule.activity.vm.go(Route.Notifications) }
+        val start = SystemClock.uptimeMillis()
+        while (SystemClock.uptimeMillis() - start < 15_000 &&
+            com.example.m3etvlauncher.service.NotificationService.items.value.count { it.title in setOf("一件目", "二件目") } < 2) settle(500)
+        settle(1000); screen("86_notifications_grouped")
+        val shell = com.example.m3etvlauncher.service.NotificationService.items.value.filter { it.title in setOf("一件目", "二件目") }
+        assertEquals("listener did not receive both: $shell", 2, shell.size)
+        rule.onNode(androidx.compose.ui.test.hasText("件）", substring = true)).assertExists()
+        rule.onNode(androidx.compose.ui.test.hasText("一件目")).assertExists()
+        rule.onNode(androidx.compose.ui.test.hasText("二件目")).assertExists()
+        sh("cmd notification cancel grp1"); sh("cmd notification cancel grp2")
     }
 }

@@ -84,4 +84,48 @@ class PrefsTest {
         assertEquals(p.ecoMode, r.ecoMode); assertEquals(30, r.ssIntervalSec); assertEquals(false, r.ssClock)
         assertEquals(21, r.kidsBedStart); assertEquals(listOf("a"), r.searchHistory); assertEquals(true, r.keepServices)
     }
+
+    @Test fun appOrder_sortsKnownFirstAndKeepsTheRest() {
+        val apps = listOf("a", "b", "c", "d")
+        assertEquals(apps, com.example.m3etvlauncher.data.orderBy(apps, emptyList()) { it })
+        assertEquals(listOf("c", "a", "b", "d"), com.example.m3etvlauncher.data.orderBy(apps, listOf("c", "a", "x")) { it })
+    }
+
+    @Test fun moveInOrder_clampsAtEnds() {
+        val v = listOf("a", "b", "c")
+        assertEquals(listOf("b", "a", "c"), com.example.m3etvlauncher.data.moveInOrder(v, "b", -1))
+        assertEquals(v, com.example.m3etvlauncher.data.moveInOrder(v, "a", -1))
+        assertEquals(listOf("a", "c", "b"), com.example.m3etvlauncher.data.moveInOrder(v, "b", 5))
+        assertEquals(v, com.example.m3etvlauncher.data.moveInOrder(v, "zz", 1))
+    }
+
+    @Test fun qrBackup_roundTripsWithoutSecrets() {
+        val p = Prefs(weatherCity = "那覇", pin = "1234", tmdbKey = "k", cardSize = com.example.m3etvlauncher.data.CardSize.Small,
+            keyBindings = mapOf("RED" to com.example.m3etvlauncher.data.KeyBinding(com.example.m3etvlauncher.data.KeyAction.Search)),
+            profiles = listOf(com.example.m3etvlauncher.data.Profile(id = "default", name = "メイン",
+                folders = listOf(com.example.m3etvlauncher.data.AppFolder(name = "映画", apps = listOf("x"))), appOrder = listOf("y"))))
+        val code = Backup.compact(p)
+        assertEquals(true, code.startsWith(Backup.QR_PREFIX))
+        val e = Backup.fromCompact(code)!!
+        assertEquals("那覇", e.prefs.weatherCity); assertEquals("", e.prefs.pin); assertEquals(false, e.includesSecrets)
+        assertEquals(com.example.m3etvlauncher.data.CardSize.Small, e.prefs.cardSize)
+        assertEquals("映画", e.prefs.profile.folders.single().name); assertEquals(listOf("y"), e.prefs.profile.appOrder)
+        assertEquals(com.example.m3etvlauncher.data.KeyAction.Search, e.prefs.keyBindings["RED"]?.action)
+        assertEquals(null, Backup.fromCompact("garbage")); assertEquals(null, Backup.fromCompact("M3E1:!!!"))
+    }
+
+    @Test fun qrBackup_fitsInAQrCodeForATypicalSetup() {
+        val profile = com.example.m3etvlauncher.data.Profile(id = "default", name = "メイン",
+            favorites = (1..20).map { "com.example.app$it" }, hidden = (1..10).map { "com.example.hidden$it" }.toSet(),
+            folders = (1..4).map { f -> com.example.m3etvlauncher.data.AppFolder(name = "F$f", apps = (1..6).map { "com.example.f$f.a$it" }) })
+        val code = Backup.compact(Prefs(profiles = listOf(profile), searchHistory = (1..20).map { "q$it" }))
+        assertEquals("length ${code.length}", true, code.length < 2900)
+    }
+
+    @Test fun oldBackupWithoutNewFields_decodesWithDefaults() {
+        val r = Backup.decode("""{"weatherCity":"札幌"}""")
+        assertEquals("札幌", r.weatherCity); assertEquals(com.example.m3etvlauncher.data.CardSize.Normal, r.cardSize)
+        assertEquals(true, r.numberKeysOpenFavorites); assertEquals(emptyList<com.example.m3etvlauncher.data.AppFolder>(), r.profile.folders)
+        assertEquals(true, r.rows.any { it.row == com.example.m3etvlauncher.data.HomeRow.Folders })
+    }
 }

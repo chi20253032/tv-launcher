@@ -77,8 +77,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             loading = false,
             all = list,
             favorites = p.favorites.mapNotNull { byPkg[it] }.filter(allowed),
-            tvApps = visible.filter { it.isTvApp },
-            otherApps = visible.filter { !it.isTvApp },
+            tvApps = com.example.m3etvlauncher.data.orderBy(visible.filter { it.isTvApp }, p.appOrder) { it.packageName },
+            otherApps = com.example.m3etvlauncher.data.orderBy(visible.filter { !it.isTvApp }, p.appOrder) { it.packageName },
             hiddenApps = list.filter { it.packageName in p.hidden },
             prefs = prefs,
         )
@@ -230,6 +230,31 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun toggleFavorite(pkg: String) = viewModelScope.launch { prefsRepo.toggleFavorite(pkg) }
     fun moveFavorite(pkg: String, d: Int) = viewModelScope.launch { prefsRepo.moveFavorite(pkg, d) }
+    fun moveApp(visible: List<String>, pkg: String, d: Int) = viewModelScope.launch { prefsRepo.moveApp(visible, pkg, d) }
+    fun addToFolder(id: String, pkg: String) = viewModelScope.launch { prefsRepo.addToFolder(id, pkg) }
+    fun newFolder(name: String, pkg: String?) = viewModelScope.launch { prefsRepo.createFolder(name, pkg) }
+    fun removeFromFolder(id: String, pkg: String) = viewModelScope.launch { prefsRepo.removeFromFolder(id, pkg) }
+    fun renameFolder(id: String, name: String) = viewModelScope.launch { prefsRepo.renameFolder(id, name) }
+    fun deleteFolder(id: String) = viewModelScope.launch { prefsRepo.deleteFolder(id) }
+
+    /** Run what a remote button is bound to. Returns false when nothing is bound. */
+    fun runKeyAction(b: com.example.m3etvlauncher.data.KeyBinding): Boolean {
+        val K = com.example.m3etvlauncher.data.KeyAction
+        when (b.action) {
+            K.None -> return false
+            K.Search -> go(Route.Search)
+            K.Notifications -> go(Route.Notifications)
+            K.QuickSettings -> go(Route.QuickSettings)
+            K.Settings -> if (!ui.value.prefs.profile.kids) go(Route.Settings) else return false
+            K.AllApps -> go(Route.AllApps)
+            K.Inputs -> go(Route.Inputs)
+            K.Home -> home()
+            K.Screensaver -> runShell { com.example.m3etvlauncher.core.Privileges.startScreensaver(getApplication()) }
+            K.App -> if (b.pkg.isNotBlank()) launch(b.pkg) else return false
+        }
+        return true
+    }
+
     fun toggleHidden(pkg: String) = viewModelScope.launch { prefsRepo.toggleHidden(pkg) }
     fun updatePrefs(t: (Prefs) -> Prefs) = viewModelScope.launch { prefsRepo.update(t) }
 

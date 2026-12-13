@@ -74,6 +74,25 @@ object Backup {
 
     fun decode(s: String): Prefs = decodeEnvelope(s).prefs
 
+    const val QR_PREFIX = "M3E1:"
+
+    /** Small text form for a QR code: no secrets, no history, gzip + base64. */
+    fun compact(p: Prefs): String {
+        val slim = p.copy(watchlist = emptyList(), searchHistory = emptyList())
+        val bytes = java.io.ByteArrayOutputStream().also { out ->
+            java.util.zip.GZIPOutputStream(out).use { it.write(encode(slim, includeSecrets = false, now = 0).toByteArray()) }
+        }.toByteArray()
+        return QR_PREFIX + java.util.Base64.getEncoder().withoutPadding().encodeToString(bytes)
+    }
+
+    /** Reverses [compact]; null when the text is not a launcher QR backup. */
+    fun fromCompact(text: String): Envelope? = runCatching {
+        val t = text.trim()
+        require(t.startsWith(QR_PREFIX))
+        val bytes = java.util.Base64.getDecoder().decode(t.removePrefix(QR_PREFIX))
+        decodeEnvelope(java.util.zip.GZIPInputStream(bytes.inputStream()).use { it.readBytes() }.decodeToString())
+    }.getOrNull()
+
     private fun shizukuReady() = ShizukuManager.state.value == ShizukuState.Ready
 
     // ---------------- writing ----------------

@@ -87,17 +87,28 @@ fun NotificationsScreen(vm: LauncherViewModel) {
             }
         }
         if (items.any { it.clearable }) item { SettingRow("すべて消去", icon = Icons.Rounded.ClearAll, trailing = null) { NotificationService.dismissAll() } }
-        items.forEach { n ->
-            item(key = n.key) {
-                val app = vm.ui.value.all.firstOrNull { it.packageName == n.packageName }
-                SettingRow(
-                    n.title.ifBlank { app?.label ?: n.packageName },
-                    "${n.text}\n${app?.label ?: n.packageName} ・ ${DateUtils.getRelativeTimeSpanString(n.time)}",
-                    Icons.Rounded.Notifications,
-                    trailing = if (n.clearable) ({ androidx.compose.material3.Icon(Icons.Rounded.Delete, "消去") }) else null,
-                ) {
-                    runCatching { n.contentIntent?.send() }
-                    if (n.clearable) NotificationService.dismiss(n.key)
+        val group = vm.ui.value.prefs.groupNotifications
+        val groups = if (group) items.groupBy { it.packageName }.toList() else listOf("" to items)
+        groups.forEach { (pkg, list) ->
+            if (group) {
+                val app = vm.ui.value.all.firstOrNull { it.packageName == pkg }
+                item(key = "g_$pkg") {
+                    SettingRow("${app?.label ?: pkg}（${list.size} 件）", if (list.any { it.clearable }) "選ぶとこのアプリの通知をまとめて消去" else null,
+                        Icons.Rounded.ClearAll, trailing = null) { list.filter { it.clearable }.forEach { NotificationService.dismiss(it.key) } }
+                }
+            }
+            list.forEach { n ->
+                item(key = n.key) {
+                    val app = vm.ui.value.all.firstOrNull { it.packageName == n.packageName }
+                    SettingRow(
+                        n.title.ifBlank { app?.label ?: n.packageName },
+                        "${n.text}\n${app?.label ?: n.packageName} ・ ${DateUtils.getRelativeTimeSpanString(n.time)}",
+                        Icons.Rounded.Notifications,
+                        trailing = if (n.clearable) ({ androidx.compose.material3.Icon(Icons.Rounded.Delete, "消去") }) else null,
+                    ) {
+                        runCatching { n.contentIntent?.send() }
+                        if (n.clearable) NotificationService.dismiss(n.key)
+                    }
                 }
             }
         }

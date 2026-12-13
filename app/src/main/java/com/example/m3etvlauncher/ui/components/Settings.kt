@@ -49,6 +49,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -106,8 +108,10 @@ fun SettingRow(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     trailing: (@Composable () -> Unit)? = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
+    var longFired by remember { androidx.compose.runtime.mutableStateOf(false) }
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val p by animateFocus(focused)
@@ -122,7 +126,20 @@ fun SettingRow(
         shape = rowShape,
         color = bg,
         contentColor = fg,
-        modifier = Modifier.fillMaxWidth().focusScale(p, 1.02f, rowShape),
+        modifier = Modifier.fillMaxWidth().focusScale(p, 1.02f, rowShape).let { m ->
+            if (onLongClick == null) m else m.onPreviewKeyEvent { e ->
+                val code = e.nativeKeyEvent.keyCode
+                val center = code == android.view.KeyEvent.KEYCODE_DPAD_CENTER || code == android.view.KeyEvent.KEYCODE_ENTER
+                when {
+                    code == android.view.KeyEvent.KEYCODE_MENU && e.type == androidx.compose.ui.input.key.KeyEventType.KeyUp -> { onLongClick(); true }
+                    center && e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.nativeKeyEvent.repeatCount > 0 -> {
+                        if (!longFired) { longFired = true; onLongClick() }; true
+                    }
+                    center && e.type == androidx.compose.ui.input.key.KeyEventType.KeyUp && longFired -> { longFired = false; true }
+                    else -> false
+                }
+            }
+        },
     ) {
         Row(Modifier.padding(horizontal = 24.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             icon?.let { Icon(it, null, Modifier.size(28.dp)); Spacer(Modifier.width(20.dp)) }
