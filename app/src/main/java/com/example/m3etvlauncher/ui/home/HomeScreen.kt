@@ -110,6 +110,9 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
     var menuFor by remember { mutableStateOf<AppEntry?>(null) }
     var homeHasFocus by remember { mutableStateOf(false) }
     var folderFocused by remember { mutableStateOf(false) }
+    // Becomes true once a card has had focus; before that, focus on the top bar is Compose's default, not the user's choice.
+    var cardFocusedOnce by remember { mutableStateOf(false) }
+    LaunchedEffect(focused, folderFocused) { if (focused != null || folderFocused) cardFocusedOnce = true }
     val firstFocus = remember { FocusRequester() }
     val colors = MaterialTheme.colorScheme
     val prefs = ui.prefs
@@ -232,7 +235,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
         LaunchedEffect(firstPkg, vm.homeFocusTick.intValue, windowFocused, menuFor) {
             if (!windowFocused || menuFor != null) return@LaunchedEffect
             delay(150)
-            if (homeHasFocus) return@LaunchedEffect   // Compose restored the previous focus; keep it
+            if (homeHasFocus && cardFocusedOnce) return@LaunchedEffect   // Compose restored the previous focus; keep it
             vm.clearFocusedApp(); folderFocused = false
             repeat(20) {
                 delay(100)
