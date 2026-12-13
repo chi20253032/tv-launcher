@@ -31,12 +31,15 @@ import com.example.m3etvlauncher.data.BackdropStyle
 
 /** Colors for an app, from its banner (or icon); a color chosen by hand wins. Cached in memory and on disk. */
 fun appColors(app: AppEntry?, manual: Int? = null): List<Int> {
-    if (app == null) return AppColors.FALLBACK
     if (manual != null) return AppColors.extract(IntArray(16) { manual })
+    if (app == null) return AppColors.FALLBACK
     val ver = runCatching {
         com.example.m3etvlauncher.core.App.instance.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime
     }.getOrDefault(0L)
-    return AppColors.cached(app.packageName, ver) { sample(app.banner ?: app.icon) }
+    // Banner first (it is what the card shows); otherwise the icon's logo layer, then the whole icon.
+    return AppColors.cached(app.packageName, ver) {
+        app.banner?.let { sample(it) } ?: app.fg?.let { f -> sample(f)?.takeIf { ColorEngine.seeds(it) != null } } ?: sample(app.icon)
+    }
 }
 
 private var sampleSize = 64

@@ -72,6 +72,13 @@ fun ScreensaverContent() {
     val fade = if (prefs.calmMotion) 400 else 1500
 
     Box(Modifier.fillMaxSize().background(Color.Black).testTag("screensaver")) {
+        // No photos: a slowly changing backdrop generated from a cycle of colors.
+        if (photos.isEmpty()) {
+            val seeds = com.example.m3etvlauncher.ui.components.PRESET_COLORS.map { it.second }
+            val colorIndex by produceState(0) { while (true) { delay(20_000); value = (value + 1) % seeds.size } }
+            com.example.m3etvlauncher.ui.home.GeneratedBackdrop(null, com.example.m3etvlauncher.data.BackdropStyle.Mesh, motion = !prefs.calmMotion,
+                surface = Color.Black, modifier = Modifier.fillMaxSize(), manual = seeds[colorIndex])
+        }
         Crossfade(photos.getOrNull(index), animationSpec = tween(fade), label = "photo") { p ->
             if (p != null) AsyncImage(p, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }

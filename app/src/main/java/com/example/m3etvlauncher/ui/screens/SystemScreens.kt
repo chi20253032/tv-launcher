@@ -145,7 +145,8 @@ fun QuickSettingsScreen(vm: LauncherViewModel) {
         item { SettingRow("サウンド", icon = Icons.AutoMirrored.Rounded.VolumeUp) { vm.go(Route.Sound) } }
         item { SettingRow("すべての設定", icon = Icons.Rounded.Settings) { vm.go(Route.Settings) } }
     }
-    if (timerDialog) ChoiceDialog("スリープタイマー", listOf(0, 15, 30, 60, 90, 120), null, { if (it == 0) "オフ" else "$it 分" },
+    if (timerDialog) ChoiceDialog("スリープタイマー（最後は音量を下げてから消えます）", listOf(0, SleepTimerReceiver.WHEN_MEDIA_ENDS, 15, 30, 60, 90, 120), null,
+        { when (it) { 0 -> "オフ"; SleepTimerReceiver.WHEN_MEDIA_ENDS -> "見ている番組・動画が終わったら"; else -> "$it 分" } },
         onSelect = { SleepTimerReceiver.set(ctx, it) }, onDismiss = { timerDialog = false })
 }
 

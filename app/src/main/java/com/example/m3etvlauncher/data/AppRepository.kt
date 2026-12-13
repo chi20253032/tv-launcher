@@ -24,6 +24,8 @@ data class AppEntry(
     val isTvApp: Boolean,
     /** Monochrome layer of the adaptive icon (Android 13+), for themed icons. */
     val mono: ImageBitmap? = null,
+    /** Foreground layer of the adaptive icon (the logo without its background), for color extraction. */
+    val fg: ImageBitmap? = null,
 )
 
 class AppRepository(private val context: Context) {
@@ -50,6 +52,7 @@ class AppRepository(private val context: Context) {
                     banner = banner?.toImage(320, 180),
                     icon = (pack?.icon(android.content.ComponentName(ai.packageName, ai.name)) ?: ri.loadIcon(pm)).toImage(192, 192),
                     isTvApp = ai.packageName in tvPkgs,
+                    fg = runCatching { (ri.loadIcon(pm) as? android.graphics.drawable.AdaptiveIconDrawable)?.foreground?.toImage(96, 96) }.getOrNull(),
                     mono = if (android.os.Build.VERSION.SDK_INT >= 33)
                         runCatching { (ri.loadIcon(pm) as? android.graphics.drawable.AdaptiveIconDrawable)?.monochrome?.toImage(192, 192) }.getOrNull() else null,
                 )
