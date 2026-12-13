@@ -485,7 +485,7 @@ class DeviceTest {
             settle(1500)
             rule.onNodeWithTag("home_list").performScrollToNode(androidx.compose.ui.test.hasTestTag("folder_大きさ"))
             settle(500)
-            return rule.onNodeWithTag("folder_大きさ").fetchSemanticsNode().boundsInWindow.width
+            return rule.onNodeWithTag("folder_大きさ").fetchSemanticsNode().size.width.toFloat()
         }
         val small = width(com.example.m3etvlauncher.data.CardSize.Small); screen("83_cards_small")
         val large = width(com.example.m3etvlauncher.data.CardSize.Large); screen("84_cards_large")
