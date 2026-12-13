@@ -16,6 +16,10 @@ on:
         description: "Version to release automatically when everything passes, e.g. 3.3.0"
         required: false
         default: ""
+      only:
+        description: "Run just this test class (e.g. LaunchAnimationTest) on one emulator"
+        required: false
+        default: ""
 
 concurrency:
   group: emulator-${{ github.ref }}-${{ (inputs.full || inputs.release != '' || (github.ref_name == 'main' && contains(github.event.head_commit.message, '[release '))) && 'full' || 'quick' }}
@@ -95,12 +99,13 @@ jobs:
     needs: [meta, build]
     env:
       FULL: ${{ needs.meta.outputs.full }}
+      ONLY: ${{ inputs.only }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        shard: ${{ fromJSON(inputs.only != '' && '[0]' || '[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

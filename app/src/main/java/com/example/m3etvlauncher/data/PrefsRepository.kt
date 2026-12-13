@@ -117,6 +117,8 @@ data class HistoryEntry(
 
 @Serializable
 data class Prefs(
+    /** M3E app open animation (the icon grows into the app). */
+    val launchAnimation: Boolean = true,
     /** Offer to switch to an HDMI input when a device connects. */
     val hdmiPrompt: Boolean = true,
     val profiles: List<Profile> = listOf(Profile(id = "default", name = "メイン")),

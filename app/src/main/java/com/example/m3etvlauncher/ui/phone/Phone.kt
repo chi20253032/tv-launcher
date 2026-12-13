@@ -55,6 +55,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
+import com.example.m3etvlauncher.ui.components.launchBounds
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.offset
@@ -90,6 +91,7 @@ fun PhoneAppIcon(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, sh
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(vertical = 6.dp)
             .semantics { contentDescription = app.label }
+            .launchBounds(app.packageName)
             .testTag("phone_app_${app.packageName}"),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

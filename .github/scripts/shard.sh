@@ -9,12 +9,15 @@ adb install -r -g app/build/outputs/apk/debug/app-debug.apk || touch tests_faile
 adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || touch tests_failed
 EXTRA=""
 [ "$FULL" = "true" ] || EXTRA="-e notClass $PKG.BugHuntTest"
-adb shell am instrument -w -r -e numShards 16 -e shardIndex "$S" $EXTRA \
+SHARDS="-e numShards 16 -e shardIndex $S"
+# ONLY=<TestClass>: run just that class (one emulator), no perf record.
+[ -n "$ONLY" ] && { EXTRA="-e class $PKG.$ONLY"; SHARDS=""; }
+adb shell am instrument -w -r $SHARDS $EXTRA \
   $PKG.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1
 tail -5 instrument.txt
 grep -q "^OK (" instrument.txt || touch tests_failed
 adb pull /sdcard/Android/data/$PKG/files/shots shots || true
-if [ "$S" = "0" ]; then
+if [ "$S" = "0" ] && [ -z "$ONLY" ]; then
   # Performance record: cold start time and memory of the launcher (warns when slower than the limits).
   adb shell am force-stop $PKG; sleep 2
   T=$(adb shell am start -W -n $PKG/.MainActivity | tr -d '\r' | awk -F': ' '/TotalTime/{print $2}')

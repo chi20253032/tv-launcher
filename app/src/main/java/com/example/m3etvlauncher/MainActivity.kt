@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStart() { super.onStart(); com.example.m3etvlauncher.core.Widgets.start(this); com.example.m3etvlauncher.core.HdmiWatcher.start(this) }
-    override fun onStop() { super.onStop(); com.example.m3etvlauncher.core.Widgets.stop(this); com.example.m3etvlauncher.core.HdmiWatcher.stop(this) }
+    override fun onStop() { super.onStop(); com.example.m3etvlauncher.ui.components.LaunchAnim.current.value = null; com.example.m3etvlauncher.core.Widgets.stop(this); com.example.m3etvlauncher.core.HdmiWatcher.stop(this) }
 
     private val voice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val text = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
@@ -221,6 +221,7 @@ class MainActivity : ComponentActivity() {
                         Route.SettingsSearch -> com.example.m3etvlauncher.ui.settings.SettingsSearchScreen(vm)
                     }
                 }
+                com.example.m3etvlauncher.ui.components.LaunchOverlay()
               }
               }
             }
