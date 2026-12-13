@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher
 
+import com.example.m3etvlauncher.data.HomeRow as H
 import com.example.m3etvlauncher.core.Backup
 import com.example.m3etvlauncher.data.HomeRow
 import com.example.m3etvlauncher.data.Prefs
@@ -130,7 +131,6 @@ class PrefsTest {
     }
 
     @Test fun newRowsAreInsertedInTheirDefaultPlace() {
-        val H = com.example.m3etvlauncher.data.HomeRow
         val saved = listOf(H.TvApps, H.Favorites, H.WatchNext, H.Trending, H.Channels, H.OtherApps).map { com.example.m3etvlauncher.data.RowSetting(it) }
         val rows = Prefs(homeRows = saved).rows.map { it.row }
         assertEquals(listOf(H.TvApps, H.Favorites, H.Folders, H.WatchNext, H.Trending, H.Channels, H.OtherApps), rows)
