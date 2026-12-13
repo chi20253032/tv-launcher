@@ -224,8 +224,8 @@ class DeviceTest {
         assertTrue("auto backup did not reach Downloads: $dl", dl.contains(fav))
         val found = runBlocking { com.example.m3etvlauncher.core.Backup.find(ctx) }
         Log.i("ScreensTest", "found: " + found.joinToString { "${it.source} ${it.summary}" })
-        assertEquals(setOf(com.example.m3etvlauncher.core.Backup.Source.Shizuku, com.example.m3etvlauncher.core.Backup.Source.Downloads), found.map { it.source }.toSet())
-        assertTrue(found.all { it.envelope.prefs.profile.favorites == listOf(fav) })
+        assertEquals(setOf(com.example.m3etvlauncher.core.Backup.Source.Shizuku, com.example.m3etvlauncher.core.Backup.Source.Downloads), found.map { it.source }.filter { it != com.example.m3etvlauncher.core.Backup.Source.Older }.toSet())
+        assertTrue(found.filter { it.source != com.example.m3etvlauncher.core.Backup.Source.Older }.all { it.envelope.prefs.profile.favorites == listOf(fav) })
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher.ui.screens
 
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.material.icons.rounded.Home
 import com.example.m3etvlauncher.ui.components.requestWhenReady
 import android.content.Intent
@@ -272,7 +273,11 @@ fun AllAppsScreen(vm: LauncherViewModel) {
             androidx.compose.material3.OutlinedTextField(
                 value = query, onValueChange = { query = it }, singleLine = true,
                 label = { Text("アプリを絞り込む") },
-                modifier = Modifier.fillMaxWidth().testTag("apps_filter"),
+                // The field takes first focus; Back on it must still leave the screen (the IME, when shown, gets Back first).
+                modifier = Modifier.fillMaxWidth().testTag("apps_filter").onPreviewKeyEvent { e ->
+                    if (e.nativeKeyEvent.keyCode != android.view.KeyEvent.KEYCODE_BACK) false
+                    else { if (e.nativeKeyEvent.action == android.view.KeyEvent.ACTION_UP) { if (query.isNotBlank()) query = "" else vm.back() }; true }
+                },
             )
         }
         item(key = "sort") { com.example.m3etvlauncher.ui.components.SettingRow("並べ替え", sort.label) { sortDialog = true } }
