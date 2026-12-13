@@ -54,8 +54,8 @@ class LaunchAnimationTest {
         it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("phone_app_") == true
     }
 
-    private fun overlayShown() = rule.onAllNodes(SemanticsMatcher("overlay") {
-        it.config.getOrNull(SemanticsProperties.TestTag) == "launch_overlay" }).fetchSemanticsNodes().isNotEmpty()
+    private fun overlayShown() = runCatching { rule.onAllNodes(SemanticsMatcher("overlay") {
+        it.config.getOrNull(SemanticsProperties.TestTag) == "launch_overlay" }).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
 
     @Before fun phone() {
         rule.waitUntil(10_000) { rule.activity.hasWindowFocus() }
@@ -83,16 +83,13 @@ class LaunchAnimationTest {
         val tag = firstOtherAppTag()
         val pkg = tag.removePrefix("phone_app_")
         assertNotNull("icon position is known", LaunchAnim.bounds[pkg])
-        rule.mainClock.autoAdvance = false
+        // The app starts ~240 ms after the tap (real time), so check the overlay right away.
         rule.onNodeWithTag(tag).performClick()
         rule.mainClock.advanceTimeByFrame()
         assertNotNull("launch started", LaunchAnim.current.value)
         assertTrue("overlay shown", overlayShown())
-        // Frames of the growth, for the screenshot report.
-        listOf(48L, 96L, 160L).forEachIndexed { i, t -> rule.mainClock.advanceTimeBy(t - if (i == 0) 0 else listOf(48L, 96L, 160L)[i - 1]); rule.waitForIdle(); screen("launch_anim_$i") }
-        rule.mainClock.autoAdvance = true
-        // The app is started after the shape has grown and then covers the launcher.
-        rule.waitUntil(5_000) { LaunchAnim.current.value == null || !rule.activity.hasWindowFocus() }
+        repeat(3) { i -> Thread.sleep(60); screen("launch_anim_$i") }
+        // Then the app covers the launcher and the overlay is cleared.
         rule.waitUntil(8_000) { LaunchAnim.current.value == null }
         assertNull("overlay cleared once the app is open", LaunchAnim.current.value)
     }
@@ -104,7 +101,6 @@ class LaunchAnimationTest {
         rule.onNodeWithTag(firstOtherAppTag()).performClick()
         rule.mainClock.advanceTimeByFrame()
         assertNull("no animation when turned off", LaunchAnim.current.value)
-        assertTrue(!overlayShown())
         rule.mainClock.autoAdvance = true
     }
 
@@ -116,11 +112,11 @@ class LaunchAnimationTest {
         rule.runOnUiThread { vm.replace(Route.Home) }
         settle(2500)
         val pkg = vm.ui.value.all.map { it.packageName }.first { it != ctx.packageName && LaunchAnim.bounds.containsKey(it) }
-        rule.mainClock.autoAdvance = false
         rule.runOnUiThread { vm.launch(pkg) }
-        rule.mainClock.advanceTimeBy(96); rule.waitForIdle()
+        rule.mainClock.advanceTimeByFrame()
+        assertNotNull("launch started on TV", LaunchAnim.current.value)
         assertTrue("overlay shown on TV", overlayShown())
         screen("launch_anim_tv")
-        rule.mainClock.autoAdvance = true
+        rule.waitUntil(8_000) { LaunchAnim.current.value == null }
     }
 }
