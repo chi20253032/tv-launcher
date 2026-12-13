@@ -60,6 +60,11 @@ fun FolderScreen(vm: LauncherViewModel, id: String) {
         }
         header("フォルダ")
         item { SettingRow("名前を変更", folder.name, Icons.Rounded.Edit) { rename = true } }
+        item {
+            com.example.m3etvlauncher.ui.components.SwitchRow("ホームに自分の列として表示", "フォルダの代わりに「${folder.name}」という列でアプリを並べます", folder.asRow) { v ->
+                vm.updatePrefs { p -> p.copy(profiles = p.profiles.map { pr -> if (pr.id != p.profile.id) pr else pr.copy(folders = pr.folders.map { if (it.id == id) it.copy(asRow = v) else it }) }) }
+            }
+        }
         item { SettingRow("フォルダを削除", "中のアプリは消えません", Icons.Rounded.Delete, trailing = null) { delete = true } }
     }
     if (rename) TextInputDialog("フォルダ名", folder.name, onConfirm = { vm.renameFolder(id, it) }, onDismiss = { rename = false })

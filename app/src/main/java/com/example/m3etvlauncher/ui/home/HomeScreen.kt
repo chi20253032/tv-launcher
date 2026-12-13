@@ -121,7 +121,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
         when (rs.row) {
             HomeRow.Favorites -> ui.favorites.firstOrNull()?.let { "f" + it.packageName }
             HomeRow.Recent -> recent.firstOrNull()?.let { "r" + it.packageName }
-            HomeRow.Folders -> if (prefs.profile.kids) null else prefs.profile.folders.firstOrNull()?.let { "fd" + it.id }
+            HomeRow.Folders -> if (prefs.profile.kids) null else prefs.profile.folders.firstOrNull { !it.asRow }?.let { "fd" + it.id }
             HomeRow.TvApps -> ui.tvApps.firstOrNull()?.let { "tv" + it.packageName }
             HomeRow.OtherApps -> ui.otherApps.firstOrNull()?.let { "o" + it.packageName }
             else -> null
@@ -190,12 +190,24 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                             BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { vm.onAppFocused(app) }
                         }
                     }
-                    HomeRow.Folders -> if (!prefs.profile.kids && prefs.profile.folders.isNotEmpty()) row("フォルダ", "folders") {
-                        items(prefs.profile.folders, key = { "fd" + it.id }) { f ->
+                    HomeRow.Folders -> {
+                      // Folders marked "as row" become their own named rows of apps.
+                      if (!prefs.profile.kids) prefs.profile.folders.filter { it.asRow }.forEach { f ->
+                        val members = f.apps.mapNotNull { pkg -> ui.all.firstOrNull { it.packageName == pkg } }
+                        if (members.isNotEmpty()) row(f.name, "custom_" + f.id) {
+                            items(members, key = { "c" + f.id + it.packageName }) { app ->
+                                if (app.banner != null) BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }) { vm.onAppFocused(app) }
+                                else IconCard(app, { vm.launch(app.packageName) }, { menuFor = app }) { vm.onAppFocused(app) }
+                            }
+                        }
+                      }
+                      if (!prefs.profile.kids && prefs.profile.folders.any { !it.asRow }) row("フォルダ", "folders") {
+                        items(prefs.profile.folders.filter { !it.asRow }, key = { "fd" + it.id }) { f ->
                             val members = f.apps.mapNotNull { pkg -> ui.all.firstOrNull { it.packageName == pkg } }
                             val mod = if (firstPkg == "fd" + f.id) Modifier.focusRequester(firstFocus) else Modifier
                             FolderCard(f.name, members, mod, onFocused = { folderFocused = true }) { vm.go(Route.Folder(f.id)) }
                         }
+                      }
                     }
                     HomeRow.Recent -> if (recent.isNotEmpty()) row("最近使ったアプリ", "recent") {
                         items(recent, key = { "r" + it.packageName }) { app ->

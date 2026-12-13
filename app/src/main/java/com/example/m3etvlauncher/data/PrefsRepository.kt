@@ -44,7 +44,7 @@ enum class ThemeMode(val label: String) { Dark("ダーク"), Light("ライト"),
 enum class AppSort(val label: String) { Name("名前順"), Recent("最近使った順"), Installed("インストールが新しい順") }
 
 @Serializable
-data class AppFolder(val id: String = UUID.randomUUID().toString(), val name: String, val apps: List<String> = emptyList())
+data class AppFolder(val id: String = UUID.randomUUID().toString(), val name: String, val apps: List<String> = emptyList(), val asRow: Boolean = false)
 
 /** How many cards fit on one row: smaller cards show more apps at once. */
 enum class CardSize(val label: String, val scale: Float) { Small("小（多く表示）", 0.75f), Normal("標準", 1f), Large("大", 1.25f) }
