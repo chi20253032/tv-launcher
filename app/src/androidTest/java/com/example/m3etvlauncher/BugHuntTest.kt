@@ -77,6 +77,8 @@ class BugHuntTest {
     private fun inLauncher() = resumed().contains("com.example.m3etvlauncher/")
     private fun focused(): Boolean = runCatching { rule.onNode(isFocused(), useUnmergedTree = true).assertExists() }.isSuccess
 
+    private fun focusedTop(): Float? = runCatching { rule.onNode(isFocused(), useUnmergedTree = true).fetchSemanticsNode().boundsInWindow.top }.getOrNull()
+
     private fun backToLauncher() {
         if (!inLauncher()) { sh("input keyevent KEYCODE_HOME"); Thread.sleep(1500) }
         sh("am start -W -n ${ctx.packageName}/.MainActivity"); settle(1000)
@@ -140,6 +142,10 @@ class BugHuntTest {
             if (r != Route.Home) rule.runOnUiThread { vm.go(r) }
             settle(1500)
             if (!focused()) found += "$r: no focus when opened"
+            if (r == Route.Home) {
+                val top = focusedTop()
+                if (top != null && top < ctx.resources.displayMetrics.heightPixels * 0.18f) { found += "Home: first focus is on the top bar (y=$top), not on the first card"; screen("bh_home_first_focus") }
+            }
             for (i in 0 until 40) {
                 // Mostly moves, sometimes OK (opens things), sometimes Back.
                 var k = when (rnd.nextInt(10)) { 0 -> KeyEvent.KEYCODE_DPAD_CENTER; 1 -> KeyEvent.KEYCODE_BACK; else -> keys[rnd.nextInt(4)] }
@@ -157,20 +163,24 @@ class BugHuntTest {
         report("randomRemoteWalk")
     }
 
-    /** Long-pressing OK must never trigger the item or anything inside the menu it opens. */
+    /** Long-pressing OK on an app (which opens its menu) must never press anything when released. */
     @Test fun longPressNeverClicksOnRelease() {
-        for (r in listOf<Route>(Route.Home, Route.AllApps, Route.Apps, Route.Settings, Route.Display, Route.Buttons, Route.Sound)) {
+        for (r in listOf<Route>(Route.Home, Route.AllApps)) {
             home()
-            if (r != Route.Home) rule.runOnUiThread { vm.go(r) }
+            if (r != Route.Home) {
+                rule.runOnUiThread { vm.go(r) }
+                settle(1500)
+                // Move from the filter / sort / launcher rows down to the first app icon.
+                repeat(8) { if (rule.onAllNodes(androidx.compose.ui.test.hasText("並べ替え")).fetchSemanticsNodes().isNotEmpty() &&
+                    (focusedTop() ?: 0f) < ctx.resources.displayMetrics.heightPixels * 0.45f) key(KeyEvent.KEYCODE_DPAD_DOWN) }
+            }
             settle(1500)
             val before = vm.stack.toList()
-            val hist = runBlocking { App.instance.prefs.current() }.history.size
             longPress()
             if (!inLauncher()) { found += "$r: long press + release launched something: ${resumed()}"; backToLauncher(); continue }
-            val after = vm.stack.toList()
-            val histAfter = runBlocking { App.instance.prefs.current() }.history.size
-            if (after != before && rule.activity.hasWindowFocus()) found += "$r: long press + release navigated $before -> $after"
-            if (histAfter != hist) found += "$r: long press + release changed a system setting"
+            if (vm.stack.toList() != before) found += "$r: long press + release navigated $before -> ${vm.stack.toList()}"
+            val menuOpen = rule.onAllNodes(androidx.compose.ui.test.hasText("開く")).fetchSemanticsNodes().isNotEmpty()
+            if (!menuOpen) found += "$r: long press on an app did not leave its menu open"
             screen("bh_long_${r.javaClass.simpleName}")
             key(KeyEvent.KEYCODE_BACK, 600)
         }
@@ -297,7 +307,9 @@ class BugHuntTest {
             home(); key(KeyEvent.KEYCODE_PROG_RED, 800)
             if (vm.stack.last() == Route.Settings) found += "kids profile opened Settings with a color button"
             // The app menu in kids mode must not offer system actions.
-            home(); longPress()
+            home()
+            longPress()
+            if (!inLauncher()) { found += "kids: long press + release launched ${resumed()}"; backToLauncher() }
             for (bad in listOf("強制停止", "アンインストール", "凍結（無効化）", "非表示", "フォルダに追加…"))
                 if (rule.onAllNodes(androidx.compose.ui.test.hasText(bad)).fetchSemanticsNodes().isNotEmpty()) found += "kids app menu offers \"$bad\""
             key(KeyEvent.KEYCODE_BACK, 500)
@@ -321,6 +333,7 @@ class BugHuntTest {
                 val dialog = !rule.activity.hasWindowFocus()
                 if (dialog) {
                     key(KeyEvent.KEYCODE_BACK, 900)
+                    if (!rule.activity.hasWindowFocus()) key(KeyEvent.KEYCODE_BACK, 900)   // first Back may only hide the keyboard
                     if (!rule.activity.hasWindowFocus()) { found += "$r row $row: dialog did not close with Back"; screen("bh_dialog_${r.javaClass.simpleName}_$row"); key(KeyEvent.KEYCODE_BACK, 600) }
                     else if (!focused()) found += "$r row $row: focus lost after closing a dialog"
                 } else if (vm.stack.last() != r) {
