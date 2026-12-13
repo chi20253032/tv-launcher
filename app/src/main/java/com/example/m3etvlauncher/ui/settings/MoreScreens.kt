@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.m3etvlauncher.LauncherViewModel
 import com.example.m3etvlauncher.core.Backup
+import com.example.m3etvlauncher.core.Route
 import com.example.m3etvlauncher.data.AppEntry
 import com.example.m3etvlauncher.data.KeyAction
 import com.example.m3etvlauncher.data.KeyBinding
@@ -146,28 +147,27 @@ private typealias App = com.example.m3etvlauncher.core.App
 
 /** Searchable index of the launcher's own settings: (item, where it lives, route). */
 val SETTINGS_INDEX: List<Triple<String, String, com.example.m3etvlauncher.core.Route>> = run {
-    val R = com.example.m3etvlauncher.core.Route
     fun on(route: com.example.m3etvlauncher.core.Route, where: String, vararg items: String) = items.map { Triple(it, where, route) }
-    on(R.LauncherSettings, "ランチャー設定", "テーマ", "明るさ", "背景", "カードの大きさ", "通知をアプリごとにまとめる", "リモコンのボタン", "動画プレビュー",
+    on(Route.LauncherSettings, "ランチャー設定", "テーマ", "明るさ", "背景", "カードの大きさ", "通知をアプリごとにまとめる", "リモコンのボタン", "動画プレビュー",
         "省エネモード", "Shizuku", "権限をまとめて付与", "Shizuku 診断", "標準のランチャー", "元のランチャーを開く", "天気の地域", "TMDB API キー",
         "スクリーンセーバー", "写真の切り替え間隔", "キッズの就寝時間", "PIN", "バックアップ", "自動バックアップ", "QR でバックアップ", "復元", "初回ガイド") +
-    on(R.HomeLayout, "ホームの並び", "ホームの並び", "行の表示・非表示") +
-    on(R.Profiles, "プロフィール", "プロフィール", "キッズ", "利用時間", "アプリごとの時間", "使えるアプリ") +
-    on(R.Usage, "今日の利用時間", "利用時間") +
-    on(R.History, "変更履歴", "元に戻す", "変更履歴") +
-    on(R.Network, "ネットワーク", "Wi-Fi", "保存済みネットワーク", "プロキシ", "プライベート DNS", "MAC アドレス", "IP アドレス") +
-    on(R.Bluetooth, "Bluetooth", "Bluetooth", "ペアリング", "リモコン") +
-    on(R.Display, "画面と映像", "画面オフ", "スリープ", "常に画面オン", "文字サイズ", "画面サイズ", "表示密度", "解像度", "フレームレート", "HDMI-CEC", "HDR") +
-    on(R.Sound, "サウンド", "音量", "操作音", "サラウンド") +
-    on(R.Apps, "アプリ", "アプリ", "システムアプリ", "権限", "強制停止", "アンインストール", "キャッシュ") +
-    on(R.Storage, "ストレージ", "ストレージ", "空き容量", "キャッシュを削除") +
-    on(R.DateLanguage, "日付・時刻・言語", "時刻", "タイムゾーン", "24 時間表示", "言語") +
-    on(R.Keyboard, "キーボード", "キーボード", "M3E キーボード", "入力方法") +
-    on(R.Accessibility, "ユーザー補助", "字幕", "高コントラスト", "色反転", "色補正", "アニメーションを減らす", "TalkBack") +
-    on(R.Developer, "開発者向け", "ADB", "ワイヤレスデバッグ", "アニメーション速度", "アクティビティを保持しない", "バックグラウンドプロセス") +
-    on(R.DeviceInfo, "デバイス情報", "デバイス名", "機種", "Android バージョン", "メモリ", "再起動", "署名") +
-    on(R.QuickSettings, "クイック設定", "スリープタイマー", "画面オフ") +
-    on(R.ShizukuDiag, "Shizuku 診断", "診断", "コマンドの記録")
+    on(Route.HomeLayout, "ホームの並び", "ホームの並び", "行の表示・非表示") +
+    on(Route.Profiles, "プロフィール", "プロフィール", "キッズ", "利用時間", "アプリごとの時間", "使えるアプリ") +
+    on(Route.Usage, "今日の利用時間", "利用時間") +
+    on(Route.History, "変更履歴", "元に戻す", "変更履歴") +
+    on(Route.Network, "ネットワーク", "Wi-Fi", "保存済みネットワーク", "プロキシ", "プライベート DNS", "MAC アドレス", "IP アドレス") +
+    on(Route.Bluetooth, "Bluetooth", "Bluetooth", "ペアリング", "リモコン") +
+    on(Route.Display, "画面と映像", "画面オフ", "スリープ", "常に画面オン", "文字サイズ", "画面サイズ", "表示密度", "解像度", "フレームレート", "HDMI-CEC", "HDR") +
+    on(Route.Sound, "サウンド", "音量", "操作音", "サラウンド") +
+    on(Route.Apps, "アプリ", "アプリ", "システムアプリ", "権限", "強制停止", "アンインストール", "キャッシュ") +
+    on(Route.Storage, "ストレージ", "ストレージ", "空き容量", "キャッシュを削除") +
+    on(Route.DateLanguage, "日付・時刻・言語", "時刻", "タイムゾーン", "24 時間表示", "言語") +
+    on(Route.Keyboard, "キーボード", "キーボード", "M3E キーボード", "入力方法") +
+    on(Route.Accessibility, "ユーザー補助", "字幕", "高コントラスト", "色反転", "色補正", "アニメーションを減らす", "TalkBack") +
+    on(Route.Developer, "開発者向け", "ADB", "ワイヤレスデバッグ", "アニメーション速度", "アクティビティを保持しない", "バックグラウンドプロセス") +
+    on(Route.DeviceInfo, "デバイス情報", "デバイス名", "機種", "Android バージョン", "メモリ", "再起動", "署名") +
+    on(Route.QuickSettings, "クイック設定", "スリープタイマー", "画面オフ") +
+    on(Route.ShizukuDiag, "Shizuku 診断", "診断", "コマンドの記録")
 }
 
 fun searchSettings(q: String): List<Triple<String, String, com.example.m3etvlauncher.core.Route>> {
