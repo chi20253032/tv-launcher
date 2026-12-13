@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher
 
+import androidx.compose.ui.test.click
 import android.graphics.Bitmap
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -149,5 +150,23 @@ class PhoneTest {
         runBlocking { App.instance.prefs.update { it.copy(phoneWidgets = emptyList()) } }
         w.delete(ctx, id); settle()
         assertTrue(rule.onAllNodes(androidx.compose.ui.test.hasTestTag("widget_$id")).fetchSemanticsNodes().isEmpty())
+    }
+
+    /** The drawer's letter rail jumps to the last section; swipe-up can be reassigned. */
+    @Test fun letterRailAndGestureSettings() {
+        rule.runOnUiThread { vm.go(Route.AllApps) }; settle(1500)
+        val rail = rule.onAllNodes(androidx.compose.ui.test.hasTestTag("letter_rail")).fetchSemanticsNodes()
+        if (rail.isNotEmpty()) {
+            rule.onNodeWithTag("letter_rail").performTouchInput { click(androidx.compose.ui.geometry.Offset(width / 2f, height - 4f)) }
+            settle(1000)
+            screen("p09_rail_jump")
+        }
+        rule.runOnUiThread { vm.replace(Route.Home) }; settle(1000)
+        runBlocking { App.instance.prefs.update { it.copy(phoneGestures = mapOf("swipe_up" to com.example.m3etvlauncher.data.KeyBinding(com.example.m3etvlauncher.data.KeyAction.Settings))) } }
+        settle(800)
+        rule.onNodeWithTag("phone_home").performTouchInput { swipeUp(startY = bottom * 0.7f, endY = bottom * 0.2f) }
+        settle(1500)
+        assertEquals(Route.Settings, vm.stack.last())
+        runBlocking { App.instance.prefs.update { it.copy(phoneGestures = emptyMap()) } }
     }
 }
