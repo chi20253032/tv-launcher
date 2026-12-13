@@ -61,6 +61,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
     var paletteDialog by remember { mutableStateOf(false) }
     var gestureDialog by remember { mutableStateOf<String?>(null) }
     var iconPackDialog by remember { mutableStateOf(false) }
+    var tintDialog by remember { mutableStateOf(false) }
     var contrastDialog by remember { mutableStateOf(false) }
     var customColorDialog by remember { mutableStateOf(false) }
     var bgUrlDialog by remember { mutableStateOf(false) }
@@ -131,6 +132,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         header("見た目")
         item { SettingRow("テーマ", prefs.themeSeed.label, Icons.Rounded.Palette) { themeDialog = true } }
         if (prefs.themeSeed == ThemeSeed.Custom) item { SettingRow("好きな色", com.example.m3etvlauncher.ui.components.PRESET_COLORS.firstOrNull { it.second == prefs.customSeed }?.first ?: "カスタム") { customColorDialog = true } }
+        if (prefs.themeSeed == ThemeSeed.Banner) item { SettingRow("アプリの色を使う範囲", prefs.tintScope.label) { tintDialog = true } }
         item { SettingRow("配色のスタイル", prefs.paletteStyle.label + " ・ 1 色から画面全体の色を作る方法") { paletteDialog = true } }
         item { SettingRow("コントラスト", prefs.contrastLevel.label + " ・ 文字と背景の差") { contrastDialog = true } }
         item { SettingRow("明るさ", prefs.themeMode.label) { modeDialog = true } }
@@ -249,6 +251,8 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         vm.updatePrefs { it.copy(backgroundMode = m) }
         if (m == com.example.m3etvlauncher.data.BackgroundMode.Image) bgUrlDialog = true
     }, { bgDialog = false })
+    if (tintDialog) ChoiceDialog("アプリの色を使う範囲", com.example.m3etvlauncher.data.TintScope.entries, prefs.tintScope, { it.label },
+        { v -> vm.updatePrefs { it.copy(tintScope = v) } }, { tintDialog = false })
     if (iconPackDialog) {
         val ctx = androidx.compose.ui.platform.LocalContext.current
         val packs = remember { listOf("" to "なし（アプリのアイコン）") + com.example.m3etvlauncher.core.IconPacks.list(ctx) }

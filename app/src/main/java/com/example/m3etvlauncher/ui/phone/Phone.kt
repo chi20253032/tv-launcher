@@ -104,6 +104,24 @@ fun PhoneAppIcon(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, sh
     }
 }
 
+/** A folder on the phone home: up to four mini icons in a rounded square. */
+@Composable
+fun PhoneFolderIcon(name: String, apps: List<AppEntry>, labelColor: androidx.compose.ui.graphics.Color, labelShadow: Boolean, onClick: () -> Unit) {
+    Column(
+        Modifier.width(76.dp).clip(RoundedCornerShape(16.dp)).combinedClickable(onClick = onClick).padding(vertical = 6.dp)
+            .semantics { contentDescription = name }.testTag("phone_folder_$name"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)).padding(5.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                apps.take(4).chunked(2).forEach { r -> Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { r.forEach { Image(it.icon, null, Modifier.size(20.dp)) } } }
+            }
+        }
+        Text(name, style = MaterialTheme.typography.labelMedium.merge(if (labelShadow) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.7f), blurRadius = 6f)) else androidx.compose.ui.text.TextStyle()),
+            maxLines = 1, overflow = TextOverflow.Ellipsis, color = labelColor, modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
 /** Themed icons: draw the monochrome layer tinted with the theme (Android 13+ apps that ship one). */
 val LocalThemedIcons = androidx.compose.runtime.compositionLocalOf { false }
 
@@ -181,13 +199,26 @@ fun PhoneHome(vm: LauncherViewModel) {
                 // Widgets sit at the top of the first page; the apps fill what is left, then the next pages.
                 val widgets = p.phoneWidgets.filter { com.example.m3etvlauncher.core.Widgets.info(ctx, it.id) != null }
                 val widgetRows = widgets.sumOf { it.rows }.coerceAtMost(rows)
-                val firstCap = cols * (rows - widgetRows)
+                val folders = if (p.profile.kids) emptyList() else p.profile.folders
+                val folderRows = if (folders.isEmpty()) 0 else ((folders.size + cols - 1) / cols)
+                val firstCap = cols * (rows - widgetRows - folderRows).coerceAtLeast(0)
                 val pages = (listOf(pageApps.take(firstCap)) + pageApps.drop(firstCap).chunked(cols * rows)).filterIndexed { i, l -> i == 0 || l.isNotEmpty() }
                 val pager = rememberPagerState { pages.size }
                 Column(Modifier.fillMaxSize()) {
                     HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().testTag("phone_pages")) { page ->
                         Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
                             if (page == 0) widgets.forEach { w -> WidgetView(w, onLongPress = { widgetMenu = w }) }
+                            if (page == 0) folders.chunked(cols).forEach { line ->
+                                Row(Modifier.fillMaxWidth().height(100.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    line.forEach { f ->
+                                        val members = f.apps.mapNotNull { pkg -> ui.all.firstOrNull { it.packageName == pkg } }
+                                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                            PhoneFolderIcon(f.name, members, onWall, wallpaper) { vm.go(Route.Folder(f.id)) }
+                                        }
+                                    }
+                                    repeat(cols - line.size) { Spacer(Modifier.weight(1f)) }
+                                }
+                            }
                             pages[page].chunked(cols).forEach { line ->
                                 Row(Modifier.fillMaxWidth().height(100.dp), verticalAlignment = Alignment.CenterVertically) {
                                     line.forEach { a ->

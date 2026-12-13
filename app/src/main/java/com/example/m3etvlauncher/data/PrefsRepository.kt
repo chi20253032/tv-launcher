@@ -90,6 +90,8 @@ data class RowSetting(val row: HomeRow, val visible: Boolean = true)
 
 enum class BackgroundMode(val label: String) { Generated("アプリの色から生成"), Banner("フォーカス中のアプリの画像（ぼかし）"), Image("画像（URL）"), None("なし") }
 
+enum class TintScope(val label: String) { All("画面全体"), Accent("ボタンと枠の色だけ"), Backdrop("背景だけ") }
+
 enum class BackdropStyle(val label: String) { Mesh("メッシュ"), Gradient("グラデーション"), Shapes("シェイプ"), Solid("単色") }
 
 /** A widget on the phone home: its host id and height in rows (~100dp each). */
@@ -167,6 +169,8 @@ data class Prefs(
     val paletteStyle: com.example.m3etvlauncher.core.PaletteStyle = com.example.m3etvlauncher.core.PaletteStyle.TonalSpot,
     val contrastLevel: com.example.m3etvlauncher.core.ContrastLevel = com.example.m3etvlauncher.core.ContrastLevel.Standard,
     val customSeed: Int = 0xFF6750A4.toInt(),
+    /** With the "focused app" theme: how much of the UI follows the app's color. */
+    val tintScope: TintScope = TintScope.All,
     /** Colors chosen by hand for single apps (package -> seed ARGB); they win over the extracted color. */
     val appSeeds: Map<String, Int> = emptyMap(),
     val allAppsSort: AppSort = AppSort.Name,

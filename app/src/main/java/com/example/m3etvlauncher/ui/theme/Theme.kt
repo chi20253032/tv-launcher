@@ -90,13 +90,22 @@ fun LauncherTheme(
     style: com.example.m3etvlauncher.core.PaletteStyle = com.example.m3etvlauncher.core.PaletteStyle.TonalSpot,
     contrast: com.example.m3etvlauncher.core.ContrastLevel = com.example.m3etvlauncher.core.ContrastLevel.Standard,
     customSeed: Int = 0xFF6750A4.toInt(),
+    tint: com.example.m3etvlauncher.data.TintScope = com.example.m3etvlauncher.data.TintScope.All,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
     fun sch(c: Color, m: com.example.m3etvlauncher.data.ThemeMode) = schemeFromSeed(c, m, style, contrast)
-    val scheme = androidx.compose.runtime.remember(seed, bannerSeed, mode, style, contrast, customSeed) { when {
+    val scheme = androidx.compose.runtime.remember(seed, bannerSeed, mode, style, contrast, customSeed, tint) { when {
         seed == ThemeSeed.Custom -> sch(Color(customSeed), mode)
-        seed == ThemeSeed.Banner && bannerSeed != null -> sch(bannerSeed, mode)
+        seed == ThemeSeed.Banner && bannerSeed != null && tint == com.example.m3etvlauncher.data.TintScope.All -> sch(bannerSeed, mode)
+        seed == ThemeSeed.Banner && bannerSeed != null && tint == com.example.m3etvlauncher.data.TintScope.Accent -> {
+            // Surfaces stay neutral (base violet scheme); only accents follow the app.
+            val app = sch(bannerSeed, mode); val base = sch(Color(ThemeSeed.Violet.argb), mode)
+            base.copy(primary = app.primary, onPrimary = app.onPrimary, primaryContainer = app.primaryContainer, onPrimaryContainer = app.onPrimaryContainer,
+                secondaryContainer = app.secondaryContainer, onSecondaryContainer = app.onSecondaryContainer,
+                tertiary = app.tertiary, onTertiary = app.onTertiary, tertiaryContainer = app.tertiaryContainer, onTertiaryContainer = app.onTertiaryContainer)
+        }
+        seed == ThemeSeed.Banner && tint == com.example.m3etvlauncher.data.TintScope.Backdrop -> sch(Color(ThemeSeed.Violet.argb), mode)
         (seed == ThemeSeed.Dynamic || seed == ThemeSeed.Banner) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
             if (mode == com.example.m3etvlauncher.data.ThemeMode.Light) androidx.compose.material3.dynamicLightColorScheme(context)
             else dynamicDarkColorScheme(context).let { if (mode == com.example.m3etvlauncher.data.ThemeMode.Black) it.copy(background = Color.Black, surface = Color.Black, surfaceContainerLowest = Color.Black) else it }
