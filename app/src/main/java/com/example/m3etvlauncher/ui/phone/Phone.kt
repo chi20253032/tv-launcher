@@ -1,5 +1,7 @@
 package com.example.m3etvlauncher.ui.phone
 
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.foundation.clickable
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -331,12 +333,32 @@ fun PhoneDrawer(vm: LauncherViewModel) {
         val t = q.trim().lowercase()
         (ui.tvApps + ui.otherApps).filter { t.isEmpty() || t in it.label.lowercase() || t in it.packageName.lowercase() }.sortedBy { it.label.lowercase() }
     }
+    // Work profile: apps of other user profiles (LauncherApps), shown in a second tab.
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val work = remember { workApps(ctx) }
+    var tab by remember { mutableStateOf(0) }
     val groups = remember(apps) { apps.groupBy { drawerSection(it.label) } }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest).systemBarsPadding().imePadding().testTag("phone_drawer")) {
         OutlinedTextField(q, { q = it }, singleLine = true, label = { Text("アプリを検索") }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
             shape = CircleShape, modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("apps_filter"),
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Go),
             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { apps.firstOrNull()?.let { vm.launch(it.packageName) } }))
+        if (work.isNotEmpty()) androidx.compose.material3.PrimaryTabRow(selectedTabIndex = tab) {
+            androidx.compose.material3.Tab(tab == 0, { tab = 0 }, text = { Text("個人") })
+            androidx.compose.material3.Tab(tab == 1, { tab = 1 }, text = { Text("仕事") }, modifier = Modifier.testTag("work_tab"))
+        }
+        if (tab == 1 && work.isNotEmpty()) {
+            val t = q.trim().lowercase()
+            LazyVerticalGrid(GridCells.Adaptive(84.dp), contentPadding = PaddingValues(12.dp), modifier = Modifier.weight(1f)) {
+                items(work.filter { t.isEmpty() || t in it.label.lowercase() }, key = { "w" + it.component.flattenToString() }) { w ->
+                    Column(Modifier.clip(RoundedCornerShape(16.dp)).clickable { w.launch(ctx) }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Image(w.icon, w.label, Modifier.size(52.dp))
+                        Text(w.label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+            return@Column
+        }
         if (apps.isEmpty()) Text("「$q」に一致するアプリはありません", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
         val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -389,3 +411,22 @@ fun drawerSection(label: String): String {
     if (i >= 0) return "あかさたなはまやらわ"[when { i < 35 -> i / 5; i < 38 -> 7; i < 43 -> 8; else -> 9 }].toString()
     return "#"
 }
+
+
+/** An app of a work (or other) profile. */
+class WorkApp(val label: String, val icon: androidx.compose.ui.graphics.ImageBitmap, val component: android.content.ComponentName, val user: android.os.UserHandle) {
+    fun launch(ctx: android.content.Context) = runCatching {
+        ctx.getSystemService(android.content.pm.LauncherApps::class.java).startMainActivity(component, user, null, null)
+    }
+}
+
+/** Apps of every profile except this one (work profile); empty when there is none. */
+fun workApps(ctx: android.content.Context): List<WorkApp> = runCatching {
+    val la = ctx.getSystemService(android.content.pm.LauncherApps::class.java)
+    val me = android.os.Process.myUserHandle()
+    la.profiles.filter { it != me }.flatMap { u ->
+        la.getActivityList(null, u).map { a ->
+            WorkApp(a.label.toString(), a.getBadgedIcon(0).toBitmap(144, 144).asImageBitmap(), a.componentName, u)
+        }
+    }.sortedBy { it.label.lowercase() }
+}.getOrDefault(emptyList())
