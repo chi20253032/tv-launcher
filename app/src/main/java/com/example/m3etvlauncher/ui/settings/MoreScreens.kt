@@ -189,17 +189,24 @@ val SETTINGS_INDEX: List<Triple<String, String, com.example.m3etvlauncher.core.R
     on(Route.ShizukuDiag, "Shizuku 診断", "診断", "コマンドの記録")
 }
 
-fun searchSettings(q: String): List<Triple<String, String, com.example.m3etvlauncher.core.Route>> {
+/** Settings that only exist on one kind of home, so search doesn't offer them on the other. */
+private val PHONE_ONLY = setOf("スマホ")
+private val TV_ONLY = setOf("背景", "カードの大きさ", "リモコンのボタン", "動画プレビュー")
+fun forDevice(phone: Boolean, e: Triple<String, String, com.example.m3etvlauncher.core.Route>) =
+    if (phone) e.first !in TV_ONLY && e.third != com.example.m3etvlauncher.core.Route.Buttons else e.first !in PHONE_ONLY
+
+fun searchSettings(q: String, phone: Boolean = false): List<Triple<String, String, com.example.m3etvlauncher.core.Route>> {
     val t = q.trim().lowercase()
     if (t.isEmpty()) return emptyList()
-    return SETTINGS_INDEX.filter { t in it.first.lowercase() || t in it.second.lowercase() }
+    return SETTINGS_INDEX.filter { forDevice(phone, it) && (t in it.first.lowercase() || t in it.second.lowercase()) }
         .sortedBy { if (it.first.lowercase().startsWith(t)) 0 else 1 }
 }
 
 @Composable
 fun SettingsSearchScreen(vm: LauncherViewModel) {
     var q by remember { mutableStateOf("") }
-    val results = remember(q) { searchSettings(q) }
+    val phoneUi = com.example.m3etvlauncher.ui.phone.LocalPhoneUi.current
+    val results = remember(q, phoneUi) { searchSettings(q, phoneUi) }
     SettingsPage("設定を検索", onBack = { vm.back() }, subtitle = if (q.isBlank()) "例: DNS、スリープ、キーボード" else "${results.size} 件") {
         item(key = "q") {
             androidx.compose.material3.OutlinedTextField(q, { q = it }, singleLine = true, label = { Text("検索") },

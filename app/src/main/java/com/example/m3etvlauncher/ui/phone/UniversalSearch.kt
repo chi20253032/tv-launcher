@@ -66,7 +66,7 @@ fun UniversalResults(vm: LauncherViewModel, query: String) {
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it }
     val calc = remember(q) { Calc.eval(q) }
-    val settings = remember(q) { SETTINGS_INDEX.filter { q.lowercase() in it.first.lowercase() }.distinctBy { it.first }.take(3) }
+    val settings = remember(q) { SETTINGS_INDEX.filter { com.example.m3etvlauncher.ui.settings.forDevice(true, it) && q.lowercase() in it.first.lowercase() }.distinctBy { it.first }.take(3) }
     val contacts by produceState(emptyList<Contact>(), q, granted) { value = withContext(Dispatchers.IO) { searchContacts(ctx, q) } }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("universal_results")) {
         calc?.let { r -> ResultRow(Icons.Rounded.Calculate, "= $r", q, Modifier.testTag("calc_result")) {
