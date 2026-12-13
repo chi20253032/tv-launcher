@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -264,6 +265,30 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun removeFromFolder(id: String, pkg: String) = viewModelScope.launch { prefsRepo.removeFromFolder(id, pkg) }
     fun renameFolder(id: String, name: String) = viewModelScope.launch { prefsRepo.renameFolder(id, name) }
     fun deleteFolder(id: String) = viewModelScope.launch { prefsRepo.deleteFolder(id) }
+
+    private fun editProfile(f: (com.example.m3etvlauncher.data.Profile) -> com.example.m3etvlauncher.data.Profile) =
+        updatePrefs { p -> p.copy(profiles = p.profiles.map { if (it.id == p.profile.id) f(it) else it }) }
+    /** Phone dock contents (keeps at most five). */
+    fun editPhoneDock(f: (List<String>) -> List<String>) = updatePrefs { p -> p.copy(phoneDock = f(p.phoneDock).distinct().take(5)) }
+    /** Drag on the phone home: move [pkg] to [to] among [visible]; the dock is frozen so it doesn't shift. */
+    fun reorderHome(visible: List<String>, pkg: String, to: Int, dock: List<String>) = updatePrefs { p ->
+        val l = visible.toMutableList(); l.remove(pkg); l.add(to.coerceIn(0, l.size), pkg)
+        val fav = l + p.profile.favorites.filter { it !in l }
+        p.copy(phoneDock = p.phoneDock.ifEmpty { dock }, profiles = p.profiles.map { if (it.id == p.profile.id) it.copy(favorites = fav) else it })
+    }
+    /** Drop one app onto another: they become a new folder (or join the folder the target is already in). */
+    fun mergeIntoFolder(target: String, dragged: String, dock: List<String>) = updatePrefs { p ->
+        val prof = p.profile
+        val folders = prof.folders + com.example.m3etvlauncher.data.AppFolder(name = "フォルダ", apps = listOf(target, dragged))
+        val visible = ui.value.let { u -> (u.favorites.ifEmpty { u.otherApps + u.tvApps }).map { it.packageName } }
+        val fav = (prof.favorites.ifEmpty { visible }) - target - dragged
+        p.copy(phoneDock = p.phoneDock.ifEmpty { dock }, profiles = p.profiles.map { if (it.id == prof.id) it.copy(folders = folders, favorites = fav) else it })
+    }
+    /** Save a backup right away (layout, folders, dock and settings). */
+    fun backupNow() = runShell {
+        val p = prefsRepo.prefs.first()
+        "バックアップ: " + com.example.m3etvlauncher.core.Backup.save(getApplication(), p).message.ifBlank { "保存先が設定されていません（設定 → バックアップ）" }
+    }
 
     /** Run what a remote button is bound to. Returns false when nothing is bound. */
     fun runKeyAction(b: com.example.m3etvlauncher.data.KeyBinding): Boolean {

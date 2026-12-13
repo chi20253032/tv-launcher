@@ -16,7 +16,7 @@ private val Context.dataStore by preferencesDataStore("launcher_prefs")
 enum class ThemeSeed(val argb: Long, val label: String) {
     Banner(0, "フォーカス中のアプリ"), Dynamic(0, "システム"), Violet(0xFF6750A4, "バイオレット"),
     Ocean(0xFF006A6A, "オーシャン"), Sunset(0xFFB3261E, "サンセット"), Forest(0xFF386A20, "フォレスト"),
-    Custom(0, "好きな色"),
+    Custom(0, "好きな色"), Wallpaper(0, "壁紙の色"),
 }
 
 @Serializable
@@ -190,11 +190,15 @@ data class Prefs(
     val themedIcons: Boolean = false,
     /** Phone home gestures ("swipe_up", "swipe_down", "double_tap") -> action; missing keys use the defaults. */
     val phoneGestures: Map<String, KeyBinding> = emptyMap(),
+    /** Apps in the phone dock, in order; empty = the first five home apps. */
+    val phoneDock: List<String> = emptyList(),
 ) {
     fun gesture(key: String): KeyBinding = phoneGestures[key] ?: when (key) {
         "swipe_up" -> KeyBinding(KeyAction.AllApps)
         "swipe_down" -> KeyBinding(if (phoneSwipeDownNotifications) KeyAction.NotificationShade else KeyAction.None)
         "double_tap" -> KeyBinding(if (phoneDoubleTapSleep) KeyAction.Sleep else KeyAction.None)
+        "pinch_in" -> KeyBinding(KeyAction.AllApps)
+        "two_down" -> KeyBinding(KeyAction.QuickSettings)
         else -> KeyBinding(KeyAction.None)
     }
     /** Theme mode in effect now (Auto resolved by the hour). */

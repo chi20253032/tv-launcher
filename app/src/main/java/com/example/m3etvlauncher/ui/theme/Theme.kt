@@ -97,6 +97,7 @@ fun LauncherTheme(
     fun sch(c: Color, m: com.example.m3etvlauncher.data.ThemeMode) = schemeFromSeed(c, m, style, contrast)
     val scheme = androidx.compose.runtime.remember(seed, bannerSeed, mode, style, contrast, customSeed, tint) { when {
         seed == ThemeSeed.Custom -> sch(Color(customSeed), mode)
+        seed == ThemeSeed.Wallpaper -> sch(Color(wallpaperSeed(context)), mode)
         seed == ThemeSeed.Banner && bannerSeed != null && tint == com.example.m3etvlauncher.data.TintScope.All -> sch(bannerSeed, mode)
         seed == ThemeSeed.Banner && bannerSeed != null && tint == com.example.m3etvlauncher.data.TintScope.Accent -> {
             // Surfaces stay neutral (base violet scheme); only accents follow the app.
@@ -120,3 +121,8 @@ fun LauncherTheme(
         content = content,
     )
 }
+
+/** Main color of the system wallpaper (Android 8.1+), or violet when it can't be read. */
+fun wallpaperSeed(ctx: android.content.Context): Int = runCatching {
+    if (Build.VERSION.SDK_INT >= 27) android.app.WallpaperManager.getInstance(ctx).getWallpaperColors(android.app.WallpaperManager.FLAG_SYSTEM)?.primaryColor?.toArgb() else null
+}.getOrNull() ?: ThemeSeed.Violet.argb.toInt()

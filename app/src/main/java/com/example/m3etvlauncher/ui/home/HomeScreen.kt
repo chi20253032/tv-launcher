@@ -328,11 +328,21 @@ fun AppMenu(vm: LauncherViewModel, app: AppEntry, isFav: Boolean, kids: Boolean,
     }
     // Row the app sits in, for left/right moves of non-favorites.
     val rowList = (if (app.isTvApp) ui.tvApps else ui.otherApps).map { it.packageName }
+    val phone = com.example.m3etvlauncher.ui.phone.LocalPhoneUi.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val shortcuts = remember(app.packageName) { com.example.m3etvlauncher.core.Shortcuts.forApp(ctx, app.packageName) }
     ContextMenuDialog(
         title = app.label,
         onDismiss = onDismiss,
         actions = buildList {
             add(MenuAction("開く", Icons.Rounded.PlayArrow) { vm.launch(app.packageName) })
+            shortcuts.forEach { sc -> add(MenuAction((sc.shortLabel ?: sc.longLabel ?: sc.id).toString(), Icons.AutoMirrored.Rounded.ArrowForward) { com.example.m3etvlauncher.core.Shortcuts.start(ctx, sc) }) }
+            if (phone && !kids) {
+                val inDock = app.packageName in ui.prefs.phoneDock
+                add(MenuAction(if (inDock) "ドックから外す" else "ドックに追加", Icons.Rounded.Apps) {
+                    vm.editPhoneDock { d -> if (inDock) d - app.packageName else (d + app.packageName).takeLast(5) }
+                })
+            }
             add(MenuAction(if (isFav) "お気に入りから外す" else "お気に入りに追加",
                 if (isFav) Icons.Rounded.StarBorder else Icons.Rounded.Star) { vm.toggleFavorite(app.packageName) })
             if (isFav) {
