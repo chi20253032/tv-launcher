@@ -29,10 +29,13 @@ jobs:
           IN_PREV: ${{ inputs.previous }}
           IN_LATEST: ${{ inputs.latest }}
         run: |
-          tags=$(gh api "repos/${{ github.repository }}/releases?per_page=10" --jq '[.[] | select(.draft|not) | .tag_name] | .[]')
+          tags=$(gh api "repos/${{ github.repository }}/releases?per_page=20" --jq '[.[] | select(.draft|not) | .tag_name] | .[]')
+          stable=$(gh api "repos/${{ github.repository }}/releases?per_page=20" --jq '[.[] | select((.draft|not) and (.prerelease|not)) | .tag_name] | .[]')
           LATEST=${IN_LATEST:-$(echo "$tags" | sed -n 1p | sed 's/^v//')}
-          PREV=${IN_PREV:-$(echo "$tags" | sed -n 2p | sed 's/^v//')}
-          OLDER=$(echo "$tags" | sed -n 3p | sed 's/^v//')
+          # Update from the stable releases before it (never from another beta).
+          rest=$(echo "$stable" | sed 's/^v//' | grep -vx "$LATEST")
+          PREV=${IN_PREV:-$(echo "$rest" | sed -n 1p)}
+          OLDER=$(echo "$rest" | sed -n 2p)
           echo "PREV=$PREV" >> "$GITHUB_ENV"; echo "LATEST=$LATEST" >> "$GITHUB_ENV"; echo "OLDER=$OLDER" >> "$GITHUB_ENV"
           mkdir -p apks
           gh release download "v$PREV" -R ${{ github.repository }} -p '*.apk' -O apks/prev.apk

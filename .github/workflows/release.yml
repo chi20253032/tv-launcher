@@ -9,6 +9,11 @@ on:
         description: "Version to publish, e.g. 1.0.0 (empty = build only, no release)"
         required: false
         default: ""
+      beta:
+        description: "Publish as a beta (pre-release, tag vX.Y.Z-beta.N) before the tests finish"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -38,17 +43,24 @@ jobs:
       - name: Version from tag
         env:
           INPUT_VERSION: ${{ inputs.version }}
+          INPUT_BETA: ${{ inputs.beta }}
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             echo "VERSION_NAME=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
             echo "TAG=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+          elif [ -n "$INPUT_VERSION" ] && [ "$INPUT_BETA" = "true" ]; then
+            V="${INPUT_VERSION#v}-beta.${{ github.run_number }}"
+            echo "VERSION_NAME=$V" >> "$GITHUB_ENV"
+            echo "TAG=v$V" >> "$GITHUB_ENV"
+            echo "PRERELEASE=--prerelease" >> "$GITHUB_ENV"
           elif [ -n "$INPUT_VERSION" ]; then
             echo "VERSION_NAME=${INPUT_VERSION#v}" >> "$GITHUB_ENV"
             echo "TAG=v${INPUT_VERSION#v}" >> "$GITHUB_ENV"
           else
             echo "VERSION_NAME=0.0.0-dev" >> "$GITHUB_ENV"
           fi
-          echo "VERSION_CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
+          # Minutes since the epoch: always increases, for betas and releases alike (so a beta can update to the release).
+          echo "VERSION_CODE=$(( $(date +%s) / 60 ))" >> "$GITHUB_ENV"
 
       - name: Build
         env:
@@ -74,9 +86,11 @@ jobs:
           SIGNER=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
           CERT=$("$SIGNER" verify --print-certs m3e-tv-launcher-*.apk | grep -m1 'SHA-256' | sed 's/.*: //')
           echo "Signing certificate SHA-256: $CERT"
-          NOTES="署名証明書 SHA-256: \`$CERT\`（端末の 設定 → デバイス情報 で表示される値と一致すれば上書き更新できます）"
+          BETA_NOTE=""
+          [ -n "$PRERELEASE" ] && BETA_NOTE="**ベータ版**：テストが終わる前の版です。Obtainium では「プレリリースを含める」をオンにすると届きます。"$'\n\n'
+          NOTES="${BETA_NOTE}署名証明書 SHA-256: \`$CERT\`（端末の 設定 → デバイス情報 で表示される値と一致すれば上書き更新できます）"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" m3e-tv-launcher-*.apk --clobber
           else
-            gh release create "$TAG" m3e-tv-launcher-*.apk --target "$GITHUB_SHA" --generate-notes --notes "$NOTES" --title "$TAG"
+            gh release create "$TAG" m3e-tv-launcher-*.apk --target "$GITHUB_SHA" --generate-notes --notes "$NOTES" --title "$TAG" $PRERELEASE
           fi
