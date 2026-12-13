@@ -153,7 +153,17 @@ data class Prefs(
     }
 
     /** Saved rows plus any rows added in newer versions. */
-    val rows: List<RowSetting> get() = homeRows + HomeRow.entries.filter { r -> homeRows.none { it.row == r } }.map { RowSetting(it) }
+    val rows: List<RowSetting> get() {
+        // Rows added in newer versions go right after the row that precedes them by default, not at the bottom.
+        val out = homeRows.distinctBy { it.row }.toMutableList()
+        for (r in HomeRow.entries) {
+            if (out.any { it.row == r }) continue
+            val prev = HomeRow.entries.take(r.ordinal).lastOrNull { p -> out.any { it.row == p } }
+            val at = if (prev == null) 0 else out.indexOfFirst { it.row == prev } + 1
+            out.add(at, RowSetting(r))
+        }
+        return out
+    }
     val profile: Profile get() = profiles.firstOrNull { it.id == currentProfileId } ?: profiles.first()
 
     /** User-entered key, else the one baked in at build time (TMDB_API_KEY secret). */

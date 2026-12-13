@@ -128,4 +128,12 @@ class PrefsTest {
         assertEquals(true, r.numberKeysOpenFavorites); assertEquals(emptyList<com.example.m3etvlauncher.data.AppFolder>(), r.profile.folders)
         assertEquals(true, r.rows.any { it.row == com.example.m3etvlauncher.data.HomeRow.Folders })
     }
+
+    @Test fun newRowsAreInsertedInTheirDefaultPlace() {
+        val H = com.example.m3etvlauncher.data.HomeRow
+        val saved = listOf(H.TvApps, H.Favorites, H.WatchNext, H.Trending, H.Channels, H.OtherApps).map { com.example.m3etvlauncher.data.RowSetting(it) }
+        val rows = Prefs(homeRows = saved).rows.map { it.row }
+        assertEquals(listOf(H.TvApps, H.Favorites, H.Folders, H.WatchNext, H.Trending, H.Channels, H.OtherApps), rows)
+        assertEquals(H.entries.toList(), Prefs().rows.map { it.row })
+    }
 }
