@@ -74,7 +74,8 @@ fun FolderScreen(vm: LauncherViewModel, id: String) {
 
 /** Remote button mapping: color keys and number keys. */
 val BINDABLE_KEYS = listOf("RED" to "赤ボタン", "GREEN" to "緑ボタン", "YELLOW" to "黄ボタン", "BLUE" to "青ボタン") +
-    (1..9).map { "$it" to "数字 $it" }
+    (1..9).map { "$it" to "数字 $it" } +
+    listOf("RED" to "赤ボタン", "GREEN" to "緑ボタン", "YELLOW" to "黄ボタン", "BLUE" to "青ボタン").map { (k, n) -> "${k}_long" to "$n（長押し）" }
 
 @Composable
 fun ButtonsScreen(vm: LauncherViewModel) {

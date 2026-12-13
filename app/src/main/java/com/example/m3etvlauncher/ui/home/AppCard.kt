@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher.ui.home
 
+import com.example.m3etvlauncher.ui.components.focusSheen
 import android.view.KeyEvent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -61,14 +62,19 @@ fun BannerCard(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, modi
     val p by animateFocus(focused)
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape((28 - 12 * p).dp)
+    // One sheen sweep each time the card gains focus (skipped with calm motion).
+    val sheen = remember { androidx.compose.animation.core.Animatable(0f) }
+    val calm = com.example.m3etvlauncher.ui.components.LocalCalmMotion.current
+    androidx.compose.runtime.LaunchedEffect(focused) { if (focused && !calm) { sheen.snapTo(0f); sheen.animateTo(1f, androidx.compose.animation.core.tween(900)) } }
 
     val k = LocalCardScale.current
     Column(Modifier.width(240.dp * k), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier
                 .size(240.dp * k, 135.dp * k)
-                .focusScale(p, 1.12f, shape)
+                .focusScale(p, 1.12f, shape, glow = colors.primary)
                 .clip(shape)
+                .focusSheen(p, sheen.value)
                 .background(lerp(colors.surfaceContainerHigh, colors.primaryContainer, p))
                 .border((4 * p).dp, colors.primary.copy(alpha = p), shape)
                 .testTag("icon_${app.packageName}")

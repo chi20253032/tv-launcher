@@ -1,5 +1,7 @@
 package com.example.m3etvlauncher.ui.components
 
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.composed
 import androidx.compose.animation.core.animateFloatAsState
@@ -27,12 +29,26 @@ val LocalCalmMotion = androidx.compose.runtime.staticCompositionLocalOf { false 
  * Focus lift. The shadow follows [shape]; without it graphicsLayer draws a rectangular shadow,
  * which showed up as a square frame around round buttons and rounded cards.
  */
-fun Modifier.focusScale(progress: Float, max: Float = 1.1f, shape: androidx.compose.ui.graphics.Shape) = graphicsLayer {
+fun Modifier.focusScale(progress: Float, max: Float = 1.1f, shape: androidx.compose.ui.graphics.Shape,
+                        glow: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified) = graphicsLayer {
     val s = 1f + (max - 1f) * progress
     scaleX = s; scaleY = s
     this.shape = shape
     clip = false
-    shadowElevation = 24f * progress
+    shadowElevation = (if (glow.isSpecified) 40f else 24f) * progress
+    // Colored glow (Android 9+): the shadow takes the app/theme color instead of black.
+    if (glow.isSpecified) { ambientShadowColor = glow; spotShadowColor = glow }
+}
+
+/** A soft light sweep across a focused card (M3 Expressive "sheen"). */
+fun Modifier.focusSheen(progress: Float, phase: Float) = drawWithContent {
+    drawContent()
+    if (progress > 0.01f) {
+        val x = size.width * (phase * 2f - 0.5f)
+        drawRect(androidx.compose.ui.graphics.Brush.linearGradient(
+            listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.22f * progress), androidx.compose.ui.graphics.Color.Transparent),
+            start = androidx.compose.ui.geometry.Offset(x - size.width * 0.3f, 0f), end = androidx.compose.ui.geometry.Offset(x + size.width * 0.3f, size.height)))
+    }
 }
 
 /**

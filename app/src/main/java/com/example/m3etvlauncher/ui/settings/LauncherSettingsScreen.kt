@@ -270,7 +270,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         { v -> vm.updatePrefs { it.copy(contrastLevel = v) } }, { contrastDialog = false })
     if (customColorDialog) com.example.m3etvlauncher.ui.components.ColorPickerDialog("好きな色",
         com.example.m3etvlauncher.ui.components.PRESET_COLORS.map { (n, c) -> n to c }, prefs.customSeed,
-        dark = prefs.themeMode != com.example.m3etvlauncher.data.ThemeMode.Light,
+        dark = prefs.effectiveThemeMode != com.example.m3etvlauncher.data.ThemeMode.Light,
         onSelect = { c -> if (c != null) vm.updatePrefs { it.copy(customSeed = c) } }, onDismiss = { customColorDialog = false })
     if (styleDialog) ChoiceDialog("背景のスタイル", com.example.m3etvlauncher.data.BackdropStyle.entries, prefs.backdropStyle, { it.label }, { st ->
         vm.updatePrefs { it.copy(backdropStyle = st) }

@@ -39,7 +39,10 @@ data class Profile(
 /** Which home to show: decided from the device, or forced. */
 enum class UiMode(val label: String) { Auto("自動（端末に合わせる）"), Tv("テレビ"), Phone("スマホ・タブレット") }
 
-enum class ThemeMode(val label: String) { Dark("ダーク"), Light("ライト"), Black("ブラック（有機 EL 向け）") }
+enum class ThemeMode(val label: String) { Dark("ダーク"), Light("ライト"), Black("ブラック（有機 EL 向け）"), Auto("時間帯で自動（朝昼ライト・夜ダーク・深夜ブラック）") }
+
+/** The mode in effect at [hour] (0-23): Auto follows the time of day. */
+fun ThemeMode.atHour(hour: Int): ThemeMode = if (this != ThemeMode.Auto) this else when (hour) { in 7..16 -> ThemeMode.Light; in 17..22 -> ThemeMode.Dark; else -> ThemeMode.Black }
 
 enum class AppSort(val label: String) { Name("名前順"), Recent("最近使った順"), Installed("インストールが新しい順") }
 
@@ -192,6 +195,8 @@ data class Prefs(
         "double_tap" -> KeyBinding(if (phoneDoubleTapSleep) KeyAction.Sleep else KeyAction.None)
         else -> KeyBinding(KeyAction.None)
     }
+    /** Theme mode in effect now (Auto resolved by the hour). */
+    val effectiveThemeMode: ThemeMode get() = themeMode.atHour(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))
     val noBlur: Boolean get() = ecoMode && ecoBlur
     val noVideo: Boolean get() = ecoMode && ecoVideo
     val calmMotion: Boolean get() = ecoMode && ecoMotion

@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher
 
+import com.example.m3etvlauncher.data.atHour
 import kotlinx.coroutines.launch
 import android.content.Intent
 import android.os.Bundle
@@ -98,7 +99,18 @@ class MainActivity : ComponentActivity() {
 
     private val voice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val text = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (!text.isNullOrBlank()) { voiceQuery = text; vm.go(Route.Search) }
+        if (!text.isNullOrBlank()) {
+            val apps = vm.ui.value.all.map { it.packageName to it.label }
+            when (val c = com.example.m3etvlauncher.core.VoiceCommands.parse(text, apps)) {
+                is com.example.m3etvlauncher.core.VoiceCommands.Command.Open -> vm.launch(c.pkg)
+                is com.example.m3etvlauncher.core.VoiceCommands.Command.SearchIn -> {
+                    val i = android.content.Intent(android.content.Intent.ACTION_SEARCH).setPackage(c.pkg)
+                        .putExtra(android.app.SearchManager.QUERY, c.query).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (runCatching { startActivity(i) }.isFailure) { voiceQuery = c.query; vm.go(Route.Search) }
+                }
+                is com.example.m3etvlauncher.core.VoiceCommands.Command.Search -> { voiceQuery = c.query; vm.go(Route.Search) }
+            }
+        }
     }
 
     private fun startVoice() {
@@ -130,7 +142,11 @@ class MainActivity : ComponentActivity() {
                 if (!ui.loading && !ui.prefs.onboardingDone && route == Route.Home) vm.replace(Route.Onboarding)
             }
 
-            LauncherTheme(seed = ui.prefs.themeSeed, bannerSeed = seed, mode = ui.prefs.themeMode,
+            val hour by androidx.compose.runtime.produceState(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
+                while (true) { kotlinx.coroutines.delay(60_000); value = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
+            }
+            val mode = ui.prefs.themeMode.let { m -> if (m == com.example.m3etvlauncher.data.ThemeMode.Auto) com.example.m3etvlauncher.data.ThemeMode.Auto.atHour(hour) else m }
+            LauncherTheme(seed = ui.prefs.themeSeed, bannerSeed = seed, mode = mode,
                 style = ui.prefs.paletteStyle, contrast = ui.prefs.contrastLevel, customSeed = ui.prefs.customSeed, tint = ui.prefs.tintScope) {
               androidx.compose.material3.Surface(color = if (com.example.m3etvlauncher.core.DeviceKind.isPhoneUi(this@MainActivity, ui.prefs.uiMode) && ui.prefs.phoneShowWallpaper && route == Route.Home)
                   androidx.compose.ui.graphics.Color.Transparent else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLowest) {
@@ -202,10 +218,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private var longFired: String? = null
+
     /** Color / number remote buttons, while Home is showing. */
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
         if (com.example.m3etvlauncher.ui.components.HeldKeys.isCenter(event.keyCode))
             com.example.m3etvlauncher.ui.components.HeldKeys.centerHeld = event.action == android.view.KeyEvent.ACTION_DOWN
+        // Long press of a color / number button runs its "long" binding (e.g. RED_long) instead of the short one.
+        if (vm.stack.lastOrNull() == Route.Home) com.example.m3etvlauncher.core.Keys.name(event.keyCode)?.let { k ->
+            val long = vm.ui.value.prefs.keyBindings["${k}_long"]
+            if (long != null && long.action != com.example.m3etvlauncher.data.KeyAction.None) {
+                if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount == 1) { longFired = k; vm.runKeyAction(long); return true }
+                if (event.action == android.view.KeyEvent.ACTION_UP && longFired == k) { longFired = null; return true }
+                if (event.action == android.view.KeyEvent.ACTION_DOWN && event.repeatCount > 1) return true
+            }
+        }
         if (event.action == android.view.KeyEvent.ACTION_UP && vm.stack.lastOrNull() == Route.Home) {
             val key = com.example.m3etvlauncher.core.Keys.name(event.keyCode)
             if (key != null) {

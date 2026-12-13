@@ -136,8 +136,19 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
         // Backdrop: blurred banner of the focused app (API 31+ blur), plus scrim.
         when (prefs.backgroundMode) {
             BackgroundMode.Generated -> GeneratedBackdrop(focused, prefs.backdropStyle, prefs.backdropMotion && !prefs.calmMotion,
-                colors.surfaceContainerLowest, Modifier.fillMaxSize(), dark = prefs.themeMode != com.example.m3etvlauncher.data.ThemeMode.Light,
+                colors.surfaceContainerLowest, Modifier.fillMaxSize(), dark = prefs.effectiveThemeMode != com.example.m3etvlauncher.data.ThemeMode.Light,
                 palette = prefs.paletteStyle, manual = focused?.let { prefs.appSeeds[it.packageName] })
+            else -> Unit
+        }
+        // Resting on an app for a moment fades its banner in over the generated backdrop, like a preview.
+        if (prefs.backgroundMode == BackgroundMode.Generated && !prefs.noBlur) {
+            val resting by produceState<AppEntry?>(null, focused) { value = null; kotlinx.coroutines.delay(1500); value = focused }
+            Crossfade(resting?.banner, label = "preview") { b ->
+                if (b != null) Image(b, null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().alpha(0.22f).let { if (Build.VERSION.SDK_INT >= 31) it.blur(40.dp) else it }.testTag("banner_preview"))
+            }
+        }
+        when (prefs.backgroundMode) {
             BackgroundMode.Banner -> if (!prefs.noBlur) Crossfade(focused?.banner, label = "backdrop") { b ->
                 if (b != null) Image(
                     b, null, contentScale = ContentScale.Crop,
@@ -146,7 +157,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
             }
             BackgroundMode.Image -> if (prefs.backgroundUrl.isNotBlank())
                 AsyncImage(prefs.backgroundUrl, null, Modifier.fillMaxSize().alpha(0.6f), contentScale = ContentScale.Crop)
-            BackgroundMode.None -> Unit
+            BackgroundMode.None, BackgroundMode.Generated -> Unit
         }
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, colors.surfaceContainerLowest.copy(alpha = 0.9f)))))
 
@@ -271,7 +282,9 @@ private fun androidx.compose.foundation.lazy.LazyListScope.row(
 ) = item(key = "row_$key") {
     Column {
         Text(
-            title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface,
+            title, style = MaterialTheme.typography.titleLarge,
+            // Row titles lean toward the accent, so they follow the focused app's color.
+            color = androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.primary, 0.35f),
             modifier = Modifier.padding(start = 56.dp, bottom = 8.dp),
         )
         LazyRow(
@@ -293,7 +306,7 @@ fun AppMenu(vm: LauncherViewModel, app: AppEntry, isFav: Boolean, kids: Boolean,
         val opts = listOf<Pair<String, Int?>>("自動" to null) + found.mapIndexed { i, c -> "アプリの色 ${i + 1}" to c } +
             com.example.m3etvlauncher.ui.components.PRESET_COLORS.map { (n, c) -> n to c }
         com.example.m3etvlauncher.ui.components.ColorPickerDialog("${app.label} の色", opts, ui.prefs.appSeeds[app.packageName],
-            dark = ui.prefs.themeMode != com.example.m3etvlauncher.data.ThemeMode.Light,
+            dark = ui.prefs.effectiveThemeMode != com.example.m3etvlauncher.data.ThemeMode.Light,
             onSelect = { vm.setAppSeed(app.packageName, it) }, onDismiss = onDismiss)
         return
     }
