@@ -134,7 +134,7 @@ class PhoneTest {
         settle(1200)
         screen("p07_home_menu")
         assertTrue("home menu not shown", rule.onAllNodes(hasText("ウィジェットを追加…")).fetchSemanticsNodes().isNotEmpty())
-        androidx.test.espresso.Espresso.pressBack(); settle()
+        sh("input keyevent 4"); settle()
         val w = com.example.m3etvlauncher.core.Widgets
         val providers = w.providers(ctx)
         org.junit.Assume.assumeTrue("no widgets installed on this image", providers.isNotEmpty())
