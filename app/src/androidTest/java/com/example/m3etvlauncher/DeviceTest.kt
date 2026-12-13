@@ -415,7 +415,8 @@ class DeviceTest {
         settle(500); screen("80_folder_row")
         rule.onNodeWithTag("folder_テスト").performClick()
         settle(1500); screen("81_folder_open")
-        assertTrue(rule.activity.vm.stack.last() is Route.Folder)
+        assertTrue("not opened: stack=${rule.activity.vm.stack.toList()} kids=${p0.profile.kids} rows=${p0.rows.map { "${it.row}:${it.visible}" }} folders=${p0.profile.folders} ui=${rule.activity.vm.ui.value.prefs.profile.folders} profiles=${p0.profiles.map { it.id }} cur=${p0.currentProfileId}",
+            rule.activity.vm.stack.last() is Route.Folder)
         rule.onNode(androidx.compose.ui.test.hasText(app.label)).assertExists()
         val id = prefsNow().profile.folders.single().id
         runBlocking { App.instance.prefs.removeFromFolder(id, app.packageName); App.instance.prefs.renameFolder(id, "名前変更") }
