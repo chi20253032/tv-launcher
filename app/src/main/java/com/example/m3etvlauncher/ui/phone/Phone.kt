@@ -1,5 +1,8 @@
 package com.example.m3etvlauncher.ui.phone
 
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -81,7 +84,12 @@ fun PhoneAppIcon(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, sh
             .testTag("phone_app_${app.packageName}"),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Image(app.icon, null, Modifier.size(52.dp))
+        // Badge: how many notifications the app has (from the launcher's notification listener).
+        val notifs by NotificationService.items.collectAsStateWithLifecycle()
+        val count = notifs.count { it.packageName == app.packageName }
+        androidx.compose.material3.BadgedBox(badge = {
+            if (count > 0) androidx.compose.material3.Badge(Modifier.testTag("badge_${app.packageName}")) { Text(if (count > 99) "99+" else "$count") }
+        }) { Image(app.icon, null, Modifier.size(52.dp)) }
         if (showLabel) Text(
             app.label, style = MaterialTheme.typography.labelMedium.merge(if (labelShadow) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.7f), blurRadius = 6f)) else androidx.compose.ui.text.TextStyle()),
             maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -290,7 +298,16 @@ fun PhoneDrawer(vm: LauncherViewModel) {
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Go),
             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { apps.firstOrNull()?.let { vm.launch(it.packageName) } }))
         if (apps.isEmpty()) Text("「$q」に一致するアプリはありません", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        LazyVerticalGrid(GridCells.Adaptive(84.dp), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+        val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        // Index of each section header in the grid, for the letter rail.
+        val headerIndex = remember(groups, q) {
+            var i = 0; val m = linkedMapOf<String, Int>()
+            groups.forEach { (letter, list) -> if (q.isBlank()) { m[letter] = i; i++ }; i += list.size }
+            m
+        }
+        Row(Modifier.weight(1f)) {
+        LazyVerticalGrid(GridCells.Adaptive(84.dp), state = gridState, contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
             groups.forEach { (letter, list) ->
                 if (q.isBlank()) item(key = "h_$letter", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                     Text(letter, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp, top = 8.dp))
@@ -299,6 +316,23 @@ fun PhoneDrawer(vm: LauncherViewModel) {
                     Box(contentAlignment = Alignment.Center) { PhoneAppIcon(a, { vm.launch(a.packageName) }, { menuFor = a }) }
                 }
             }
+        }
+        // Letter rail: tap or drag along it to jump to a section.
+        if (q.isBlank() && headerIndex.size > 1) {
+            val letters = headerIndex.keys.toList()
+            var railH by remember { mutableStateOf(1) }
+            fun jump(y: Float) {
+                val k = letters[((y / railH) * letters.size).toInt().coerceIn(0, letters.lastIndex)]
+                scope.launch { gridState.scrollToItem(headerIndex.getValue(k)) }
+            }
+            Column(
+                Modifier.width(28.dp).fillMaxHeight().padding(vertical = 8.dp).testTag("letter_rail")
+                    .onSizeChanged { railH = it.height.coerceAtLeast(1) }
+                    .pointerInput(letters) { detectTapGestures { jump(it.y) } }
+                    .pointerInput(letters) { detectVerticalDragGestures { ch, _ -> jump(ch.position.y) } },
+                verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally,
+            ) { letters.forEach { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) } }
+        }
         }
     }
     menuFor?.let { a -> AppMenu(vm, a, a.packageName in ui.prefs.profile.favorites, ui.prefs.profile.kids) { menuFor = null } }
