@@ -404,10 +404,13 @@ class DeviceTest {
         home()
         val app = anyApp()
         runBlocking {
+            App.instance.prefs.update { it.copy(homeRows = com.example.m3etvlauncher.data.HomeRow.entries.map { r -> com.example.m3etvlauncher.data.RowSetting(r) }) }
             App.instance.prefs.updateProfile { it.copy(folders = emptyList()) }
             App.instance.prefs.createFolder("テスト", app.packageName)
         }
         settle(1500)
+        val p0 = prefsNow()
+        Log.i("ScreensTest", "folders test: kids=${p0.profile.kids} rows=${p0.rows} folders=${p0.profile.folders} ui=${rule.activity.vm.ui.value.prefs.profile.folders}")
         rule.onNodeWithTag("home_list").performScrollToNode(androidx.compose.ui.test.hasTestTag("folder_テスト"))
         settle(500); screen("80_folder_row")
         rule.onNodeWithTag("folder_テスト").performClick()
