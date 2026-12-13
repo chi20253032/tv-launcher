@@ -112,6 +112,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- kids daily limit ----
     private val _kidsUsedMin = MutableStateFlow(0L)
+    /** Kids: apps whose own daily limit is used up. */
+    private val _blockedApps = MutableStateFlow<Set<String>>(emptySet())
+    val blockedApps = _blockedApps.asStateFlow()
+    /** Recently used apps for the Home row. */
+    private val _recentApps = MutableStateFlow<List<AppEntry>>(emptyList())
+    val recentApps = _recentApps.asStateFlow()
     val kidsUsedMin = _kidsUsedMin.asStateFlow()
     private val _hour = MutableStateFlow(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))
     /** Kids profiles lock when the daily limit is used up or during bedtime. */
@@ -142,14 +148,18 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         watchNetwork()
         viewModelScope.launch {
             prefsRepo.prefs.map { it.profile }.distinctUntilChanged().collectLatest { p ->
-                if (!p.kids || p.dailyLimitMin <= 0) { _kidsUsedMin.value = 0; return@collectLatest }
+                if (!p.kids || (p.dailyLimitMin <= 0 && p.appLimits.isEmpty())) { _kidsUsedMin.value = 0; _blockedApps.value = emptySet(); return@collectLatest }
                 var enforced = false
                 while (true) {
                     val today = com.example.m3etvlauncher.core.Usage.todayMinutes(getApplication())
                     _kidsUsedMin.value = p.allowed.sumOf { today[it] ?: 0L }
-                    val over = _kidsUsedMin.value >= p.dailyLimitMin
-                    if (over && !enforced) enforceKidsLimit(p.allowed)
-                    enforced = over   // resets after midnight when usage drops back
+                    // Per-app limits: stop and block only the apps whose own time is up.
+                    val over = com.example.m3etvlauncher.data.appsOverLimit(p.appLimits, today)
+                    (over - _blockedApps.value).forEach { ShizukuManager.tryExec("am force-stop $it") }
+                    _blockedApps.value = over
+                    val overTotal = p.dailyLimitMin > 0 && _kidsUsedMin.value >= p.dailyLimitMin
+                    if (overTotal && !enforced) enforceKidsLimit(p.allowed)
+                    enforced = overTotal   // resets after midnight when usage drops back
                     delay(60_000)
                 }
             }
@@ -186,7 +196,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         refreshHomes()
     }
 
+    fun refreshRecents() = viewModelScope.launch {
+        val p = ui.value.prefs.profile
+        _recentApps.value = recents().filter { it.packageName !in p.hidden && (!p.kids || it.packageName in p.allowed) && it.packageName != getApplication<Application>().packageName }.take(12)
+    }
+
     fun refreshTvContent() = viewModelScope.launch {
+        refreshRecents()
         _watchNext.value = runCatching { g.tv.watchNext() }.getOrDefault(emptyList())
         _channels.value = runCatching { g.tv.channels() }.getOrDefault(emptyList())
     }
@@ -220,6 +236,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun launch(pkg: String) {
         if (kidsLocked.value) return
+        if (pkg in _blockedApps.value) { _log.value = "このアプリは今日の利用時間が終わりました"; return }
         g.apps.launchIntent(pkg)?.let {
             it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching { getApplication<Application>().startActivity(it) }

@@ -105,6 +105,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val watchNext by vm.watchNext.collectAsStateWithLifecycle()
     val channels by vm.channels.collectAsStateWithLifecycle()
+    val recent by vm.recentApps.collectAsStateWithLifecycle()
     val focused by vm.focusedApp.collectAsStateWithLifecycle()
     var menuFor by remember { mutableStateOf<AppEntry?>(null) }
     var homeHasFocus by remember { mutableStateOf(false) }
@@ -115,6 +116,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
     val firstPkg = prefs.rows.filter { it.visible }.firstNotNullOfOrNull { rs ->
         when (rs.row) {
             HomeRow.Favorites -> ui.favorites.firstOrNull()?.let { "f" + it.packageName }
+            HomeRow.Recent -> recent.firstOrNull()?.let { "r" + it.packageName }
             HomeRow.Folders -> if (prefs.profile.kids) null else prefs.profile.folders.firstOrNull()?.let { "fd" + it.id }
             HomeRow.TvApps -> ui.tvApps.firstOrNull()?.let { "tv" + it.packageName }
             HomeRow.OtherApps -> ui.otherApps.firstOrNull()?.let { "o" + it.packageName }
@@ -186,6 +188,13 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                             val members = f.apps.mapNotNull { pkg -> ui.all.firstOrNull { it.packageName == pkg } }
                             val mod = if (firstPkg == "fd" + f.id) Modifier.focusRequester(firstFocus) else Modifier
                             FolderCard(f.name, members, mod, onFocused = { folderFocused = true }) { vm.go(Route.Folder(f.id)) }
+                        }
+                    }
+                    HomeRow.Recent -> if (recent.isNotEmpty()) row("最近使ったアプリ", "recent") {
+                        items(recent, key = { "r" + it.packageName }) { app ->
+                            val mod = if (firstPkg == "r" + app.packageName) Modifier.focusRequester(firstFocus) else Modifier
+                            if (app.banner != null) BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { vm.onAppFocused(app) }
+                            else IconCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { vm.onAppFocused(app) }
                         }
                     }
                     HomeRow.Trending -> if (!prefs.profile.kids && trending.isNotEmpty()) row("話題の作品", "trend") {

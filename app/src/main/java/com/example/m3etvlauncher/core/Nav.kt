@@ -37,4 +37,5 @@ sealed interface Route {
     data class Folder(val id: String) : Route
     data object Buttons : Route
     data object QrBackup : Route
+    data object SettingsSearch : Route
 }

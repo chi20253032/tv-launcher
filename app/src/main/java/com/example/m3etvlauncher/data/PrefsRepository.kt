@@ -31,7 +31,13 @@ data class Profile(
     val folders: List<AppFolder> = emptyList(),
     /** User order for the TV / other apps rows; apps not listed keep their natural order at the end. */
     val appOrder: List<String> = emptyList(),
+    /** Kids mode: minutes per day for single apps (package → minutes). */
+    val appLimits: Map<String, Int> = emptyMap(),
 )
+
+enum class ThemeMode(val label: String) { Dark("ダーク"), Light("ライト"), Black("ブラック（有機 EL 向け）") }
+
+enum class AppSort(val label: String) { Name("名前順"), Recent("最近使った順"), Installed("インストールが新しい順") }
 
 @Serializable
 data class AppFolder(val id: String = UUID.randomUUID().toString(), val name: String, val apps: List<String> = emptyList())
@@ -47,6 +53,10 @@ enum class KeyAction(val label: String) {
 
 @Serializable
 data class KeyBinding(val action: KeyAction = KeyAction.None, val pkg: String = "")
+
+/** Apps whose per-app limit is reached, given today's minutes per package. */
+fun appsOverLimit(limits: Map<String, Int>, todayMinutes: Map<String, Long>): Set<String> =
+    limits.filter { (pkg, min) -> min > 0 && (todayMinutes[pkg] ?: 0L) >= min }.keys
 
 /** Sort [apps] by the user's saved [order]; apps missing from it keep their relative order after the ordered ones. */
 fun <T> orderBy(apps: List<T>, order: List<String>, key: (T) -> String): List<T> {
@@ -66,7 +76,7 @@ fun moveInOrder(visible: List<String>, pkg: String, delta: Int): List<String> {
 
 /** Home rows in display order; users can reorder and hide them. */
 enum class HomeRow(val label: String) {
-    WatchNext("続きを見る"), Favorites("お気に入り"), Folders("フォルダ"), Trending("話題の作品"),
+    WatchNext("続きを見る"), Favorites("お気に入り"), Folders("フォルダ"), Recent("最近使ったアプリ"), Trending("話題の作品"),
     Channels("アプリのチャンネル"), TvApps("TV アプリ"), OtherApps("その他のアプリ"),
 }
 
@@ -140,6 +150,8 @@ data class Prefs(
     /** Remote buttons: key name (RED, GREEN, YELLOW, BLUE, 1..9) → action. Number keys default to favorites. */
     val keyBindings: Map<String, KeyBinding> = emptyMap(),
     val numberKeysOpenFavorites: Boolean = true,
+    val themeMode: ThemeMode = ThemeMode.Dark,
+    val allAppsSort: AppSort = AppSort.Name,
 ) {
     val noBlur: Boolean get() = ecoMode && ecoBlur
     val noVideo: Boolean get() = ecoMode && ecoVideo

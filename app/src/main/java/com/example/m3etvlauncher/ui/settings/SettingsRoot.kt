@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher.ui.settings
 
+import androidx.compose.material.icons.rounded.Search
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.material.icons.Icons
@@ -41,6 +42,7 @@ fun SettingsRootScreen(vm: LauncherViewModel) {
             }
         }
         header("ランチャー")
+        item { SettingRow("設定を検索", "項目名で探して開きます", Icons.Rounded.Search) { vm.go(Route.SettingsSearch) } }
         item { SettingRow("ランチャー設定", "テーマ・標準ランチャー・天気・TMDB・スクリーンセーバー", Icons.Rounded.Dashboard) { vm.go(Route.LauncherSettings) } }
         item { SettingRow("ホームの並び", "行の並べ替えと表示・非表示", Icons.Rounded.ViewAgenda) { vm.go(Route.HomeLayout) } }
         item { SettingRow("プロフィール", icon = Icons.Rounded.Person) { vm.go(Route.Profiles) } }

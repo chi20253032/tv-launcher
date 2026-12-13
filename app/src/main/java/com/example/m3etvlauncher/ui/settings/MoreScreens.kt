@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
@@ -141,3 +142,54 @@ fun QrBackupScreen(vm: LauncherViewModel) {
 }
 
 private typealias App = com.example.m3etvlauncher.core.App
+
+
+/** Searchable index of the launcher's own settings: (item, where it lives, route). */
+val SETTINGS_INDEX: List<Triple<String, String, com.example.m3etvlauncher.core.Route>> = run {
+    val R = com.example.m3etvlauncher.core.Route
+    fun on(route: com.example.m3etvlauncher.core.Route, where: String, vararg items: String) = items.map { Triple(it, where, route) }
+    on(R.LauncherSettings, "ランチャー設定", "テーマ", "明るさ", "背景", "カードの大きさ", "通知をアプリごとにまとめる", "リモコンのボタン", "動画プレビュー",
+        "省エネモード", "Shizuku", "権限をまとめて付与", "Shizuku 診断", "標準のランチャー", "元のランチャーを開く", "天気の地域", "TMDB API キー",
+        "スクリーンセーバー", "写真の切り替え間隔", "キッズの就寝時間", "PIN", "バックアップ", "自動バックアップ", "QR でバックアップ", "復元", "初回ガイド") +
+    on(R.HomeLayout, "ホームの並び", "ホームの並び", "行の表示・非表示") +
+    on(R.Profiles, "プロフィール", "プロフィール", "キッズ", "利用時間", "アプリごとの時間", "使えるアプリ") +
+    on(R.Usage, "今日の利用時間", "利用時間") +
+    on(R.History, "変更履歴", "元に戻す", "変更履歴") +
+    on(R.Network, "ネットワーク", "Wi-Fi", "保存済みネットワーク", "プロキシ", "プライベート DNS", "MAC アドレス", "IP アドレス") +
+    on(R.Bluetooth, "Bluetooth", "Bluetooth", "ペアリング", "リモコン") +
+    on(R.Display, "画面と映像", "画面オフ", "スリープ", "常に画面オン", "文字サイズ", "画面サイズ", "表示密度", "解像度", "フレームレート", "HDMI-CEC", "HDR") +
+    on(R.Sound, "サウンド", "音量", "操作音", "サラウンド") +
+    on(R.Apps, "アプリ", "アプリ", "システムアプリ", "権限", "強制停止", "アンインストール", "キャッシュ") +
+    on(R.Storage, "ストレージ", "ストレージ", "空き容量", "キャッシュを削除") +
+    on(R.DateLanguage, "日付・時刻・言語", "時刻", "タイムゾーン", "24 時間表示", "言語") +
+    on(R.Keyboard, "キーボード", "キーボード", "M3E キーボード", "入力方法") +
+    on(R.Accessibility, "ユーザー補助", "字幕", "高コントラスト", "色反転", "色補正", "アニメーションを減らす", "TalkBack") +
+    on(R.Developer, "開発者向け", "ADB", "ワイヤレスデバッグ", "アニメーション速度", "アクティビティを保持しない", "バックグラウンドプロセス") +
+    on(R.DeviceInfo, "デバイス情報", "デバイス名", "機種", "Android バージョン", "メモリ", "再起動", "署名") +
+    on(R.QuickSettings, "クイック設定", "スリープタイマー", "画面オフ") +
+    on(R.ShizukuDiag, "Shizuku 診断", "診断", "コマンドの記録")
+}
+
+fun searchSettings(q: String): List<Triple<String, String, com.example.m3etvlauncher.core.Route>> {
+    val t = q.trim().lowercase()
+    if (t.isEmpty()) return emptyList()
+    return SETTINGS_INDEX.filter { t in it.first.lowercase() || t in it.second.lowercase() }
+        .sortedBy { if (it.first.lowercase().startsWith(t)) 0 else 1 }
+}
+
+@Composable
+fun SettingsSearchScreen(vm: LauncherViewModel) {
+    var q by remember { mutableStateOf("") }
+    val results = remember(q) { searchSettings(q) }
+    SettingsPage("設定を検索", onBack = { vm.back() }, subtitle = if (q.isBlank()) "例: DNS、スリープ、キーボード" else "${results.size} 件") {
+        item(key = "q") {
+            androidx.compose.material3.OutlinedTextField(q, { q = it }, singleLine = true, label = { Text("検索") },
+                modifier = Modifier.fillMaxWidth().testTag("settings_query"))
+        }
+        results.forEachIndexed { i, (title, where, route) ->
+            item(key = "r$i$title") { SettingRow(title, where) { vm.go(route) } }
+        }
+        if (q.isNotBlank() && results.isEmpty()) item(key = "none") { SettingRow("見つかりません", "別の言葉で探してください", trailing = null) {} }
+    }
+}
+

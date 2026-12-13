@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
                 if (!ui.loading && !ui.prefs.onboardingDone && route == Route.Home) vm.replace(Route.Onboarding)
             }
 
-            LauncherTheme(seed = ui.prefs.themeSeed, bannerSeed = seed) {
+            LauncherTheme(seed = ui.prefs.themeSeed, bannerSeed = seed, mode = ui.prefs.themeMode) {
               androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLowest) {
               androidx.compose.runtime.CompositionLocalProvider(com.example.m3etvlauncher.ui.components.LocalCalmMotion provides ui.prefs.calmMotion) {
                 BackHandler { vm.back() }   // on Home this is a no-op: a launcher never exits
@@ -142,6 +142,7 @@ class MainActivity : ComponentActivity() {
                         is Route.Folder -> com.example.m3etvlauncher.ui.settings.FolderScreen(vm, r.id)
                         Route.Buttons -> com.example.m3etvlauncher.ui.settings.ButtonsScreen(vm)
                         Route.QrBackup -> com.example.m3etvlauncher.ui.settings.QrBackupScreen(vm)
+                        Route.SettingsSearch -> com.example.m3etvlauncher.ui.settings.SettingsSearchScreen(vm)
                     }
                 }
               }

@@ -63,6 +63,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
     var ssTimeoutDialog by remember { mutableStateOf(false) }
     var bedDialog by remember { mutableStateOf(false) }
     var cardDialog by remember { mutableStateOf(false) }
+    var modeDialog by remember { mutableStateOf(false) }
     val sleepTimeout = rememberSetting("system", "screen_off_timeout", "画面オフまで")
     val ssTimeoutLabel = (sleepTimeout.value.value?.toLongOrNull())?.let { "${it / 60_000} 分" } ?: "端末の設定"
     var found by remember { mutableStateOf<List<com.example.m3etvlauncher.core.Backup.Found>?>(null) }
@@ -120,6 +121,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
 
         header("見た目")
         item { SettingRow("テーマ", prefs.themeSeed.label, Icons.Rounded.Palette) { themeDialog = true } }
+        item { SettingRow("明るさ", prefs.themeMode.label) { modeDialog = true } }
         item { SettingRow("背景", prefs.backgroundMode.label + if (prefs.backgroundMode == com.example.m3etvlauncher.data.BackgroundMode.Image) "（${prefs.backgroundUrl.ifBlank { "未設定" }}）" else "") { bgDialog = true } }
         item { SettingRow("ホームの並び", "行の並べ替えと表示・非表示") { vm.go(com.example.m3etvlauncher.core.Route.HomeLayout) } }
         item { SettingRow("カードの大きさ", prefs.cardSize.label + " ・ 小さくすると 1 列に多く並びます") { cardDialog = true } }
@@ -199,6 +201,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
             "問題があれば「元に戻す」、または adb で `pm enable <パッケージ>` を実行してください。",
         onConfirm = { vm.takeOver(selected) }, onDismiss = { confirm = false },
     )
+    if (modeDialog) ChoiceDialog("明るさ", com.example.m3etvlauncher.data.ThemeMode.entries, prefs.themeMode, { it.label }, { m -> vm.updatePrefs { it.copy(themeMode = m) } }, { modeDialog = false })
     if (cardDialog) ChoiceDialog("カードの大きさ", com.example.m3etvlauncher.data.CardSize.entries, prefs.cardSize, { it.label }, { c -> vm.updatePrefs { it.copy(cardSize = c) } }, { cardDialog = false })
     if (themeDialog) ChoiceDialog("テーマ", ThemeSeed.entries, prefs.themeSeed, { it.label }, { s -> vm.updatePrefs { it.copy(themeSeed = s) } }, { themeDialog = false })
     if (cityQuery) TextInputDialog("地域名で検索", label = "例: 大阪", onConfirm = { q ->

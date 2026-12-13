@@ -46,6 +46,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -245,26 +246,53 @@ fun LauncherViewModel.launchSearchIn(pkg: String, title: String) {
 @Composable
 fun AllAppsScreen(vm: LauncherViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     var menu by remember { mutableStateOf<com.example.m3etvlauncher.data.AppEntry?>(null) }
-    val list = ui.tvApps + ui.otherApps
+    var query by remember { mutableStateOf("") }
+    var sortDialog by remember { mutableStateOf(false) }
+    val sort = ui.prefs.allAppsSort
+    val recentOrder by produceState(emptyList<String>(), sort) {
+        if (sort == com.example.m3etvlauncher.data.AppSort.Recent) value = vm.recents().map { it.packageName }
+    }
+    val base = ui.tvApps + ui.otherApps
+    val list = remember(base, query, sort, recentOrder) {
+        val q = query.trim().lowercase()
+        val filtered = if (q.isEmpty()) base else base.filter { q in it.label.lowercase() || q in it.packageName.lowercase() }
+        when (sort) {
+            com.example.m3etvlauncher.data.AppSort.Name -> filtered.sortedBy { it.label.lowercase() }
+            com.example.m3etvlauncher.data.AppSort.Recent -> com.example.m3etvlauncher.data.orderBy(filtered.sortedBy { it.label.lowercase() }, recentOrder) { it.packageName }
+            com.example.m3etvlauncher.data.AppSort.Installed -> filtered.sortedByDescending {
+                runCatching { ctx.packageManager.getPackageInfo(it.packageName, 0).firstInstallTime }.getOrDefault(0L)
+            }
+        }
+    }
     val homes by vm.homes.collectAsStateWithLifecycle()
-    SettingsPage("すべてのアプリ", onBack = { vm.back() }, subtitle = "${list.size} 個") {
-        if (!ui.prefs.profile.kids) homes.forEach { h ->
+    SettingsPage("すべてのアプリ", onBack = { vm.back() }, subtitle = "${list.size} 個 ・ ${sort.label}") {
+        item(key = "search") {
+            androidx.compose.material3.OutlinedTextField(
+                value = query, onValueChange = { query = it }, singleLine = true,
+                label = { Text("アプリを絞り込む") },
+                modifier = Modifier.fillMaxWidth().testTag("apps_filter"),
+            )
+        }
+        item(key = "sort") { com.example.m3etvlauncher.ui.components.SettingRow("並べ替え", sort.label) { sortDialog = true } }
+        if (!ui.prefs.profile.kids && query.isBlank()) homes.forEach { h ->
             item(key = "home_${h.packageName}") {
                 com.example.m3etvlauncher.ui.components.SettingRow("元のランチャー：${h.label}", "標準のランチャーは変えずに開きます",
                     androidx.compose.material.icons.Icons.Rounded.Home) { vm.openStockLauncher(h) }
             }
         }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                list.chunked(5).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        row.forEach { a -> IconCard(a, { vm.launch(a.packageName) }, { menu = a }) }
-                    }
+        if (list.isEmpty()) item(key = "none") { com.example.m3etvlauncher.ui.components.SettingRow("「$query」に一致するアプリはありません", trailing = null) { query = "" } }
+        list.chunked(5).forEachIndexed { i, row ->
+            item(key = "row$i" + row.first().packageName) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    row.forEach { a -> IconCard(a, { vm.launch(a.packageName) }, { menu = a }) }
                 }
             }
         }
     }
+    if (sortDialog) com.example.m3etvlauncher.ui.components.ChoiceDialog("並べ替え", com.example.m3etvlauncher.data.AppSort.entries, sort, { it.label },
+        { v -> vm.updatePrefs { it.copy(allAppsSort = v) } }, { sortDialog = false })
     menu?.let { a -> com.example.m3etvlauncher.ui.home.AppMenu(vm, a, a.packageName in ui.prefs.profile.favorites, ui.prefs.profile.kids) { menu = null } }
 }
 

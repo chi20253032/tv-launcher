@@ -133,7 +133,32 @@ class PrefsTest {
     @Test fun newRowsAreInsertedInTheirDefaultPlace() {
         val saved = listOf(H.TvApps, H.Favorites, H.WatchNext, H.Trending, H.Channels, H.OtherApps).map { com.example.m3etvlauncher.data.RowSetting(it) }
         val rows = Prefs(homeRows = saved).rows.map { it.row }
-        assertEquals(listOf(H.TvApps, H.Favorites, H.Folders, H.WatchNext, H.Trending, H.Channels, H.OtherApps), rows)
+        assertEquals(listOf(H.TvApps, H.Favorites, H.Folders, H.Recent, H.WatchNext, H.Trending, H.Channels, H.OtherApps), rows)
         assertEquals(H.entries.toList(), Prefs().rows.map { it.row })
+    }
+
+    @Test fun perAppLimits_blockOnlyAppsOverTheirTime() {
+        val limits = mapOf("a" to 30, "b" to 60, "c" to 0)
+        assertEquals(setOf("a"), com.example.m3etvlauncher.data.appsOverLimit(limits, mapOf("a" to 30L, "b" to 59L, "c" to 500L)))
+        assertEquals(emptySet<String>(), com.example.m3etvlauncher.data.appsOverLimit(limits, emptyMap()))
+    }
+
+    @Test fun settingsSearch_findsItemsAndScreens() {
+        val dns = com.example.m3etvlauncher.ui.settings.searchSettings("dns")
+        assertEquals(com.example.m3etvlauncher.core.Route.Network, dns.first().third)
+        assertEquals(true, com.example.m3etvlauncher.ui.settings.searchSettings("キーボード").any { it.third == com.example.m3etvlauncher.core.Route.Keyboard })
+        assertEquals(emptyList<Any>(), com.example.m3etvlauncher.ui.settings.searchSettings("   "))
+        assertEquals(emptyList<Any>(), com.example.m3etvlauncher.ui.settings.searchSettings("存在しない項目xyz"))
+    }
+
+    @Test fun v3SettingsHaveSafeDefaultsAndSurviveBackup() {
+        val d = Prefs()
+        assertEquals(com.example.m3etvlauncher.data.ThemeMode.Dark, d.themeMode)
+        assertEquals(com.example.m3etvlauncher.data.AppSort.Name, d.allAppsSort)
+        val p = Prefs(themeMode = com.example.m3etvlauncher.data.ThemeMode.Black, allAppsSort = com.example.m3etvlauncher.data.AppSort.Recent,
+            profiles = listOf(Profile(id = "default", name = "x", appLimits = mapOf("a" to 30))))
+        val r = Backup.decode(Backup.encode(p))
+        assertEquals(com.example.m3etvlauncher.data.ThemeMode.Black, r.themeMode); assertEquals(com.example.m3etvlauncher.data.AppSort.Recent, r.allAppsSort)
+        assertEquals(mapOf("a" to 30), r.profile.appLimits)
     }
 }

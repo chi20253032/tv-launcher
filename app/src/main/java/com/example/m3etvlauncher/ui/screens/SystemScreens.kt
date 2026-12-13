@@ -239,6 +239,8 @@ fun ProfilesScreen(vm: LauncherViewModel) {
     var deleteP by remember { mutableStateOf<Profile?>(null) }
     var setPin by remember { mutableStateOf(false) }
     var limitFor by remember { mutableStateOf<Profile?>(null) }
+    var appLimitFor by remember { mutableStateOf<Profile?>(null) }
+    var appLimitApp by remember { mutableStateOf<AppEntry?>(null) }
 
     fun switchTo(p: Profile) { vm.updatePrefs { it.copy(currentProfileId = p.id) }; vm.home() }
 
@@ -260,6 +262,8 @@ fun ProfilesScreen(vm: LauncherViewModel) {
             } }
             prefs.profiles.filter { it.kids }.forEach { p ->
                 item(key = "allow" + p.id) { SettingRow("「${p.name}」で使えるアプリ", icon = Icons.Rounded.Edit) { editAllowed = p } }
+                item(key = "applimit" + p.id) { SettingRow("「${p.name}」のアプリごとの時間", if (p.appLimits.isEmpty()) "なし" else p.appLimits.entries.joinToString("、") { (pkg, m) ->
+                    (ui.all.firstOrNull { it.packageName == pkg }?.label ?: pkg) + " $m 分" }, Icons.Rounded.Bedtime) { appLimitFor = p } }
                 item(key = "limit" + p.id) { SettingRow("「${p.name}」の 1 日の利用時間", if (p.dailyLimitMin <= 0) "制限なし" else "${p.dailyLimitMin} 分", Icons.Rounded.Bedtime) { limitFor = p } }
             }
             prefs.profiles.filter { it.id != "default" }.forEach { p ->
@@ -284,6 +288,17 @@ fun ProfilesScreen(vm: LauncherViewModel) {
         ChoiceDialog("1 日の利用時間", listOf(0, 30, 60, 90, 120, 180), p.dailyLimitMin, { if (it == 0) "制限なし" else "$it 分" }, { m ->
             vm.updatePrefs { pr -> pr.copy(profiles = pr.profiles.map { if (it.id == p.id) it.copy(dailyLimitMin = m) else it }) }
         }, { limitFor = null })
+    }
+    appLimitFor?.let { p ->
+        val apps = ui.all.filter { it.packageName in p.allowed }
+        if (appLimitApp == null) ChoiceDialog("時間を決めるアプリ", apps, null, { a -> a.label + (p.appLimits[a.packageName]?.let { "（$it 分）" } ?: "") },
+            { appLimitApp = it }, { if (appLimitApp == null) appLimitFor = null })
+    }
+    appLimitApp?.let { a ->
+        val p = appLimitFor
+        if (p != null) ChoiceDialog("${a.label} の 1 日の時間", listOf(0, 15, 30, 45, 60, 90, 120), p.appLimits[a.packageName] ?: 0, { if (it == 0) "制限なし" else "$it 分" }, { m ->
+            vm.updatePrefs { pr -> pr.copy(profiles = pr.profiles.map { if (it.id == p.id) it.copy(appLimits = if (m == 0) it.appLimits - a.packageName else it.appLimits + (a.packageName to m)) else it }) }
+        }, { appLimitApp = null; appLimitFor = null })
     }
     deleteP?.let { p ->
         ConfirmDialog("「${p.name}」を削除しますか？", "お気に入りなどの設定も消えます。", "削除",
