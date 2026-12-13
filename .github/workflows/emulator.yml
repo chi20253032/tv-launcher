@@ -1,25 +1,53 @@
 name: Emulator tests
 
+# Pipeline: build (1-2 min) -> 16 emulator shards in parallel; unit tests run beside them.
+# A commit message with [release X.Y.Z] (or the "release" input) turns on the full validation,
+# publishes a beta first and the stable release automatically once everything is green.
 on:
   push:
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
   workflow_dispatch:
     inputs:
       full:
-        description: "Full validation (BugHunt + reinstall + stress) before a stable release"
+        description: "Full validation (BugHunt + reinstall + stress + old Android)"
         type: boolean
         default: false
+      release:
+        description: "Version to release automatically when everything passes, e.g. 3.3.0"
+        required: false
+        default: ""
 
 concurrency:
-  group: emulator-${{ github.ref }}-${{ inputs.full && 'full' || 'quick' }}
+  group: emulator-${{ github.ref }}-${{ (inputs.full || inputs.release != '' || (github.ref_name == 'main' && contains(github.event.head_commit.message, '[release '))) && 'full' || 'quick' }}
   cancel-in-progress: true
 
-env:
-  FULL: ${{ inputs.full && 'true' || 'false' }}
+permissions:
+  contents: read
+  actions: write
 
 jobs:
-  unit:
+  meta:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      full: ${{ steps.v.outputs.full }}
+    steps:
+      - id: v
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+          IN_RELEASE: ${{ inputs.release }}
+          IN_FULL: ${{ inputs.full }}
+        run: |
+          V="$IN_RELEASE"
+          # Commit-message releases only from main (the same commit on a branch must not release twice).
+          if [ -z "$V" ] && [ "$GITHUB_REF_NAME" = "main" ]; then V=$(printf '%s' "$MSG" | grep -oE '\[release [0-9]+\.[0-9]+\.[0-9]+\]' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1); fi
+          F=false; { [ "$IN_FULL" = "true" ] || [ -n "$V" ]; } && F=true
+          echo "version=$V" >> "$GITHUB_OUTPUT"; echo "full=$F" >> "$GITHUB_OUTPUT"
+          echo "version=$V full=$F"
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -27,10 +55,10 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-      - name: Unit tests and APKs
+      - name: Compile and build APKs
         run: |
           chmod +x gradlew
-          ./gradlew testDebugUnitTest assembleDebug assembleDebugAndroidTest --stacktrace
+          ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: apks
@@ -38,8 +66,35 @@ jobs:
             app/build/outputs/apk/debug/app-debug.apk
             app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest --stacktrace
+
+  beta:
+    needs: [meta, build]
+    if: needs.meta.outputs.version != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the beta before the tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST repos/${{ github.repository }}/actions/workflows/release.yml/dispatches -f ref=${{ github.ref_name }} -f "inputs[version]=${{ needs.meta.outputs.version }}" -F "inputs[beta]=true"
+
   test:
-    needs: unit
+    needs: [meta, build]
+    env:
+      FULL: ${{ needs.meta.outputs.full }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -107,6 +162,26 @@ jobs:
           cat reinstall.log stress.log logcat.txt 2>/dev/null || true
           for f in shots/*.jpg; do [ -f "$f" ] || continue; echo "===SHOT $(basename "$f")==="; base64 -w0 "$f"; echo; echo "===END==="; done
 
+      - name: Compare with the last run (speed, memory, screenshots)
+        if: always()
+        uses: actions/cache/restore@v4
+        with:
+          path: baseline/
+          key: baseline-${{ matrix.shard }}-${{ github.run_id }}
+          restore-keys: baseline-${{ matrix.shard }}-
+      - name: Check regressions
+        if: always()
+        run: |
+          pip install -q pillow >/dev/null 2>&1 || true
+          python3 .github/scripts/compare.py baseline . || touch tests_failed
+          mkdir -p newbase && cp -r shots perf.txt newbase/ 2>/dev/null || true
+      - name: Save baseline
+        if: success() && github.ref_name == 'main'
+        uses: actions/cache/save@v4
+        with:
+          path: newbase/
+          key: baseline-${{ matrix.shard }}-${{ github.run_id }}
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -120,10 +195,84 @@ jobs:
       - name: Fail if tests failed
         run: test ! -f tests_failed
 
+  heavy:
+    # Reinstall/backup and the monkey stress test, each on its own emulator (they used to run one after the other).
+    needs: [meta, build]
+    if: needs.meta.outputs.full == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [reinstall, stress]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: app/build/outputs/apk
+      - name: Download Shizuku
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download -R RikkaApps/Shizuku -p '*.apk' -O shizuku.apk || true
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: AVD cache
+        uses: actions/cache@v4
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-34-tv-x86-tv1080p-v1
+
+      - name: Create AVD snapshot
+        if: steps.avd-cache.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "snapshot created"
+
+      - name: ${{ matrix.check }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          force-avd-creation: false
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb shell settings put global device_provisioned 1; adb shell settings put secure user_setup_complete 1
+            bash .github/scripts/shizuku.sh > shizuku.log 2>&1 || true
+            adb install -r -g app/build/outputs/apk/debug/app-debug.apk || touch tests_failed
+            adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || touch tests_failed
+            bash .github/scripts/${{ matrix.check }}.sh > check.log 2>&1 || touch tests_failed
+      - name: Print results
+        if: always()
+        run: cat check.log || true
+      - name: Fail if tests failed
+        run: test ! -f tests_failed
+
   legacy:
-    # Older Android (9) on the full validation: the screen tests must still run there.
-    if: ${{ inputs.full }}
-    needs: unit
+    # Older Android (9 and 11) on the full validation: the screen tests must still run there.
+    if: needs.meta.outputs.full == 'true'
+    needs: [meta, build]
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [28, 30]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -137,10 +286,10 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Android 9 TV emulator
+      - name: Android ${{ matrix.api }} TV emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 28
+          api-level: ${{ matrix.api }}
           target: android-tv
           arch: x86
           profile: tv_1080p
@@ -160,3 +309,14 @@ jobs:
           for f in shots/*.jpg; do [ -f "$f" ] || continue; echo "===SHOT $(basename "$f")==="; base64 -w0 "$f"; echo; echo "===END==="; done
       - name: Fail if tests failed
         run: test ! -f tests_failed
+
+  publish:
+    # Everything green: publish the stable release without waiting for anyone.
+    needs: [meta, unit, test, heavy, legacy, beta]
+    if: success() && needs.meta.outputs.version != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST repos/${{ github.repository }}/actions/workflows/release.yml/dispatches -f ref=${{ github.ref_name }} -f "inputs[version]=${{ needs.meta.outputs.version }}"

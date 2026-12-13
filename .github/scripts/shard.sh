@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs one shard of the instrumentation tests on the running emulator.
-# Usage: shard.sh <index>. FULL=true adds BugHunt, plus reinstall + stress on shard 0.
+# Usage: shard.sh <index>. FULL=true adds BugHunt (reinstall and stress run in their own jobs).
 S=$1
 PKG=com.example.m3etvlauncher
 adb shell settings put global device_provisioned 1; adb shell settings put secure user_setup_complete 1
@@ -14,11 +14,6 @@ adb shell am instrument -w -r -e numShards 16 -e shardIndex "$S" $EXTRA \
 tail -5 instrument.txt
 grep -q "^OK (" instrument.txt || touch tests_failed
 adb pull /sdcard/Android/data/$PKG/files/shots shots || true
-if [ "$FULL" = "true" ] && [ "$S" = "0" ]; then
-  bash .github/scripts/reinstall.sh > reinstall.log 2>&1 || touch tests_failed
-  bash .github/scripts/stress.sh > stress.log 2>&1 || touch tests_failed
-  adb pull /sdcard/Android/data/$PKG/files/shots/. shots/ || true
-fi
 if [ "$S" = "0" ]; then
   # Performance record: cold start time and memory of the launcher (warns when slower than the limits).
   adb shell am force-stop $PKG; sleep 2
