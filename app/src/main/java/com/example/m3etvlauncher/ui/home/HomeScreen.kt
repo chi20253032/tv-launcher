@@ -79,6 +79,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.m3etvlauncher.LauncherViewModel
 import com.example.m3etvlauncher.core.App
@@ -161,7 +162,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(24.dp),
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).testTag("home_list"),
         ) {
 
             prefs.rows.filter { it.visible }.forEach { rs ->

@@ -408,7 +408,7 @@ class DeviceTest {
             App.instance.prefs.createFolder("テスト", app.packageName)
         }
         settle(1500)
-        rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasTestTag("folder_テスト"))
+        rule.onNodeWithTag("home_list").performScrollToNode(androidx.compose.ui.test.hasTestTag("folder_テスト"))
         settle(500); screen("80_folder_row")
         rule.onNodeWithTag("folder_テスト").performClick()
         settle(1500); screen("81_folder_open")
@@ -475,7 +475,7 @@ class DeviceTest {
         fun width(size: com.example.m3etvlauncher.data.CardSize): Float {
             runBlocking { App.instance.prefs.update { it.copy(cardSize = size) } }
             settle(1500)
-            rule.onNode(androidx.compose.ui.test.hasScrollToNodeAction()).performScrollToNode(androidx.compose.ui.test.hasTestTag("folder_大きさ"))
+            rule.onNodeWithTag("home_list").performScrollToNode(androidx.compose.ui.test.hasTestTag("folder_大きさ"))
             settle(500)
             return rule.onNodeWithTag("folder_大きさ").fetchSemanticsNode().boundsInWindow.width
         }
@@ -519,7 +519,7 @@ class DeviceTest {
         settle(1000); screen("86_notifications_grouped")
         val shell = com.example.m3etvlauncher.service.NotificationService.items.value.filter { it.title in setOf("一件目", "二件目") }
         assertEquals("listener did not receive both: $shell", 2, shell.size)
-        rule.onNode(androidx.compose.ui.test.hasText("件）", substring = true)).assertExists()
+        assertTrue(rule.onAllNodes(androidx.compose.ui.test.hasText("（2 件）", substring = true)).fetchSemanticsNodes().isNotEmpty())
         rule.onNode(androidx.compose.ui.test.hasText("一件目")).assertExists()
         rule.onNode(androidx.compose.ui.test.hasText("二件目")).assertExists()
         sh("cmd notification cancel grp1"); sh("cmd notification cancel grp2")
