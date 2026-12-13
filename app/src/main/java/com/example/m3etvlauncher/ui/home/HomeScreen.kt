@@ -108,6 +108,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
     val focused by vm.focusedApp.collectAsStateWithLifecycle()
     var menuFor by remember { mutableStateOf<AppEntry?>(null) }
     var homeHasFocus by remember { mutableStateOf(false) }
+    var folderFocused by remember { mutableStateOf(false) }
     val firstFocus = remember { FocusRequester() }
     val colors = MaterialTheme.colorScheme
     val prefs = ui.prefs
@@ -184,7 +185,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                         items(prefs.profile.folders, key = { "fd" + it.id }) { f ->
                             val members = f.apps.mapNotNull { pkg -> ui.all.firstOrNull { it.packageName == pkg } }
                             val mod = if (firstPkg == "fd" + f.id) Modifier.focusRequester(firstFocus) else Modifier
-                            FolderCard(f.name, members, mod) { vm.go(Route.Folder(f.id)) }
+                            FolderCard(f.name, members, mod, onFocused = { folderFocused = true }) { vm.go(Route.Folder(f.id)) }
                         }
                     }
                     HomeRow.Trending -> if (!prefs.profile.kids && trending.isNotEmpty()) row("話題の作品", "trend") {
@@ -223,10 +224,10 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
             if (!windowFocused || menuFor != null) return@LaunchedEffect
             delay(150)
             if (homeHasFocus) return@LaunchedEffect   // Compose restored the previous focus; keep it
-            vm.clearFocusedApp()
+            vm.clearFocusedApp(); folderFocused = false
             repeat(20) {
                 delay(100)
-                if (vm.focusedApp.value != null || homeHasFocus) return@LaunchedEffect
+                if (vm.focusedApp.value != null || folderFocused) return@LaunchedEffect
                 firstFocus.requestWhenReady(attempts = 3)
             }
         }

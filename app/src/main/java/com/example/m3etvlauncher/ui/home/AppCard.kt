@@ -133,9 +133,10 @@ fun IconCard(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, modifi
 /** Folder tile: up to four app icons in a 2x2 grid with the folder name below. */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun FolderCard(name: String, apps: List<AppEntry>, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun FolderCard(name: String, apps: List<AppEntry>, modifier: Modifier = Modifier, onFocused: () -> Unit = {}, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
+    androidx.compose.runtime.LaunchedEffect(focused) { if (focused) onFocused() }
     val p by animateFocus(focused)
     val colors = MaterialTheme.colorScheme
     val k = LocalCardScale.current
