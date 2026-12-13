@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher.ui.phone
 
+import androidx.compose.foundation.clickable
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.layout.onSizeChanged
@@ -108,7 +109,7 @@ fun PhoneAppIcon(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, sh
 @Composable
 fun PhoneFolderIcon(name: String, apps: List<AppEntry>, labelColor: androidx.compose.ui.graphics.Color, labelShadow: Boolean, onClick: () -> Unit) {
     Column(
-        Modifier.width(76.dp).clip(RoundedCornerShape(16.dp)).combinedClickable(onClick = onClick).padding(vertical = 6.dp)
+        Modifier.width(76.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 6.dp)
             .semantics { contentDescription = name }.testTag("phone_folder_$name"),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
