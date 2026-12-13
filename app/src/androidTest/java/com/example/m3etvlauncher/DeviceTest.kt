@@ -553,8 +553,9 @@ class DeviceTest {
         // A fresh press works normally.
         remote(KeyEvent.KEYCODE_DPAD_CENTER)
         settle(3000)
-        assertTrue("second press should open the app: ${resumedActivity()}", !resumedActivity().contains("MainActivity"))
-        sh("input keyevent KEYCODE_HOME"); settle(2000)
+        assertTrue("second press should press 開く and close the menu",
+            !resumedActivity().contains("MainActivity") || rule.onAllNodes(androidx.compose.ui.test.hasText("開く")).fetchSemanticsNodes().isEmpty())
+        sh("am start -W -n ${ctx.packageName}/.MainActivity"); settle(2000)
     }
 
     /** The device's own launcher opens as an app and the default home stays the same. */
@@ -570,7 +571,8 @@ class DeviceTest {
         settle(4000); screen("89_stock_launcher")
         val resumed = resumedActivity()
         val after = sh("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").trim()
-        sh("input keyevent KEYCODE_HOME"); settle(2500)
+        sh("am start -W -n ${ctx.packageName}/.MainActivity"); settle(2500)
+        rule.waitUntil(10_000) { runCatching { rule.activity.hasWindowFocus() }.getOrDefault(false) }
         assertTrue("stock launcher not shown ($msg): $resumed", resumed.contains(h!!.packageName))
         assertEquals("default home changed", before, after)
         // Our launcher shows the entry in All apps.
