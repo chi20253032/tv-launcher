@@ -115,6 +115,43 @@ jobs:
             shots/
             logcat.txt
             instrument.txt
+            perf.txt
 
+      - name: Fail if tests failed
+        run: test ! -f tests_failed
+
+  legacy:
+    # Older Android (9) on the full validation: the screen tests must still run there.
+    if: ${{ inputs.full }}
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: app/build/outputs/apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Android 9 TV emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 28
+          target: android-tv
+          arch: x86
+          profile: tv_1080p
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install -r -g app/build/outputs/apk/debug/app-debug.apk || touch tests_failed
+            adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || touch tests_failed
+            adb shell am instrument -w -r -e class com.example.m3etvlauncher.ScreensTest com.example.m3etvlauncher.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1; grep -q "^OK (" instrument.txt || touch tests_failed
+      - name: Print results
+        if: always()
+        run: grep -E "FAILURES|^OK|Tests run|INSTRUMENTATION_STATUS: stack|shortMsg" -A10 instrument.txt | head -150 || true
       - name: Fail if tests failed
         run: test ! -f tests_failed

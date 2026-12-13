@@ -87,6 +87,7 @@ fun GeneratedBackdrop(
     } else 0.5f
     val seed = app?.packageName?.hashCode() ?: 0
     val grain = remember { grainBrush() }
+    val meshShader = remember { if (android.os.Build.VERSION.SDK_INT >= 33) runCatching { android.graphics.RuntimeShader(MESH_AGSL) }.getOrNull() else null }
     Canvas(modifier.testTag("generated_backdrop")) {
         val w = size.width; val h = size.height
         drawRect(surface)
@@ -98,7 +99,15 @@ fun GeneratedBackdrop(
                 drawRect(Brush.linearGradient(listOf(c1.copy(alpha = 0.7f), surface), Offset.Zero, Offset(w, h)))
                 blob(c2, w * (0.8f + 0.08f * t), h * (0.2f + 0.08f * t), w * 0.55f, 0.6f)
             }
-            BackdropStyle.Mesh -> {
+            BackdropStyle.Mesh -> if (meshShader != null) {
+                // GPU mesh gradient (Android 13+): four colors blended per pixel with fine noise.
+                val sh = meshShader
+                sh.setFloatUniform("size", w, h)
+                sh.setFloatUniform("t", t)
+                fun u(name: String, c: Color) = sh.setFloatUniform(name, c.red, c.green, c.blue, c.alpha)
+                u("c1", c1); u("c2", c2); u("c3", c3); u("c4", c4); u("bg", surface)
+                drawRect(androidx.compose.ui.graphics.ShaderBrush(sh))
+            } else {
                 // Four soft color fields drifting slowly: a mesh gradient.
                 blob(c1, w * (0.15f + 0.1f * t), h * (0.2f + 0.05f * t), w * 0.6f, 0.85f)
                 blob(c2, w * (0.85f - 0.1f * t), h * (0.25f + 0.1f * t), w * 0.55f, 0.8f)
@@ -130,3 +139,29 @@ private fun grainBrush(): Brush {
     return androidx.compose.ui.graphics.ShaderBrush(
         androidx.compose.ui.graphics.ImageShader(bmp.asImageBitmap(), androidx.compose.ui.graphics.TileMode.Repeated, androidx.compose.ui.graphics.TileMode.Repeated))
 }
+
+
+/** AGSL mesh gradient: four drifting color points with smooth inverse-distance weights over the background. */
+private const val MESH_AGSL = """
+uniform float2 size;
+uniform float t;
+uniform half4 c1; uniform half4 c2; uniform half4 c3; uniform half4 c4; uniform half4 bg;
+float hash(float2 p) { return fract(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453); }
+half4 main(float2 xy) {
+    float2 uv = xy / size;
+    float2 p1 = float2(0.15 + 0.10 * t, 0.20 + 0.05 * t);
+    float2 p2 = float2(0.85 - 0.10 * t, 0.25 + 0.10 * t);
+    float2 p3 = float2(0.30 + 0.15 * t, 0.95 - 0.10 * t);
+    float2 p4 = float2(0.75 - 0.05 * t, 0.85 - 0.05 * t);
+    float w1 = exp(-6.0 * dot(uv - p1, uv - p1));
+    float w2 = exp(-6.0 * dot(uv - p2, uv - p2));
+    float w3 = exp(-6.0 * dot(uv - p3, uv - p3));
+    float w4 = exp(-10.0 * dot(uv - p4, uv - p4)) * 0.6;
+    float sum = w1 + w2 + w3 + w4;
+    half3 mixc = (c1.rgb * w1 + c2.rgb * w2 + c3.rgb * w3 + c4.rgb * w4) / max(sum, 0.0001);
+    float a = clamp(sum, 0.0, 0.9);
+    half3 col = mix(bg.rgb, mixc, a);
+    col += (hash(xy) - 0.5) * 0.025;
+    return half4(col, 1.0);
+}
+"""

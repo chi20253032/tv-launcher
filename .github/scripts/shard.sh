@@ -19,5 +19,15 @@ if [ "$FULL" = "true" ] && [ "$S" = "0" ]; then
   bash .github/scripts/stress.sh > stress.log 2>&1 || touch tests_failed
   adb pull /sdcard/Android/data/$PKG/files/shots/. shots/ || true
 fi
+if [ "$S" = "0" ]; then
+  # Performance record: cold start time and memory of the launcher (warns when slower than the limits).
+  adb shell am force-stop $PKG; sleep 2
+  T=$(adb shell am start -W -n $PKG/.MainActivity | tr -d '\r' | awk -F': ' '/TotalTime/{print $2}')
+  sleep 5
+  M=$(adb shell dumpsys meminfo $PKG | tr -d '\r' | awk '/TOTAL PSS:/{print $3; exit} /^ *TOTAL /{print $2; exit}')
+  echo "PERF cold_start_ms=$T pss_kb=$M" | tee perf.txt
+  [ -n "$T" ] && [ "$T" -gt 4000 ] && echo "::warning::cold start ${T}ms is over 4000ms"
+  [ -n "$M" ] && [ "$M" -gt 350000 ] && echo "::warning::memory ${M}KB is over 350MB"
+fi
 adb logcat -d -s ScreensTest:* M3E:* AndroidRuntime:E > logcat.txt || true
 exit 0
