@@ -150,9 +150,13 @@ jobs:
             adb install -r -g app/build/outputs/apk/debug/app-debug.apk || touch tests_failed
             adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || touch tests_failed
             adb shell am instrument -w -r -e class com.example.m3etvlauncher.ScreensTest com.example.m3etvlauncher.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1; grep -q "^OK (" instrument.txt || touch tests_failed
+            adb pull /sdcard/Android/data/com.example.m3etvlauncher/files/shots shots || true
+            adb logcat -d -s ScreensTest:* M3E:* AndroidRuntime:E > logcat.txt || true
       - name: Print results
         if: always()
         run: |
           grep -E "FAILURES|^OK|Tests run|INSTRUMENTATION_STATUS: stack|shortMsg" -A10 instrument.txt | head -150 || true
+          cat logcat.txt || true
+          for f in shots/*.jpg; do [ -f "$f" ] || continue; echo "===SHOT $(basename "$f")==="; base64 -w0 "$f"; echo; echo "===END==="; done
       - name: Fail if tests failed
         run: test ! -f tests_failed
