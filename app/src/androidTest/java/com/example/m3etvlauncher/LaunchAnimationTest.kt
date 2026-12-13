@@ -86,8 +86,9 @@ class LaunchAnimationTest {
         // The app starts ~240 ms after the tap (real time), so check the overlay right away.
         rule.onNodeWithTag(tag).performClick()
         rule.mainClock.advanceTimeByFrame()
-        assertNotNull("launch started", LaunchAnim.current.value)
-        assertTrue("overlay shown", overlayShown())
+        val l = LaunchAnim.current.value
+        assertNotNull("launch started", l)
+        rule.waitUntil(3_000) { LaunchAnim.drawnId == l!!.id }
         repeat(3) { i -> Thread.sleep(60); screen("launch_anim_$i") }
         // Then the app covers the launcher and the overlay is cleared.
         rule.waitUntil(8_000) { LaunchAnim.current.value == null }
@@ -114,8 +115,9 @@ class LaunchAnimationTest {
         val pkg = vm.ui.value.all.map { it.packageName }.first { it != ctx.packageName && LaunchAnim.bounds.containsKey(it) }
         rule.runOnUiThread { vm.launch(pkg) }
         rule.mainClock.advanceTimeByFrame()
-        assertNotNull("launch started on TV", LaunchAnim.current.value)
-        assertTrue("overlay shown on TV", overlayShown())
+        val l = LaunchAnim.current.value
+        assertNotNull("launch started on TV", l)
+        rule.waitUntil(3_000) { LaunchAnim.drawnId == l!!.id }
         screen("launch_anim_tv")
         rule.waitUntil(8_000) { LaunchAnim.current.value == null }
     }

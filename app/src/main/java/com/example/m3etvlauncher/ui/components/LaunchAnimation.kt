@@ -46,6 +46,8 @@ object LaunchAnim {
     /** Where each app's icon is on screen right now, in window pixels. */
     val bounds = HashMap<String, Rect>()
     val current = MutableStateFlow<Launch?>(null)
+    /** Id of the last launch the overlay actually drew (for tests). */
+    @Volatile var drawnId: Long = 0L
     /** How long after the tap the app is started (the shape is mostly grown by then). */
     const val START_APP_MS = 240L
 }
@@ -59,6 +61,7 @@ fun Modifier.launchBounds(pkg: String): Modifier = onGloballyPositioned { Launch
 fun LaunchOverlay() {
     val l by LaunchAnim.current.collectAsState()
     val launch = l ?: return
+    androidx.compose.runtime.SideEffect { LaunchAnim.drawnId = launch.id }
     val morph = remember { Morph(MaterialShapes.Cookie9Sided, RoundedPolygon.rectangle(rounding = androidx.graphics.shapes.CornerRounding(0.06f)).normalized()) }
     val grow = remember(launch.id) { Animatable(0f) }
     val iconFade = remember(launch.id) { Animatable(1f) }
