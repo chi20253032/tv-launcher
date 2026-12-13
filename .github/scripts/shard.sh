@@ -3,12 +3,13 @@
 # Usage: shard.sh <index>. FULL=true adds BugHunt, plus reinstall + stress on shard 0.
 S=$1
 PKG=com.example.m3etvlauncher
+adb shell settings put global device_provisioned 1; adb shell settings put secure user_setup_complete 1
 bash .github/scripts/shizuku.sh > shizuku.log 2>&1 || true
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk || touch tests_failed
 adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || touch tests_failed
 EXTRA=""
 [ "$FULL" = "true" ] || EXTRA="-e notClass $PKG.BugHuntTest"
-adb shell am instrument -w -r -e numShards 4 -e shardIndex "$S" $EXTRA \
+adb shell am instrument -w -r -e numShards 16 -e shardIndex "$S" $EXTRA \
   $PKG.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1
 tail -5 instrument.txt
 grep -q "^OK (" instrument.txt || touch tests_failed
