@@ -31,6 +31,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.util.lerp
 import androidx.graphics.shapes.Morph
+import androidx.graphics.shapes.RoundedPolygon
+import androidx.graphics.shapes.rectangle
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
@@ -57,7 +59,7 @@ fun Modifier.launchBounds(pkg: String): Modifier = onGloballyPositioned { Launch
 fun LaunchOverlay() {
     val l by LaunchAnim.current.collectAsState()
     val launch = l ?: return
-    val morph = remember { Morph(MaterialShapes.Cookie9Sided, androidx.graphics.shapes.RoundedPolygon.rectangle(rounding = androidx.graphics.shapes.CornerRounding(0.06f)).normalized()) }
+    val morph = remember { Morph(MaterialShapes.Cookie9Sided, RoundedPolygon.rectangle(rounding = androidx.graphics.shapes.CornerRounding(0.06f)).normalized()) }
     val grow = remember(launch.id) { Animatable(0f) }
     val iconFade = remember(launch.id) { Animatable(1f) }
     LaunchedEffect(launch.id) {
