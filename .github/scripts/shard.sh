@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Runs one shard of the instrumentation tests on the running emulator.
+# Usage: shard.sh <index>. FULL=true adds BugHunt, plus reinstall + stress on shard 0.
+S=$1
+PKG=com.example.m3etvlauncher
+bash .github/scripts/shizuku.sh > shizuku.log 2>&1 || true
+adb install -r -g app/build/outputs/apk/debug/app-debug.apk || touch tests_failed
+adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || touch tests_failed
+EXTRA=""
+[ "$FULL" = "true" ] || EXTRA="-e notClass $PKG.BugHuntTest"
+adb shell am instrument -w -r -e numShards 4 -e shardIndex "$S" $EXTRA \
+  $PKG.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1
+tail -5 instrument.txt
+grep -q "^OK (" instrument.txt || touch tests_failed
+adb pull /sdcard/Android/data/$PKG/files/shots shots || true
+if [ "$FULL" = "true" ] && [ "$S" = "0" ]; then
+  bash .github/scripts/reinstall.sh > reinstall.log 2>&1 || touch tests_failed
+  bash .github/scripts/stress.sh > stress.log 2>&1 || touch tests_failed
+  adb pull /sdcard/Android/data/$PKG/files/shots/. shots/ || true
+fi
+adb logcat -d -s ScreensTest:* M3E:* AndroidRuntime:E > logcat.txt || true
+exit 0
