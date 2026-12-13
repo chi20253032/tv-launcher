@@ -167,7 +167,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             _focusedApp.collectLatest { a ->
                 val bmp = a?.banner ?: a?.icon ?: return@collectLatest
                 delay(150)
-                val manual = ui.value.prefs.appSeeds[a.packageName]
+                val manual = a?.packageName?.let { ui.value.prefs.appSeeds[it] }
                 _focusSeed.value = manual?.let { Color(it) } ?: withContext(Dispatchers.Default) {
                     runCatching { Color(com.example.m3etvlauncher.ui.home.appColors(a)[0]) }.getOrNull()
                 } ?: _focusSeed.value

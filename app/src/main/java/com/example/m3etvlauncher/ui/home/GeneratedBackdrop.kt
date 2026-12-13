@@ -34,7 +34,7 @@ fun appColors(app: AppEntry?, manual: Int? = null): List<Int> {
     if (app == null) return AppColors.FALLBACK
     if (manual != null) return AppColors.extract(IntArray(16) { manual })
     val ver = runCatching {
-        com.example.m3etvlauncher.App.instance.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime
+        com.example.m3etvlauncher.core.App.instance.packageManager.getPackageInfo(app.packageName, 0).lastUpdateTime
     }.getOrDefault(0L)
     return AppColors.cached(app.packageName, ver) { sample(app.banner ?: app.icon) }
 }
@@ -54,6 +54,7 @@ fun appSeedCandidates(app: AppEntry): List<Int> = sample(app.banner ?: app.icon)
 /** Extract and cache every app's colors in the background so focusing a card never computes. */
 fun prewarmColors(apps: List<AppEntry>) { apps.forEach { runCatching { appColors(it) } } }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 private val shapes by lazy {
     listOf(MaterialShapes.Cookie9Sided, MaterialShapes.Flower, MaterialShapes.Sunny, MaterialShapes.Clover4Leaf,
         MaterialShapes.Pill, MaterialShapes.Gem, MaterialShapes.SoftBurst, MaterialShapes.Cookie6Sided)
