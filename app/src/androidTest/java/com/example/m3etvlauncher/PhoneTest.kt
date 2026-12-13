@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.pinch
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.m3etvlauncher.core.App
@@ -168,5 +169,51 @@ class PhoneTest {
         settle(1500)
         assertEquals(Route.Settings, vm.stack.last())
         runBlocking { App.instance.prefs.update { it.copy(phoneGestures = emptyMap()) } }
+    }
+
+    @Test fun drawerFindsCalculationAndWeb() {
+        rule.onNodeWithTag("phone_home").performTouchInput { swipeUp(startY = bottom * 0.7f, endY = bottom * 0.2f) }
+        settle(1500)
+        rule.onNodeWithTag("apps_filter").performTextInput("12*3+4")
+        settle(800)
+        rule.onNodeWithTag("calc_result").assertExists()
+        assertTrue(rule.onAllNodes(hasText("= 40")).fetchSemanticsNodes().isNotEmpty())
+        rule.onNodeWithTag("web_search").assertExists()
+    }
+
+    @Test fun editModeDragMakesFolderAndDockEdits() {
+        val before = vm.ui.value.prefs.profile.folders.size
+        rule.onNodeWithTag("phone_pages").performTouchInput { longClick(androidx.compose.ui.geometry.Offset(width / 2f, height - 20f)) }
+        settle(1500)
+        rule.onNode(hasText("ホームを編集")).performClick()
+        settle(800)
+        rule.onNodeWithTag("edit_done").assertExists()
+        val cells = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("cell") { n -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag)?.startsWith("cell_") == true }).fetchSemanticsNodes()
+        assertTrue("need two apps on home", cells.size >= 2)
+        val a = cells[0].boundsInWindow; val b = cells[1].boundsInWindow
+        val tag = cells[0].config[androidx.compose.ui.semantics.SemanticsProperties.TestTag]
+        rule.onNodeWithTag(tag).performTouchInput {
+            down(center); moveBy(androidx.compose.ui.geometry.Offset(20f, 0f))
+            moveBy(androidx.compose.ui.geometry.Offset(b.center.x - a.center.x - 20f, b.center.y - a.center.y)); up()
+        }
+        settle(1500)
+        screen("phone_folder_drop")
+        assertEquals("dropping onto an app makes a folder", before + 1, vm.ui.value.prefs.profile.folders.size)
+        rule.onNodeWithTag("edit_done").performClick()
+        // Dock editing from the view model, then the dock shows exactly that app.
+        val pkg = vm.ui.value.otherApps.first().packageName
+        rule.runOnUiThread { vm.updatePrefs { it.copy(phoneDock = listOf(pkg)) } }
+        settle(1000)
+        rule.onNodeWithTag("phone_app_$pkg").assertExists()
+        runBlocking { App.instance.prefs.update { p -> p.copy(phoneDock = emptyList(), profiles = p.profiles.map { it.copy(folders = it.folders.take(before)) }) } }
+    }
+
+    @Test fun pinchInOpensAllApps() {
+        rule.onNodeWithTag("phone_home").performTouchInput {
+            pinch(androidx.compose.ui.geometry.Offset(centerX - 300f, centerY), androidx.compose.ui.geometry.Offset(centerX - 20f, centerY),
+                androidx.compose.ui.geometry.Offset(centerX + 300f, centerY), androidx.compose.ui.geometry.Offset(centerX + 20f, centerY))
+        }
+        settle(1500)
+        assertEquals(Route.AllApps, vm.stack.last())
     }
 }
