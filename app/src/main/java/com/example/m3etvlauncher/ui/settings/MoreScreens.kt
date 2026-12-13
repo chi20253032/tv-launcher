@@ -124,7 +124,8 @@ fun QrBackupScreen(vm: LauncherViewModel) {
         subtitle = "スマホのカメラで読み取り、出てきた文字をメモなどに保存してください。PIN と API キーは含みません。（${code.length} 文字）") {
         item {
             Box(Modifier.background(Color.White).padding(16.dp).testTag("qr")) {
-                if (bmp != null) Image(bmp.asImageBitmap(), "バックアップの QR コード", Modifier.size(360.dp))
+                val b = bmp
+                if (b != null) Image(b.asImageBitmap(), "バックアップの QR コード", Modifier.size(360.dp))
                 else if (code.isEmpty()) Text("作成中…", color = Color.Black)
                 else Text("設定が多すぎて QR コードにできません。ファイルのバックアップを使ってください。", color = Color.Black)
             }

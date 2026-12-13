@@ -1,6 +1,7 @@
 package com.example.m3etvlauncher.ui.components
 
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.composed
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -58,9 +59,9 @@ object HeldKeys {
  * For dialogs opened by a long press: ignore the OK key until it has been released once,
  * so letting go of the long press does not click the first button (e.g. "開く").
  */
-fun androidx.compose.ui.Modifier.swallowHeldCenter(): androidx.compose.ui.Modifier = androidx.compose.ui.composed {
+fun androidx.compose.ui.Modifier.swallowHeldCenter(): androidx.compose.ui.Modifier = composed {
     val armed = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(!HeldKeys.centerHeld) }
-    this.onPreviewKeyEvent { e ->
+    androidx.compose.ui.Modifier.onPreviewKeyEvent { e ->
         if (armed.value || !HeldKeys.isCenter(e.nativeKeyEvent.keyCode)) return@onPreviewKeyEvent false
         if (e.nativeKeyEvent.action == android.view.KeyEvent.ACTION_UP) { armed.value = true; HeldKeys.centerHeld = false }
         true
