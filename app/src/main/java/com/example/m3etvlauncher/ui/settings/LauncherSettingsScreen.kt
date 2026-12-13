@@ -141,23 +141,23 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
             header("スマホのホーム")
             item { SwitchRow("壁紙を表示", checked = prefs.phoneShowWallpaper) { v -> vm.updatePrefs { it.copy(phoneShowWallpaper = v) } } }
             item { SettingRow("アプリの列数", if (prefs.phoneColumns == 0) "画面に合わせる" else "${prefs.phoneColumns} 列") { phoneColsDialog = true } }
-            item { SettingRow("アイコンパック", IconPackLabel(prefs.iconPack)) { iconPackDialog = true } }
             item { SwitchRow("テーマアイコン", "対応アプリのアイコンをテーマの色にします（Android 13 以降）", prefs.themedIcons) { v -> vm.updatePrefs { it.copy(themedIcons = v) } } }
             listOf("swipe_up" to "上にスワイプ", "swipe_down" to "下にスワイプ", "double_tap" to "ダブルタップ", "pinch_in" to "ピンチイン", "pinch_out" to "ピンチアウト", "two_down" to "2本指で下へ", "two_up" to "2本指で上へ").forEach { (k, name) ->
                 item(key = "g_$k") { SettingRow(name, prefs.gesture(k).action.label + if (k == "double_tap") " ・ 画面オフは Shizuku が必要です" else "") { gestureDialog = k } }
             }
         }
+        item { SettingRow("アイコンパック", IconPackLabel(prefs.iconPack)) { iconPackDialog = true } }
         item { SettingRow("画面の種類", prefs.uiMode.label + " ・ テレビ用とスマホ用のホームを切り替えます") { uiModeDialog = true } }
-        item { SettingRow("背景", prefs.backgroundMode.label + if (prefs.backgroundMode == com.example.m3etvlauncher.data.BackgroundMode.Image) "（${prefs.backgroundUrl.ifBlank { "未設定" }}）" else "") { bgDialog = true } }
-        if (prefs.backgroundMode == com.example.m3etvlauncher.data.BackgroundMode.Generated) {
+        if (!isPhone) item { SettingRow("背景", prefs.backgroundMode.label + if (prefs.backgroundMode == com.example.m3etvlauncher.data.BackgroundMode.Image) "（${prefs.backgroundUrl.ifBlank { "未設定" }}）" else "") { bgDialog = true } }
+        if (!isPhone && prefs.backgroundMode == com.example.m3etvlauncher.data.BackgroundMode.Generated) {
             item { SettingRow("背景のスタイル", prefs.backdropStyle.label) { styleDialog = true } }
             item { SwitchRow("背景をゆっくり動かす", "省電力モードでは止まります", prefs.backdropMotion) { v -> vm.updatePrefs { it.copy(backdropMotion = v) } } }
         }
-        item { SettingRow("ホームの並び", "行の並べ替えと表示・非表示") { vm.go(com.example.m3etvlauncher.core.Route.HomeLayout) } }
-        item { SettingRow("カードの大きさ", prefs.cardSize.label + " ・ 小さくすると 1 列に多く並びます") { cardDialog = true } }
+        if (!isPhone) item { SettingRow("ホームの並び", "行の並べ替えと表示・非表示") { vm.go(com.example.m3etvlauncher.core.Route.HomeLayout) } }
+        if (!isPhone) item { SettingRow("カードの大きさ", prefs.cardSize.label + " ・ 小さくすると 1 列に多く並びます") { cardDialog = true } }
         item { SwitchRow("通知をアプリごとにまとめる", checked = prefs.groupNotifications) { v -> vm.updatePrefs { it.copy(groupNotifications = v) } } }
-        item { SettingRow("リモコンのボタン", "色ボタン・数字ボタンの割り当て") { vm.go(com.example.m3etvlauncher.core.Route.Buttons) } }
-        item { SwitchRow("フォーカス時に動画プレビュー", checked = prefs.previewVideos) { v -> vm.updatePrefs { it.copy(previewVideos = v) } } }
+        if (!isPhone) item { SettingRow("リモコンのボタン", "色ボタン・数字ボタンの割り当て") { vm.go(com.example.m3etvlauncher.core.Route.Buttons) } }
+        if (!isPhone) item { SwitchRow("フォーカス時に動画プレビュー", checked = prefs.previewVideos) { v -> vm.updatePrefs { it.copy(previewVideos = v) } } }
 
         header("省エネモード")
         item { SwitchRow("省エネモード", "オンにすると下で選んだ項目を控えめにします（自動では切り替わりません）", checked = prefs.ecoMode) { v -> vm.updatePrefs { it.copy(ecoMode = v) } } }
