@@ -55,6 +55,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.graphicsLayer
@@ -220,6 +222,7 @@ fun PhoneHome(vm: LauncherViewModel) {
                 val firstCap = cols * (rows - widgetRows - folderRows).coerceAtLeast(0)
                 val pages = (listOf(pageApps.take(firstCap)) + pageApps.drop(firstCap).chunked(cols * rows)).filterIndexed { i, l -> i == 0 || l.isNotEmpty() }
                 val pager = rememberPagerState { pages.size }
+                val gridW = maxWidth
                 Column(Modifier.fillMaxSize()) {
                     HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().testTag("phone_pages")) { page ->
                         Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
@@ -236,7 +239,7 @@ fun PhoneHome(vm: LauncherViewModel) {
                                 }
                             }
                             val pageStart = if (page == 0) 0 else firstCap + (page - 1) * cols * rows
-                            val cellW = with(androidx.compose.ui.platform.LocalDensity.current) { ((maxWidth - 16.dp) / cols).toPx() }
+                            val cellW = with(androidx.compose.ui.platform.LocalDensity.current) { ((gridW - 16.dp) / cols).toPx() }
                             val cellH = with(androidx.compose.ui.platform.LocalDensity.current) { 100.dp.toPx() }
                             pages[page].chunked(cols).forEachIndexed { r, line ->
                                 Row(Modifier.fillMaxWidth().height(100.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -480,7 +483,7 @@ fun workApps(ctx: android.content.Context): List<WorkApp> = runCatching {
 
 /** Two-finger gestures: pinch in/out and two-finger swipe up/down. Calls back with a gesture key. */
 suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectMultiTouch(onGesture: (String) -> Unit) {
-    androidx.compose.foundation.gestures.awaitEachGesture {
+    awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
         var startDist = 0f; var startY = 0f; var lastDist = 0f; var lastY = 0f; var multi = false
         while (true) {
