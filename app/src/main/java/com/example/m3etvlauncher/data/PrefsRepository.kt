@@ -35,6 +35,9 @@ data class Profile(
     val appLimits: Map<String, Int> = emptyMap(),
 )
 
+/** Which home to show: decided from the device, or forced. */
+enum class UiMode(val label: String) { Auto("自動（端末に合わせる）"), Tv("テレビ"), Phone("スマホ・タブレット") }
+
 enum class ThemeMode(val label: String) { Dark("ダーク"), Light("ライト"), Black("ブラック（有機 EL 向け）") }
 
 enum class AppSort(val label: String) { Name("名前順"), Recent("最近使った順"), Installed("インストールが新しい順") }
@@ -152,6 +155,7 @@ data class Prefs(
     val numberKeysOpenFavorites: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.Dark,
     val allAppsSort: AppSort = AppSort.Name,
+    val uiMode: UiMode = UiMode.Auto,
 ) {
     val noBlur: Boolean get() = ecoMode && ecoBlur
     val noVideo: Boolean get() = ecoMode && ecoVideo

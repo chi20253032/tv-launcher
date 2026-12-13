@@ -1,0 +1,129 @@
+package com.example.m3etvlauncher
+
+import android.graphics.Bitmap
+import android.os.ParcelFileDescriptor
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.example.m3etvlauncher.core.App
+import com.example.m3etvlauncher.core.Route
+import com.example.m3etvlauncher.data.UiMode
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/** The phone / tablet home, shown on a portrait phone-sized screen with touch. */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+class PhoneTest {
+    @get:Rule val rule = createAndroidComposeRule<MainActivity>()
+    private val instr get() = InstrumentationRegistry.getInstrumentation()
+    private val ctx get() = instr.targetContext
+    private val vm get() = rule.activity.vm
+    private val shotDir: File by lazy { File(ctx.getExternalFilesDir(null), "shots").apply { mkdirs() } }
+
+    private fun sh(cmd: String): String =
+        ParcelFileDescriptor.AutoCloseInputStream(instr.uiAutomation.executeShellCommand(cmd)).bufferedReader().readText()
+
+    private fun screen(name: String) {
+        instr.uiAutomation.takeScreenshot()?.let { bmp ->
+            val w = 540; val h = bmp.height * w / bmp.width
+            File(shotDir, "$name.jpg").outputStream().use { Bitmap.createScaledBitmap(bmp, w, h, true).compress(Bitmap.CompressFormat.JPEG, 70, it) }
+        }
+    }
+
+    private fun settle(ms: Long = 1000) {
+        rule.waitForIdle()
+        repeat((ms / 100).toInt()) { rule.mainClock.advanceTimeBy(100); Thread.sleep(100) }
+        rule.waitForIdle()
+    }
+
+    private val appIcon = androidx.compose.ui.test.SemanticsMatcher("phone app icon") {
+        it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag)?.startsWith("phone_app_") == true
+    }
+
+    @Before fun phone() {
+        rule.waitUntil(10_000) { rule.activity.hasWindowFocus() }
+        sh("wm size 1080x2340"); sh("wm density 420")
+        runBlocking { App.instance.prefs.update { it.copy(onboardingDone = true, uiMode = UiMode.Phone) } }
+        rule.activityRule.scenario.recreate()
+        rule.waitUntil(10_000) { runCatching { rule.activity.hasWindowFocus() }.getOrDefault(false) }
+        instr.setInTouchMode(true)
+        rule.runOnUiThread { vm.replace(Route.Home) }
+        settle(2500)
+    }
+
+    @After fun tv() {
+        sh("wm size reset"); sh("wm density reset")
+        runBlocking { App.instance.prefs.update { it.copy(uiMode = UiMode.Auto) } }
+    }
+
+    @Test fun phoneHomeShowsClockAppsAndDock() {
+        screen("p01_phone_home")
+        rule.onNodeWithTag("phone_home").assertExists()
+        rule.onNodeWithTag("phone_dock").assertExists()
+        rule.onNodeWithContentDescription("設定").assertExists()
+        // Everything fits on the portrait screen.
+        val w = ctx.resources.displayMetrics.widthPixels
+        val dock = rule.onNodeWithTag("phone_dock").fetchSemanticsNode().boundsInWindow
+        assertTrue("dock off screen: $dock (width $w)", dock.right <= w + 1 && dock.left >= 0)
+        val apps = rule.onAllNodes(appIcon).fetchSemanticsNodes()
+        assertTrue("no app icons on the phone home", apps.isNotEmpty())
+    }
+
+    @Test fun swipeUpOpensDrawerAndSearchFilters() {
+        rule.onNodeWithTag("phone_home").performTouchInput { swipeUp(startY = bottom * 0.7f, endY = bottom * 0.2f) }
+        settle(1500)
+        assertEquals(Route.AllApps, vm.stack.last())
+        rule.onNodeWithTag("phone_drawer").assertExists()
+        screen("p02_drawer")
+        val first = vm.ui.value.all.first()
+        rule.onNodeWithTag("apps_filter").performTextInput(first.label.take(3))
+        settle(1000)
+        screen("p03_drawer_filtered")
+        rule.onNodeWithTag("phone_app_${first.packageName}").assertExists()
+        rule.onNodeWithTag("apps_filter").performTextInput("zzzzzz")
+        settle(800)
+        assertTrue(rule.onAllNodes(hasText("一致するアプリはありません", substring = true)).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test fun settingsAreUsableInPortrait() {
+        rule.onNodeWithContentDescription("設定").performClick()
+        settle(1500)
+        assertEquals(Route.Settings, vm.stack.last())
+        screen("p04_settings_portrait")
+        val w = ctx.resources.displayMetrics.widthPixels
+        val row = rule.onNode(hasText("ランチャー設定")).fetchSemanticsNode().boundsInWindow
+        assertTrue("settings row cut off in portrait: $row", row.right <= w + 1 && row.left >= 0 && row.width > w * 0.5f)
+        rule.onNode(hasText("ランチャー設定")).performClick()
+        settle(1500)
+        assertEquals(Route.LauncherSettings, vm.stack.last())
+        screen("p05_launcher_settings_portrait")
+    }
+
+    @Test fun longPressOnPhoneOpensMenuWithoutLaunching() {
+        val app = rule.onAllNodes(appIcon).onFirst()
+        app.performTouchInput { longClick() }
+        settle(1200)
+        screen("p06_phone_menu")
+        assertTrue("menu not shown", rule.onAllNodes(hasText("開く")).fetchSemanticsNodes().isNotEmpty())
+        assertTrue("left the launcher", sh("dumpsys activity activities").contains("topResumedActivity=ActivityRecord{") &&
+            sh("dumpsys activity activities").lines().first { "topResumedActivity" in it }.contains("m3etvlauncher"))
+    }
+}

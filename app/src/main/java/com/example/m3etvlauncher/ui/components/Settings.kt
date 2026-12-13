@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher.ui.components
 
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -72,6 +73,27 @@ fun SettingsPage(
 ) {
     val firstFocus = remember { FocusRequester() }
     Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest, modifier = Modifier.fillMaxSize()) {
+      androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth < 720.dp) {
+            // Phones and narrow screens: title on top, list below, clear of the system bars.
+            Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FilledTonalIconButton(onClick = onBack, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "戻る")
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Text(title, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                    if (busy) LoadingIndicator(Modifier.size(40.dp))
+                }
+                subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp)) }
+                LazyColumn(
+                    Modifier.weight(1f).fillMaxWidth().focusRequester(firstFocus),
+                    contentPadding = PaddingValues(vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    content = content,
+                )
+            }
+        } else
         Row(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 40.dp)) {
             Column(Modifier.width(320.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 FilledTonalIconButton(onClick = onBack, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp)) {
@@ -89,6 +111,7 @@ fun SettingsPage(
                 content = content,
             )
         }
+      }
     }
     LaunchedEffect(Unit) { firstFocus.requestWhenReady() }
 }

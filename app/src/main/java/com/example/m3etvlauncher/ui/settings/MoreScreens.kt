@@ -148,7 +148,7 @@ private typealias App = com.example.m3etvlauncher.core.App
 /** Searchable index of the launcher's own settings: (item, where it lives, route). */
 val SETTINGS_INDEX: List<Triple<String, String, com.example.m3etvlauncher.core.Route>> = run {
     fun on(route: com.example.m3etvlauncher.core.Route, where: String, vararg items: String) = items.map { Triple(it, where, route) }
-    on(Route.LauncherSettings, "ランチャー設定", "テーマ", "明るさ", "背景", "カードの大きさ", "通知をアプリごとにまとめる", "リモコンのボタン", "動画プレビュー",
+    on(Route.LauncherSettings, "ランチャー設定", "テーマ", "明るさ", "画面の種類", "スマホ", "背景", "カードの大きさ", "通知をアプリごとにまとめる", "リモコンのボタン", "動画プレビュー",
         "省エネモード", "Shizuku", "権限をまとめて付与", "Shizuku 診断", "標準のランチャー", "元のランチャーを開く", "天気の地域", "TMDB API キー",
         "スクリーンセーバー", "写真の切り替え間隔", "キッズの就寝時間", "PIN", "バックアップ", "自動バックアップ", "QR でバックアップ", "復元", "初回ガイド") +
     on(Route.HomeLayout, "ホームの並び", "ホームの並び", "行の表示・非表示") +

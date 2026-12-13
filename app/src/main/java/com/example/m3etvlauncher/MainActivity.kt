@@ -94,7 +94,11 @@ class MainActivity : ComponentActivity() {
 
             LauncherTheme(seed = ui.prefs.themeSeed, bannerSeed = seed, mode = ui.prefs.themeMode) {
               androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLowest) {
-              androidx.compose.runtime.CompositionLocalProvider(com.example.m3etvlauncher.ui.components.LocalCalmMotion provides ui.prefs.calmMotion) {
+              val phone = com.example.m3etvlauncher.core.DeviceKind.isPhoneUi(this@MainActivity, ui.prefs.uiMode)
+              androidx.compose.runtime.CompositionLocalProvider(
+                  com.example.m3etvlauncher.ui.components.LocalCalmMotion provides ui.prefs.calmMotion,
+                  com.example.m3etvlauncher.ui.phone.LocalPhoneUi provides phone,
+              ) {
                 BackHandler { vm.back() }   // on Home this is a no-op: a launcher never exits
                 AnimatedContent(
                     targetState = route,
@@ -108,7 +112,7 @@ class MainActivity : ComponentActivity() {
                     val locked = ui.prefs.profile.kids && r !in setOf(Route.Home, Route.Search, Route.Profiles, Route.PowerMenu, Route.AllApps)
                     if (locked) { LaunchedEffect(r) { vm.home() }; return@AnimatedContent }
                     when (r) {
-                        Route.Home -> HomeScreen(vm, ::startVoice)
+                        Route.Home -> if (phone) com.example.m3etvlauncher.ui.phone.PhoneHome(vm) else HomeScreen(vm, ::startVoice)
                         Route.Onboarding -> OnboardingScreen(vm)
                         Route.Search -> SearchScreen(vm, voiceQuery, ::startVoice)
                         is Route.Detail -> DetailScreen(vm, r.type, r.id)
@@ -118,7 +122,7 @@ class MainActivity : ComponentActivity() {
                         Route.Inputs -> InputsScreen(vm)
                         is Route.LiveTv -> LiveTvScreen(vm, r.inputId, r.passthrough)
                         Route.Recents -> RecentsScreen(vm)
-                        Route.AllApps -> AllAppsScreen(vm)
+                        Route.AllApps -> if (phone) com.example.m3etvlauncher.ui.phone.PhoneDrawer(vm) else AllAppsScreen(vm)
                         is Route.AppInfo -> AppInfoScreen(vm, r.pkg)
                         Route.Profiles -> ProfilesScreen(vm)
                         Route.PowerMenu -> PowerMenuScreen(vm)
