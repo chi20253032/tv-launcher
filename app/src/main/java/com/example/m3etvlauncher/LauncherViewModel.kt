@@ -239,18 +239,17 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Run what a remote button is bound to. Returns false when nothing is bound. */
     fun runKeyAction(b: com.example.m3etvlauncher.data.KeyBinding): Boolean {
-        val K = com.example.m3etvlauncher.data.KeyAction
         when (b.action) {
-            K.None -> return false
-            K.Search -> go(Route.Search)
-            K.Notifications -> go(Route.Notifications)
-            K.QuickSettings -> go(Route.QuickSettings)
-            K.Settings -> if (!ui.value.prefs.profile.kids) go(Route.Settings) else return false
-            K.AllApps -> go(Route.AllApps)
-            K.Inputs -> go(Route.Inputs)
-            K.Home -> home()
-            K.Screensaver -> runShell { com.example.m3etvlauncher.core.Privileges.startScreensaver(getApplication()) }
-            K.App -> if (b.pkg.isNotBlank()) launch(b.pkg) else return false
+            com.example.m3etvlauncher.data.KeyAction.None -> return false
+            com.example.m3etvlauncher.data.KeyAction.Search -> go(Route.Search)
+            com.example.m3etvlauncher.data.KeyAction.Notifications -> go(Route.Notifications)
+            com.example.m3etvlauncher.data.KeyAction.QuickSettings -> go(Route.QuickSettings)
+            com.example.m3etvlauncher.data.KeyAction.Settings -> if (!ui.value.prefs.profile.kids) go(Route.Settings) else return false
+            com.example.m3etvlauncher.data.KeyAction.AllApps -> go(Route.AllApps)
+            com.example.m3etvlauncher.data.KeyAction.Inputs -> go(Route.Inputs)
+            com.example.m3etvlauncher.data.KeyAction.Home -> home()
+            com.example.m3etvlauncher.data.KeyAction.Screensaver -> runShell { com.example.m3etvlauncher.core.Privileges.startScreensaver(getApplication()) }
+            com.example.m3etvlauncher.data.KeyAction.App -> if (b.pkg.isNotBlank()) launch(b.pkg) else return false
         }
         return true
     }
