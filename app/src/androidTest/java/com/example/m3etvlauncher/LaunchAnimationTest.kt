@@ -60,6 +60,7 @@ class LaunchAnimationTest {
     @Before fun phone() {
         rule.waitUntil(10_000) { rule.activity.hasWindowFocus() }
         sh("wm size 1080x2340"); sh("wm density 420")
+        sh("settings put global animator_duration_scale 1")
         runBlocking { App.instance.prefs.update { it.copy(onboardingDone = true, uiMode = UiMode.Phone, launchAnimation = true, ecoMode = false) } }
         rule.activityRule.scenario.recreate()
         rule.waitUntil(10_000) { runCatching { rule.activity.hasWindowFocus() }.getOrDefault(false) }
@@ -71,6 +72,7 @@ class LaunchAnimationTest {
     @After fun reset() {
         sh("input keyevent 3")
         sh("wm size reset"); sh("wm density reset")
+        sh("settings put global animator_duration_scale 0")
         runBlocking { App.instance.prefs.update { it.copy(uiMode = UiMode.Auto, launchAnimation = true) } }
     }
 
@@ -89,7 +91,10 @@ class LaunchAnimationTest {
         val l = LaunchAnim.current.value
         assertNotNull("launch started", l)
         rule.waitUntil(3_000) { LaunchAnim.drawnId == l!!.id }
-        repeat(3) { i -> Thread.sleep(60); screen("launch_anim_$i") }
+        // Frames of the growth: step the test clock so each screenshot shows a later moment.
+        rule.mainClock.autoAdvance = false
+        repeat(4) { i -> rule.mainClock.advanceTimeBy(50); screen("launch_anim_$i") }
+        rule.mainClock.autoAdvance = true
         // Then the app covers the launcher and the overlay is cleared.
         rule.waitUntil(8_000) { LaunchAnim.current.value == null }
         assertNull("overlay cleared once the app is open", LaunchAnim.current.value)
