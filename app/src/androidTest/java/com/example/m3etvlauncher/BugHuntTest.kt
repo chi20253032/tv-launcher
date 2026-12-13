@@ -111,7 +111,7 @@ class BugHuntTest {
             KeyEvent(t, SystemClock.uptimeMillis(), a, KeyEvent.KEYCODE_DPAD_CENTER, r, 0, dev, 0, f, InputDevice.SOURCE_DPAD), true)
         send(KeyEvent.ACTION_DOWN, 0)
         for (r in 1..18) { Thread.sleep(50); send(KeyEvent.ACTION_DOWN, r, if (r == 1) KeyEvent.FLAG_LONG_PRESS else 0) }
-        settle(300)
+        settle(700)   // the test clock must pass Compose's long-press timeout (sleep alone does not advance it)
         send(KeyEvent.ACTION_UP, 0)
         settle(1200)
     }
@@ -339,6 +339,7 @@ class BugHuntTest {
                     else if (!focused()) found += "$r row $row: focus lost after closing a dialog"
                 } else if (vm.stack.last() != r) {
                     key(KeyEvent.KEYCODE_BACK, 900)
+                    if (vm.stack.last() != r) key(KeyEvent.KEYCODE_BACK, 900)   // a search screen's first Back only hides the keyboard
                     if (vm.stack.last() != r) found += "$r row $row: Back from ${vm.stack.last()} did not return"
                     else if (!focused()) found += "$r row $row: focus lost after coming back"
                 }
