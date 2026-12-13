@@ -127,17 +127,16 @@ fun PhoneHome(vm: LauncherViewModel) {
                 androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f)))
                 else androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.surfaceContainerLowest))
             .systemBarsPadding()
-            .pointerInput(p.phoneSwipeDownNotifications) {
+            .pointerInput(p.phoneGestures, p.phoneSwipeDownNotifications) {
                 var total = 0f
                 detectVerticalDragGestures(onDragStart = { total = 0f }, onDragEnd = {
-                    if (total < -120f) vm.go(Route.AllApps)
-                    else if (total > 120f && p.phoneSwipeDownNotifications) com.example.m3etvlauncher.core.PhoneActions.expandNotifications(ctx)
+                    if (total < -120f) vm.runKeyAction(p.gesture("swipe_up"))
+                    else if (total > 120f) vm.runKeyAction(p.gesture("swipe_down"))
                 }) { _, dy -> total += dy }
             }
-            .pointerInput(p.phoneDoubleTapSleep) {
-                detectTapGestures(onDoubleTap = {
-                    if (p.phoneDoubleTapSleep) vm.shell("input keyevent 223", "画面オフ")
-                }, onLongPress = { if (!p.profile.kids) homeMenu = true })
+            .pointerInput(p.phoneGestures, p.phoneDoubleTapSleep, p.profile.kids) {
+                detectTapGestures(onDoubleTap = { vm.runKeyAction(p.gesture("double_tap")) },
+                    onLongPress = { if (!p.profile.kids) homeMenu = true })
             }
             .testTag("phone_home"),
     ) {

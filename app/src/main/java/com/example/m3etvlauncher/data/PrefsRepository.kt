@@ -53,6 +53,7 @@ enum class CardSize(val label: String, val scale: Float) { Small("小（多く�
 enum class KeyAction(val label: String) {
     None("なし"), Search("検索"), Notifications("通知"), QuickSettings("クイック設定"), Settings("設定"),
     AllApps("すべてのアプリ"), Inputs("入力切替"), Screensaver("スクリーンセーバー"), Home("ホーム"), App("アプリを起動"),
+    NotificationShade("通知パネルを開く"), Sleep("画面オフ"),
 }
 
 @Serializable
@@ -176,7 +177,15 @@ data class Prefs(
     val phoneDoubleTapSleep: Boolean = true,
     val phoneShowWallpaper: Boolean = true,
     val phoneWidgets: List<PhoneWidget> = emptyList(),
+    /** Phone home gestures ("swipe_up", "swipe_down", "double_tap") -> action; missing keys use the defaults. */
+    val phoneGestures: Map<String, KeyBinding> = emptyMap(),
 ) {
+    fun gesture(key: String): KeyBinding = phoneGestures[key] ?: when (key) {
+        "swipe_up" -> KeyBinding(KeyAction.AllApps)
+        "swipe_down" -> KeyBinding(if (phoneSwipeDownNotifications) KeyAction.NotificationShade else KeyAction.None)
+        "double_tap" -> KeyBinding(if (phoneDoubleTapSleep) KeyAction.Sleep else KeyAction.None)
+        else -> KeyBinding(KeyAction.None)
+    }
     val noBlur: Boolean get() = ecoMode && ecoBlur
     val noVideo: Boolean get() = ecoMode && ecoVideo
     val calmMotion: Boolean get() = ecoMode && ecoMotion

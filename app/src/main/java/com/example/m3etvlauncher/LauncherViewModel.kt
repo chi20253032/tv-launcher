@@ -270,6 +270,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             com.example.m3etvlauncher.data.KeyAction.Home -> home()
             com.example.m3etvlauncher.data.KeyAction.Screensaver -> runShell { com.example.m3etvlauncher.core.Privileges.startScreensaver(getApplication()) }
             com.example.m3etvlauncher.data.KeyAction.App -> if (b.pkg.isNotBlank()) launch(b.pkg) else return false
+            com.example.m3etvlauncher.data.KeyAction.NotificationShade -> com.example.m3etvlauncher.core.PhoneActions.expandNotifications(getApplication())
+            com.example.m3etvlauncher.data.KeyAction.Sleep -> shell("input keyevent 223", "画面オフ")
         }
         return true
     }

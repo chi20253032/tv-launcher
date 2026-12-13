@@ -59,6 +59,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
     var bgDialog by remember { mutableStateOf(false) }
     var styleDialog by remember { mutableStateOf(false) }
     var paletteDialog by remember { mutableStateOf(false) }
+    var gestureDialog by remember { mutableStateOf<String?>(null) }
     var contrastDialog by remember { mutableStateOf(false) }
     var customColorDialog by remember { mutableStateOf(false) }
     var bgUrlDialog by remember { mutableStateOf(false) }
@@ -136,8 +137,9 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
             header("スマホのホーム")
             item { SwitchRow("壁紙を表示", checked = prefs.phoneShowWallpaper) { v -> vm.updatePrefs { it.copy(phoneShowWallpaper = v) } } }
             item { SettingRow("アプリの列数", if (prefs.phoneColumns == 0) "画面に合わせる" else "${prefs.phoneColumns} 列") { phoneColsDialog = true } }
-            item { SwitchRow("下にスワイプで通知を開く", checked = prefs.phoneSwipeDownNotifications) { v -> vm.updatePrefs { it.copy(phoneSwipeDownNotifications = v) } } }
-            item { SwitchRow("ダブルタップで画面オフ", "Shizuku が必要です", prefs.phoneDoubleTapSleep) { v -> vm.updatePrefs { it.copy(phoneDoubleTapSleep = v) } } }
+            listOf("swipe_up" to "上にスワイプ", "swipe_down" to "下にスワイプ", "double_tap" to "ダブルタップ").forEach { (k, name) ->
+                item(key = "g_$k") { SettingRow(name, prefs.gesture(k).action.label + if (k == "double_tap") " ・ 画面オフは Shizuku が必要です" else "") { gestureDialog = k } }
+            }
         }
         item { SettingRow("画面の種類", prefs.uiMode.label + " ・ テレビ用とスマホ用のホームを切り替えます") { uiModeDialog = true } }
         item { SettingRow("背景", prefs.backgroundMode.label + if (prefs.backgroundMode == com.example.m3etvlauncher.data.BackgroundMode.Image) "（${prefs.backgroundUrl.ifBlank { "未設定" }}）" else "") { bgDialog = true } }
@@ -244,6 +246,11 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         vm.updatePrefs { it.copy(backgroundMode = m) }
         if (m == com.example.m3etvlauncher.data.BackgroundMode.Image) bgUrlDialog = true
     }, { bgDialog = false })
+    gestureDialog?.let { k ->
+        ChoiceDialog("ジェスチャーの動作", com.example.m3etvlauncher.data.KeyAction.entries.filter { it != com.example.m3etvlauncher.data.KeyAction.App },
+            prefs.gesture(k).action, { it.label },
+            { a -> vm.updatePrefs { it.copy(phoneGestures = it.phoneGestures + (k to com.example.m3etvlauncher.data.KeyBinding(a))) } }, { gestureDialog = null })
+    }
     if (paletteDialog) ChoiceDialog("配色のスタイル", com.example.m3etvlauncher.core.PaletteStyle.entries, prefs.paletteStyle, { it.label },
         { v -> vm.updatePrefs { it.copy(paletteStyle = v) } }, { paletteDialog = false })
     if (contrastDialog) ChoiceDialog("コントラスト", com.example.m3etvlauncher.core.ContrastLevel.entries, prefs.contrastLevel, { it.label },
