@@ -66,7 +66,13 @@ class ScreensTest {
     }
 
     /** A TV is never in touch mode; injected clicks would otherwise put the window into it. */
-    private fun dpadMode() = InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+    private fun dpadMode() {
+        val i = InstrumentationRegistry.getInstrumentation()
+        i.setInTouchMode(false)
+        // Before Android 13 the switch only reaches open windows with the next key: send a harmless one,
+        // as a remote's first key press would.
+        if (android.os.Build.VERSION.SDK_INT < 33) i.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_A)
+    }
 
     private fun focusedNow(): Boolean = runCatching { rule.onNode(isFocused(), useUnmergedTree = true).assertExists() }.isSuccess
 
