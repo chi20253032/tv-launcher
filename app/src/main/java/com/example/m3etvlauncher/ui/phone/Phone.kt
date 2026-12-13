@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -69,7 +70,8 @@ val LocalPhoneUi = androidx.compose.runtime.compositionLocalOf { false }
 /** One app icon with its label, for touch. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun PhoneAppIcon(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, showLabel: Boolean = true) {
+fun PhoneAppIcon(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, showLabel: Boolean = true,
+                 labelColor: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified, labelShadow: Boolean = false) {
     Column(
         Modifier.width(76.dp).clip(RoundedCornerShape(16.dp))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
@@ -80,41 +82,59 @@ fun PhoneAppIcon(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, sh
     ) {
         Image(app.icon, null, Modifier.size(52.dp))
         if (showLabel) Text(
-            app.label, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp),
+            app.label, style = MaterialTheme.typography.labelMedium.merge(if (labelShadow) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.7f), blurRadius = 6f)) else androidx.compose.ui.text.TextStyle()),
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center, color = if (labelColor == androidx.compose.ui.graphics.Color.Unspecified) MaterialTheme.colorScheme.onSurface else labelColor, modifier = Modifier.padding(top = 4.dp, start = 2.dp, end = 2.dp),
         )
     }
 }
 
-/** Phone home: clock & weather, pages of apps, a dock of favorites; swipe up for all apps. */
+/** Phone home: wallpaper, clock & weather, pages of chosen apps, a dock; swipe up for all apps, down for notifications. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PhoneHome(vm: LauncherViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val weather by vm.weather.collectAsStateWithLifecycle()
     val notifs by NotificationService.items.collectAsStateWithLifecycle()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     var menuFor by remember { mutableStateOf<AppEntry?>(null) }
     val now by produceState(Date()) { while (true) { value = Date(); delay(1_000) } }
     val p = ui.prefs
-    val dock = (ui.favorites.ifEmpty { (ui.tvApps + ui.otherApps) }).take(5)
-    val pageApps = (ui.otherApps + ui.tvApps).filter { a -> dock.none { it.packageName == a.packageName } }
-    val pages = pageApps.chunked(20).ifEmpty { listOf(emptyList()) }
-    val pager = rememberPagerState { pages.size }
+    // Home shows the apps the user chose (favorites); with none chosen yet, every app.
+    val chosen = ui.favorites
+    val dock = (chosen.ifEmpty { ui.otherApps + ui.tvApps }).take(5)
+    val pageApps = (if (chosen.isEmpty()) ui.otherApps + ui.tvApps else chosen).filter { a -> dock.none { it.packageName == a.packageName } }
+    val wallpaper = p.phoneShowWallpaper
+    val onWall = if (wallpaper) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurface
+    val shadow = if (wallpaper) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f), blurRadius = 8f)) else androidx.compose.ui.text.TextStyle()
 
     Box(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest).systemBarsPadding()
-            .pointerInput(Unit) {
+        Modifier.fillMaxSize()
+            .background(if (wallpaper) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(
+                androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f), androidx.compose.ui.graphics.Color.Transparent,
+                androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f)))
+                else androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.surfaceContainerLowest))
+            .systemBarsPadding()
+            .pointerInput(p.phoneSwipeDownNotifications) {
                 var total = 0f
-                detectVerticalDragGestures(onDragStart = { total = 0f }, onDragEnd = { if (total < -120f) vm.go(Route.AllApps) }) { _, dy -> total += dy }
+                detectVerticalDragGestures(onDragStart = { total = 0f }, onDragEnd = {
+                    if (total < -120f) vm.go(Route.AllApps)
+                    else if (total > 120f && p.phoneSwipeDownNotifications) com.example.m3etvlauncher.core.PhoneActions.expandNotifications(ctx)
+                }) { _, dy -> total += dy }
+            }
+            .pointerInput(p.phoneDoubleTapSleep) {
+                androidx.compose.foundation.gestures.detectTapGestures(onDoubleTap = {
+                    if (p.phoneDoubleTapSleep) vm.shell("input keyevent 223", "画面オフ")
+                })
             }
             .testTag("phone_home"),
     ) {
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 16.dp), verticalAlignment = Alignment.Top) {
+            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
-                    Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(now), style = MaterialTheme.typography.displayMedium)
+                    Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(now), style = MaterialTheme.typography.displayMedium.merge(shadow), color = onWall)
                     Text(SimpleDateFormat("M月d日 (E)", Locale.JAPAN).format(now) + (weather?.let { "  ${it.emoji} ${it.tempC.toInt()}° ${p.weatherCity}" } ?: ""),
-                        style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        style = MaterialTheme.typography.titleMedium.merge(shadow), color = onWall.copy(alpha = 0.9f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (!p.profile.kids) {
                     FilledTonalIconButton(onClick = { vm.go(Route.Notifications) }) {
@@ -126,32 +146,47 @@ fun PhoneHome(vm: LauncherViewModel) {
                 }
             }
             Surface(
-                onClick = { vm.go(Route.Search) }, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp).height(52.dp).semantics { contentDescription = "検索" },
+                onClick = { vm.go(Route.Search) }, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (wallpaper) 0.85f else 1f),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).height(52.dp).semantics { contentDescription = "検索" },
             ) {
                 Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Search, null); Spacer(Modifier.width(12.dp))
                     Text("アプリや作品を検索", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().testTag("phone_pages")) { page ->
-                LazyVerticalGrid(
-                    GridCells.Fixed(4), contentPadding = PaddingValues(horizontal = 12.dp), userScrollEnabled = false,
-                    verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxSize(),
-                ) {
-                    items(pages[page], key = { it.packageName }) { a ->
-                        Box(contentAlignment = Alignment.Center) { PhoneAppIcon(a, { vm.launch(a.packageName) }, { menuFor = a }) }
+            // The grid fits the space: columns from the width (or the setting), rows from the height; nothing is cut off.
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val cols = if (p.phoneColumns > 0) p.phoneColumns else (maxWidth / 92.dp).toInt().coerceIn(4, 8)
+                val rows = (maxHeight / 100.dp).toInt().coerceAtLeast(1)
+                val pages = pageApps.chunked(cols * rows).ifEmpty { listOf(emptyList()) }
+                val pager = rememberPagerState { pages.size }
+                Column(Modifier.fillMaxSize()) {
+                    HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().testTag("phone_pages")) { page ->
+                        Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+                            pages[page].chunked(cols).forEach { line ->
+                                Row(Modifier.fillMaxWidth().height(100.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    line.forEach { a ->
+                                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                            PhoneAppIcon(a, { vm.launch(a.packageName) }, { menuFor = a }, labelColor = onWall, labelShadow = wallpaper)
+                                        }
+                                    }
+                                    repeat(cols - line.size) { Spacer(Modifier.weight(1f)) }
+                                }
+                            }
+                            if (chosen.isEmpty() && page == 0) Text("アプリを長押しして「お気に入りに追加」すると、ここに並べるアプリを選べます",
+                                style = MaterialTheme.typography.bodySmall.merge(shadow), color = onWall.copy(alpha = 0.8f), modifier = Modifier.padding(12.dp))
+                        }
+                    }
+                    if (pages.size > 1) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Center) {
+                        repeat(pages.size) { i ->
+                            Box(Modifier.padding(3.dp).size(if (i == pager.currentPage) 8.dp else 6.dp).clip(CircleShape)
+                                .background(if (i == pager.currentPage) onWall else onWall.copy(alpha = 0.4f)))
+                        }
                     }
                 }
             }
-            if (pages.size > 1) Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.Center) {
-                repeat(pages.size) { i ->
-                    Box(Modifier.padding(3.dp).size(if (i == pager.currentPage) 8.dp else 6.dp).clip(CircleShape)
-                        .background(if (i == pager.currentPage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant))
-                }
-            }
             Surface(
-                shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (wallpaper) 0.7f else 1f),
                 modifier = Modifier.fillMaxWidth().padding(12.dp).testTag("phone_dock"),
             ) {
                 Row(Modifier.padding(vertical = 8.dp, horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
@@ -164,7 +199,7 @@ fun PhoneHome(vm: LauncherViewModel) {
     menuFor?.let { a -> AppMenu(vm, a, a.packageName in p.profile.favorites, p.profile.kids) { menuFor = null } }
 }
 
-/** Phone app drawer: search box and a grid of every app. */
+/** Phone app drawer: search box, apps grouped under their first letter. */
 @Composable
 fun PhoneDrawer(vm: LauncherViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -174,15 +209,35 @@ fun PhoneDrawer(vm: LauncherViewModel) {
         val t = q.trim().lowercase()
         (ui.tvApps + ui.otherApps).filter { t.isEmpty() || t in it.label.lowercase() || t in it.packageName.lowercase() }.sortedBy { it.label.lowercase() }
     }
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest).systemBarsPadding().testTag("phone_drawer")) {
+    val groups = remember(apps) { apps.groupBy { drawerSection(it.label) } }
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest).systemBarsPadding().imePadding().testTag("phone_drawer")) {
         OutlinedTextField(q, { q = it }, singleLine = true, label = { Text("アプリを検索") }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
-            shape = CircleShape, modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("apps_filter"))
+            shape = CircleShape, modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("apps_filter"),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Go),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { apps.firstOrNull()?.let { vm.launch(it.packageName) } }))
         if (apps.isEmpty()) Text("「$q」に一致するアプリはありません", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         LazyVerticalGrid(GridCells.Adaptive(84.dp), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-            items(apps, key = { it.packageName }) { a ->
-                Box(contentAlignment = Alignment.Center) { PhoneAppIcon(a, { vm.launch(a.packageName) }, { menuFor = a }) }
+            groups.forEach { (letter, list) ->
+                if (q.isBlank()) item(key = "h_$letter", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    Text(letter, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp, top = 8.dp))
+                }
+                items(list, key = { it.packageName }) { a ->
+                    Box(contentAlignment = Alignment.Center) { PhoneAppIcon(a, { vm.launch(a.packageName) }, { menuFor = a }) }
+                }
             }
         }
     }
     menuFor?.let { a -> AppMenu(vm, a, a.packageName in ui.prefs.profile.favorites, ui.prefs.profile.kids) { menuFor = null } }
+}
+
+/** Section letter for the drawer: A–Z, あかさたな rows for kana, # for the rest. */
+fun drawerSection(label: String): String {
+    // NFD splits voiced kana (が → か + ゛) so they file under their row.
+    val c = java.text.Normalizer.normalize(label.trim(), java.text.Normalizer.Form.NFD).firstOrNull() ?: return "#"
+    if (c.uppercaseChar() in 'A'..'Z') return c.uppercaseChar().toString()
+    val kana = "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん"
+    val h = if (c in '\u30A1'..'\u30F6') (c - 0x60) else c   // katakana → hiragana
+    val i = kana.indexOf(h)
+    if (i >= 0) return "あかさたなはまやらわ"[when { i < 35 -> i / 5; i < 38 -> 7; i < 43 -> 8; else -> 9 }].toString()
+    return "#"
 }

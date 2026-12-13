@@ -115,7 +115,9 @@ def check_after(tag, before):
     # Override size (portrait natural size) shown rotated to landscape: the screen width is the larger side.
     w, h = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
     width = max(w, h)
-    for want in ("設定", "電源"):
+    # 3.0+ shows the phone home on this phone emulator: it has Settings and the search bar instead of Power.
+    phone_home = bool(find(ns, r"アプリや作品を検索"))
+    for want in (("設定", "アプリや作品を検索") if phone_home else ("設定", "電源")):
         n = find(ns, want)
         if not n:
             failures.append(f"{tag}: '{want}' button not on screen")
@@ -165,6 +167,13 @@ if older_apk and os.path.exists(older_apk) and older_ver:
         check_after("older", before)
 
 # ---------------- (b) Obtainium ----------------
+if "-beta" in latest_ver:
+    # Obtainium only offers pre-releases when "include pre-releases" is on for the app; betas are checked with adb above.
+    print("== (b) Obtainium skipped for a beta ==", flush=True)
+    print("==== RESULT ====")
+    if failures:
+        print("FAILED:\n" + "\n".join(f"- {f}" for f in failures)); sys.exit(1)
+    print(f"OK: {prev_ver} -> {latest_ver} via adb install -r; version, data and launch verified"); sys.exit(0)
 print("== (b) Obtainium ==", flush=True)
 adb("uninstall", PKG)
 print(adb("install", prev_apk), flush=True)

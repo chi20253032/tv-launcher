@@ -161,4 +161,10 @@ class PrefsTest {
         assertEquals(com.example.m3etvlauncher.data.ThemeMode.Black, r.themeMode); assertEquals(com.example.m3etvlauncher.data.AppSort.Recent, r.allAppsSort)
         assertEquals(mapOf("a" to 30), r.profile.appLimits)
     }
+
+    @Test fun drawerSections() {
+        val f = com.example.m3etvlauncher.ui.phone::drawerSection
+        assertEquals("C", f("chrome")); assertEquals("Y", f("YouTube")); assertEquals("か", f("カメラ")); assertEquals("か", f("ギャラリー"))
+        assertEquals("あ", f("アルバム")); assertEquals("や", f("ゆうちょ")); assertEquals("わ", f("ワンセグ")); assertEquals("#", f("1Password")); assertEquals("#", f(""))
+    }
 }

@@ -93,8 +93,15 @@ class MainActivity : ComponentActivity() {
             }
 
             LauncherTheme(seed = ui.prefs.themeSeed, bannerSeed = seed, mode = ui.prefs.themeMode) {
-              androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLowest) {
+              androidx.compose.material3.Surface(color = if (com.example.m3etvlauncher.core.DeviceKind.isPhoneUi(this@MainActivity, ui.prefs.uiMode) && ui.prefs.phoneShowWallpaper && route == Route.Home)
+                  androidx.compose.ui.graphics.Color.Transparent else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLowest) {
               val phone = com.example.m3etvlauncher.core.DeviceKind.isPhoneUi(this@MainActivity, ui.prefs.uiMode)
+              // Phones show the system wallpaper behind the home screen.
+              val showWall = phone && ui.prefs.phoneShowWallpaper && route == Route.Home
+              LaunchedEffect(showWall) {
+                  if (showWall) { window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER); window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)) }
+                  else { window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER); window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK)) }
+              }
               androidx.compose.runtime.CompositionLocalProvider(
                   com.example.m3etvlauncher.ui.components.LocalCalmMotion provides ui.prefs.calmMotion,
                   com.example.m3etvlauncher.ui.phone.LocalPhoneUi provides phone,

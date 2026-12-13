@@ -156,6 +156,11 @@ data class Prefs(
     val themeMode: ThemeMode = ThemeMode.Dark,
     val allAppsSort: AppSort = AppSort.Name,
     val uiMode: UiMode = UiMode.Auto,
+    /** Phone home: columns (0 = fit the screen), gestures. */
+    val phoneColumns: Int = 0,
+    val phoneSwipeDownNotifications: Boolean = true,
+    val phoneDoubleTapSleep: Boolean = true,
+    val phoneShowWallpaper: Boolean = true,
 ) {
     val noBlur: Boolean get() = ecoMode && ecoBlur
     val noVideo: Boolean get() = ecoMode && ecoVideo

@@ -65,6 +65,8 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
     var cardDialog by remember { mutableStateOf(false) }
     var modeDialog by remember { mutableStateOf(false) }
     var uiModeDialog by remember { mutableStateOf(false) }
+    var phoneColsDialog by remember { mutableStateOf(false) }
+    val isPhone = com.example.m3etvlauncher.ui.phone.LocalPhoneUi.current
     val sleepTimeout = rememberSetting("system", "screen_off_timeout", "画面オフまで")
     val ssTimeoutLabel = (sleepTimeout.value.value?.toLongOrNull())?.let { "${it / 60_000} 分" } ?: "端末の設定"
     var found by remember { mutableStateOf<List<com.example.m3etvlauncher.core.Backup.Found>?>(null) }
@@ -123,6 +125,13 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         header("見た目")
         item { SettingRow("テーマ", prefs.themeSeed.label, Icons.Rounded.Palette) { themeDialog = true } }
         item { SettingRow("明るさ", prefs.themeMode.label) { modeDialog = true } }
+        if (isPhone) {
+            header("スマホのホーム")
+            item { SwitchRow("壁紙を表示", checked = prefs.phoneShowWallpaper) { v -> vm.updatePrefs { it.copy(phoneShowWallpaper = v) } } }
+            item { SettingRow("アプリの列数", if (prefs.phoneColumns == 0) "画面に合わせる" else "${prefs.phoneColumns} 列") { phoneColsDialog = true } }
+            item { SwitchRow("下にスワイプで通知を開く", checked = prefs.phoneSwipeDownNotifications) { v -> vm.updatePrefs { it.copy(phoneSwipeDownNotifications = v) } } }
+            item { SwitchRow("ダブルタップで画面オフ", "Shizuku が必要です", prefs.phoneDoubleTapSleep) { v -> vm.updatePrefs { it.copy(phoneDoubleTapSleep = v) } } }
+        }
         item { SettingRow("画面の種類", prefs.uiMode.label + " ・ テレビ用とスマホ用のホームを切り替えます") { uiModeDialog = true } }
         item { SettingRow("背景", prefs.backgroundMode.label + if (prefs.backgroundMode == com.example.m3etvlauncher.data.BackgroundMode.Image) "（${prefs.backgroundUrl.ifBlank { "未設定" }}）" else "") { bgDialog = true } }
         item { SettingRow("ホームの並び", "行の並べ替えと表示・非表示") { vm.go(com.example.m3etvlauncher.core.Route.HomeLayout) } }
@@ -203,6 +212,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
             "問題があれば「元に戻す」、または adb で `pm enable <パッケージ>` を実行してください。",
         onConfirm = { vm.takeOver(selected) }, onDismiss = { confirm = false },
     )
+    if (phoneColsDialog) ChoiceDialog("アプリの列数", listOf(0, 4, 5, 6, 7, 8), prefs.phoneColumns, { if (it == 0) "画面に合わせる" else "$it 列" }, { c -> vm.updatePrefs { it.copy(phoneColumns = c) } }, { phoneColsDialog = false })
     if (uiModeDialog) ChoiceDialog("画面の種類", com.example.m3etvlauncher.data.UiMode.entries, prefs.uiMode, { it.label }, { m -> vm.updatePrefs { it.copy(uiMode = m) }; vm.home() }, { uiModeDialog = false })
     if (modeDialog) ChoiceDialog("明るさ", com.example.m3etvlauncher.data.ThemeMode.entries, prefs.themeMode, { it.label }, { m -> vm.updatePrefs { it.copy(themeMode = m) } }, { modeDialog = false })
     if (cardDialog) ChoiceDialog("カードの大きさ", com.example.m3etvlauncher.data.CardSize.entries, prefs.cardSize, { it.label }, { c -> vm.updatePrefs { it.copy(cardSize = c) } }, { cardDialog = false })
