@@ -269,18 +269,18 @@ fun AllAppsScreen(vm: LauncherViewModel) {
     }
     val homes by vm.homes.collectAsStateWithLifecycle()
     SettingsPage("すべてのアプリ", onBack = { vm.back() }, subtitle = "${list.size} 個 ・ ${sort.label}") {
+        item(key = "sort") { com.example.m3etvlauncher.ui.components.SettingRow("並べ替え", sort.label) { sortDialog = true } }
         item(key = "search") {
             androidx.compose.material3.OutlinedTextField(
                 value = query, onValueChange = { query = it }, singleLine = true,
                 label = { Text("アプリを絞り込む") },
-                // The field takes first focus; Back on it must still leave the screen (the IME, when shown, gets Back first).
+                // Sort comes first so the field (and the TV keyboard) does not take first focus; Back on it must still leave the screen (the IME, when shown, gets Back first).
                 modifier = Modifier.fillMaxWidth().testTag("apps_filter").onPreviewKeyEvent { e ->
                     if (e.nativeKeyEvent.keyCode != android.view.KeyEvent.KEYCODE_BACK) false
                     else { if (e.nativeKeyEvent.action == android.view.KeyEvent.ACTION_UP) { if (query.isNotBlank()) query = "" else vm.back() }; true }
                 },
             )
         }
-        item(key = "sort") { com.example.m3etvlauncher.ui.components.SettingRow("並べ替え", sort.label) { sortDialog = true } }
         if (!ui.prefs.profile.kids && query.isBlank()) homes.forEach { h ->
             item(key = "home_${h.packageName}") {
                 com.example.m3etvlauncher.ui.components.SettingRow("元のランチャー：${h.label}", "標準のランチャーは変えずに開きます",

@@ -63,6 +63,9 @@ fun androidx.compose.ui.Modifier.swallowHeldCenter(): androidx.compose.ui.Modifi
     val armed = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(!HeldKeys.centerHeld) }
     androidx.compose.ui.Modifier.onPreviewKeyEvent { e ->
         if (armed.value || !HeldKeys.isCenter(e.nativeKeyEvent.keyCode)) return@onPreviewKeyEvent false
+        // The held key's UP goes to the window that got its DOWN, not this one: a fresh DOWN (repeat 0) is a new press.
+        val n = e.nativeKeyEvent
+        if (n.action == android.view.KeyEvent.ACTION_DOWN && n.repeatCount == 0) { armed.value = true; HeldKeys.centerHeld = false; return@onPreviewKeyEvent false }
         if (e.nativeKeyEvent.action == android.view.KeyEvent.ACTION_UP) { armed.value = true; HeldKeys.centerHeld = false }
         true
     }
