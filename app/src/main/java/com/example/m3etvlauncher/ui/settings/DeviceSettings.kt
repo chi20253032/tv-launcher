@@ -218,7 +218,9 @@ fun DisplayScreen(vm: LauncherViewModel) {
         size = ShizukuManager.tryExec("wm size")?.out.orEmpty()
         density = ShizukuManager.tryExec("wm density")?.out.orEmpty()
     }
+    val signal = androidx.compose.runtime.produceState("", Unit) { value = displaySignal(com.example.m3etvlauncher.core.App.instance) }.value
     SettingsPage("画面と映像", onBack = { vm.back() }) {
+        if (signal.isNotBlank()) item(key = "signal") { SettingRow("今の出力", signal, trailing = null) {} }
         item { SettingRow("画面オフ / スクリーンセーバーまで", fmtMs(timeout.value.value)) { timeoutDialog = true } }
         item { SettingRow("スリープまでの時間", fmtMs(ssDelay.value.value)) { ssDialog = true } }
         item { SwitchRow("電源接続中は常に画面オン", checked = stayOn.int(0) != 0) { stayOn.set(if (it) "7" else "0") } }
@@ -292,3 +294,28 @@ private fun outName(d: AudioDeviceInfo) = when (d.type) {
     AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_WIRED_HEADSET -> "ヘッドホン"
     else -> d.productName.toString()
 }
+
+
+/** What the TV is outputting now: resolution, refresh rate, HDR formats the display supports, and the audio route. */
+fun displaySignal(ctx: android.content.Context): String = runCatching {
+    val dm = ctx.getSystemService(android.hardware.display.DisplayManager::class.java)
+    val d = dm.getDisplay(android.view.Display.DEFAULT_DISPLAY)
+    val mode = d.mode
+    val hdr = d.hdrCapabilities?.supportedHdrTypes.orEmpty().map {
+        when (it) { 1 -> "Dolby Vision"; 2 -> "HDR10"; 3 -> "HLG"; 4 -> "HDR10+"; else -> "HDR($it)" }
+    }
+    val am = ctx.getSystemService(android.media.AudioManager::class.java)
+    val out = am.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).map {
+        when (it.type) {
+            android.media.AudioDeviceInfo.TYPE_HDMI -> "HDMI"; android.media.AudioDeviceInfo.TYPE_HDMI_ARC -> "HDMI ARC"
+            android.media.AudioDeviceInfo.TYPE_HDMI_EARC -> "HDMI eARC"; android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "Bluetooth"
+            android.media.AudioDeviceInfo.TYPE_USB_DEVICE, android.media.AudioDeviceInfo.TYPE_USB_HEADSET -> "USB"
+            android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "本体スピーカー"; else -> null
+        }
+    }.filterNotNull().distinct()
+    buildString {
+        append("${mode.physicalWidth}×${mode.physicalHeight} ・ ${"%.0f".format(mode.refreshRate)}Hz")
+        append(" ・ HDR: ").append(if (hdr.isEmpty()) "なし" else hdr.joinToString("/"))
+        if (out.isNotEmpty()) append(" ・ 音声: ").append(out.joinToString("/"))
+    }
+}.getOrDefault("")
