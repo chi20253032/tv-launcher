@@ -127,4 +127,27 @@ class PhoneTest {
         assertTrue("left the launcher", sh("dumpsys activity activities").contains("topResumedActivity=ActivityRecord{") &&
             sh("dumpsys activity activities").lines().first { "topResumedActivity" in it }.contains("m3etvlauncher"))
     }
+
+    /** Long press on empty home space opens the home menu; a bound widget shows on the first page and can be removed. */
+    @Test fun widgetsCanBeAddedAndRemoved() {
+        rule.onNodeWithTag("phone_pages").performTouchInput { longClick(androidx.compose.ui.geometry.Offset(width / 2f, height - 20f)) }
+        settle(1200)
+        screen("p07_home_menu")
+        assertTrue("home menu not shown", rule.onAllNodes(hasText("ウィジェットを追加…")).fetchSemanticsNodes().isNotEmpty())
+        androidx.test.espresso.Espresso.pressBack(); settle()
+        val w = com.example.m3etvlauncher.core.Widgets
+        val providers = w.providers(ctx)
+        org.junit.Assume.assumeTrue("no widgets installed on this image", providers.isNotEmpty())
+        sh("appwidget grantbind --package ${ctx.packageName} --user 0")
+        val info = providers.first()
+        val id = w.host(ctx).allocateAppWidgetId()
+        assertTrue("bind refused", w.manager(ctx).bindAppWidgetIdIfAllowed(id, info.provider))
+        runBlocking { App.instance.prefs.update { it.copy(phoneWidgets = listOf(com.example.m3etvlauncher.data.PhoneWidget(id, 2))) } }
+        settle(2500)
+        screen("p08_widget")
+        rule.onNodeWithTag("widget_$id").assertExists()
+        runBlocking { App.instance.prefs.update { it.copy(phoneWidgets = emptyList()) } }
+        w.delete(ctx, id); settle()
+        assertTrue(rule.onAllNodes(androidx.compose.ui.test.hasTestTag("widget_$id")).fetchSemanticsNodes().isEmpty())
+    }
 }

@@ -91,6 +91,10 @@ enum class BackgroundMode(val label: String) { Generated("アプリの色から�
 
 enum class BackdropStyle(val label: String) { Mesh("メッシュ"), Gradient("グラデーション"), Shapes("シェイプ"), Solid("単色") }
 
+/** A widget on the phone home: its host id and height in rows (~100dp each). */
+@Serializable
+data class PhoneWidget(val id: Int, val rows: Int = 2)
+
 @Serializable
 data class WatchItem(val id: Int, val type: String, val title: String, val poster: String?)
 
@@ -171,6 +175,7 @@ data class Prefs(
     val phoneSwipeDownNotifications: Boolean = true,
     val phoneDoubleTapSleep: Boolean = true,
     val phoneShowWallpaper: Boolean = true,
+    val phoneWidgets: List<PhoneWidget> = emptyList(),
 ) {
     val noBlur: Boolean get() = ecoMode && ecoBlur
     val noVideo: Boolean get() = ecoMode && ecoVideo

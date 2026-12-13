@@ -58,6 +58,44 @@ class MainActivity : ComponentActivity() {
     private var homePressed by mutableIntStateOf(0)
     private var voiceQuery by mutableStateOf("")
 
+    // Adding a widget: bind (may ask the user once per provider), then the widget's own setup screen if it has one.
+    private var pendingWidget: Pair<Int, android.appwidget.AppWidgetProviderInfo>? = null
+    private val bindWidget = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val (id, info) = pendingWidget ?: return@registerForActivityResult
+        if (r.resultCode == RESULT_OK) configureOrSave(id, info) else { com.example.m3etvlauncher.core.Widgets.delete(this, id); pendingWidget = null }
+    }
+    private val configureWidget = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val (id, info) = pendingWidget ?: return@registerForActivityResult
+        if (r.resultCode == RESULT_OK) saveWidget(id, info) else com.example.m3etvlauncher.core.Widgets.delete(this, id)
+        pendingWidget = null
+    }
+
+    fun addWidget(info: android.appwidget.AppWidgetProviderInfo) {
+        val w = com.example.m3etvlauncher.core.Widgets
+        val id = w.host(this).allocateAppWidgetId()
+        pendingWidget = id to info
+        if (w.manager(this).bindAppWidgetIdIfAllowed(id, info.provider)) configureOrSave(id, info)
+        else bindWidget.launch(android.content.Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_BIND)
+            .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            .putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider))
+    }
+
+    private fun configureOrSave(id: Int, info: android.appwidget.AppWidgetProviderInfo) {
+        if (info.configure == null) { saveWidget(id, info); pendingWidget = null; return }
+        runCatching {
+            configureWidget.launch(android.content.Intent(android.appwidget.AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+                .setComponent(info.configure).putExtra(android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID, id))
+        }.onFailure { saveWidget(id, info); pendingWidget = null }   // not exported: the widget works with its defaults
+    }
+
+    private fun saveWidget(id: Int, info: android.appwidget.AppWidgetProviderInfo) {
+        val rows = com.example.m3etvlauncher.core.Widgets.defaultRows(this, info)
+        vm.updatePrefs { it.copy(phoneWidgets = it.phoneWidgets + com.example.m3etvlauncher.data.PhoneWidget(id, rows)) }
+    }
+
+    override fun onStart() { super.onStart(); com.example.m3etvlauncher.core.Widgets.start(this) }
+    override fun onStop() { super.onStop(); com.example.m3etvlauncher.core.Widgets.stop(this) }
+
     private val voice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val text = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (!text.isNullOrBlank()) { voiceQuery = text; vm.go(Route.Search) }

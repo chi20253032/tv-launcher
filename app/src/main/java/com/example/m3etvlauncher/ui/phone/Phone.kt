@@ -99,6 +99,9 @@ fun PhoneHome(vm: LauncherViewModel) {
     val notifs by NotificationService.items.collectAsStateWithLifecycle()
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var menuFor by remember { mutableStateOf<AppEntry?>(null) }
+    var homeMenu by remember { mutableStateOf(false) }
+    var widgetPicker by remember { mutableStateOf(false) }
+    var widgetMenu by remember { mutableStateOf<com.example.m3etvlauncher.data.PhoneWidget?>(null) }
     val now by produceState(Date()) { while (true) { value = Date(); delay(1_000) } }
     val p = ui.prefs
     // Home shows the apps the user chose (favorites); with none chosen yet, every app.
@@ -126,7 +129,7 @@ fun PhoneHome(vm: LauncherViewModel) {
             .pointerInput(p.phoneDoubleTapSleep) {
                 detectTapGestures(onDoubleTap = {
                     if (p.phoneDoubleTapSleep) vm.shell("input keyevent 223", "画面オフ")
-                })
+                }, onLongPress = { if (!p.profile.kids) homeMenu = true })
             }
             .testTag("phone_home"),
     ) {
@@ -159,11 +162,16 @@ fun PhoneHome(vm: LauncherViewModel) {
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val cols = if (p.phoneColumns > 0) p.phoneColumns else (maxWidth / 92.dp).toInt().coerceIn(4, 8)
                 val rows = (maxHeight / 100.dp).toInt().coerceAtLeast(1)
-                val pages = pageApps.chunked(cols * rows).ifEmpty { listOf(emptyList()) }
+                // Widgets sit at the top of the first page; the apps fill what is left, then the next pages.
+                val widgets = p.phoneWidgets.filter { com.example.m3etvlauncher.core.Widgets.info(ctx, it.id) != null }
+                val widgetRows = widgets.sumOf { it.rows }.coerceAtMost(rows)
+                val firstCap = cols * (rows - widgetRows)
+                val pages = (listOf(pageApps.take(firstCap)) + pageApps.drop(firstCap).chunked(cols * rows)).filterIndexed { i, l -> i == 0 || l.isNotEmpty() }
                 val pager = rememberPagerState { pages.size }
                 Column(Modifier.fillMaxSize()) {
                     HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().testTag("phone_pages")) { page ->
                         Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+                            if (page == 0) widgets.forEach { w -> WidgetView(w, onLongPress = { widgetMenu = w }) }
                             pages[page].chunked(cols).forEach { line ->
                                 Row(Modifier.fillMaxWidth().height(100.dp), verticalAlignment = Alignment.CenterVertically) {
                                     line.forEach { a ->
@@ -198,6 +206,71 @@ fun PhoneHome(vm: LauncherViewModel) {
         }
     }
     menuFor?.let { a -> AppMenu(vm, a, a.packageName in p.profile.favorites, p.profile.kids) { menuFor = null } }
+    if (homeMenu) com.example.m3etvlauncher.ui.components.ContextMenuDialog(
+        title = "ホーム", onDismiss = { homeMenu = false },
+        actions = listOf(
+            com.example.m3etvlauncher.ui.components.MenuAction("ウィジェットを追加…", Icons.Rounded.Apps) { widgetPicker = true },
+            com.example.m3etvlauncher.ui.components.MenuAction("壁紙を変更", Icons.Rounded.Settings) {
+                runCatching { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SET_WALLPAPER), "壁紙").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            },
+            com.example.m3etvlauncher.ui.components.MenuAction("ホームの設定", Icons.Rounded.Settings) { vm.go(Route.LauncherSettings) },
+        ),
+    )
+    if (widgetPicker) {
+        val list = remember { com.example.m3etvlauncher.core.Widgets.providers(ctx) }
+        com.example.m3etvlauncher.ui.components.ChoiceDialog("ウィジェットを追加", list, null,
+            { "${com.example.m3etvlauncher.core.Widgets.appLabel(ctx, it)}：${it.loadLabel(ctx.packageManager)}" },
+            onSelect = { (ctx as? com.example.m3etvlauncher.MainActivity)?.addWidget(it) }, onDismiss = { widgetPicker = false })
+    }
+    widgetMenu?.let { w ->
+        val label = com.example.m3etvlauncher.core.Widgets.info(ctx, w.id)?.loadLabel(ctx.packageManager) ?: "ウィジェット"
+        fun setRows(r: Int) = vm.updatePrefs { pr -> pr.copy(phoneWidgets = pr.phoneWidgets.map { if (it.id == w.id) it.copy(rows = r.coerceIn(1, 5)) else it }) }
+        fun move(d: Int) = vm.updatePrefs { pr ->
+            val l = pr.phoneWidgets.toMutableList(); val i = l.indexOfFirst { it.id == w.id }; val j = i + d
+            if (i >= 0 && j in l.indices) java.util.Collections.swap(l, i, j); pr.copy(phoneWidgets = l)
+        }
+        com.example.m3etvlauncher.ui.components.ContextMenuDialog(
+            title = label, onDismiss = { widgetMenu = null },
+            actions = listOf(
+                com.example.m3etvlauncher.ui.components.MenuAction("大きくする（${w.rows} 段 → ${(w.rows + 1).coerceAtMost(5)} 段）", Icons.Rounded.Apps) { setRows(w.rows + 1) },
+                com.example.m3etvlauncher.ui.components.MenuAction("小さくする（${w.rows} 段 → ${(w.rows - 1).coerceAtLeast(1)} 段）", Icons.Rounded.Apps) { setRows(w.rows - 1) },
+                com.example.m3etvlauncher.ui.components.MenuAction("上へ移動", Icons.Rounded.Apps) { move(-1) },
+                com.example.m3etvlauncher.ui.components.MenuAction("下へ移動", Icons.Rounded.Apps) { move(1) },
+                com.example.m3etvlauncher.ui.components.MenuAction("外す", Icons.Rounded.Apps) {
+                    com.example.m3etvlauncher.core.Widgets.delete(ctx, w.id)
+                    vm.updatePrefs { pr -> pr.copy(phoneWidgets = pr.phoneWidgets.filter { it.id != w.id }) }
+                },
+            ),
+        )
+    }
+}
+
+/** A hosted app widget. Long press (the host view eats touches, so we watch them first) opens its menu. */
+@Composable
+private fun WidgetView(w: com.example.m3etvlauncher.data.PhoneWidget, onLongPress: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val info = com.example.m3etvlauncher.core.Widgets.info(ctx, w.id) ?: return
+    val longPress = androidx.compose.runtime.rememberUpdatedState(onLongPress)
+    androidx.compose.ui.viewinterop.AndroidView(
+        factory = { c ->
+            val hostView = com.example.m3etvlauncher.core.Widgets.host(c).createView(c, w.id, info)
+            val detector = android.view.GestureDetector(c, object : android.view.GestureDetector.SimpleOnGestureListener() {
+                override fun onLongPress(e: android.view.MotionEvent) { longPress.value() }
+            })
+            // Watch touches before the widget's own views get them, without taking them away.
+            object : android.widget.FrameLayout(c) {
+                override fun onInterceptTouchEvent(ev: android.view.MotionEvent): Boolean { detector.onTouchEvent(ev); return false }
+                override fun onSizeChanged(w2: Int, h2: Int, ow: Int, oh: Int) {
+                    super.onSizeChanged(w2, h2, ow, oh)
+                    val d = resources.displayMetrics.density
+                    val wDp = (w2 / d).toInt(); val hDp = (h2 / d).toInt()
+                    @Suppress("DEPRECATION")
+                    if (wDp > 0 && hDp > 0) runCatching { hostView.updateAppWidgetSize(null, wDp, hDp, wDp, hDp) }
+                }
+            }.apply { addView(hostView, android.widget.FrameLayout.LayoutParams(-1, -1)) }
+        },
+        modifier = Modifier.fillMaxWidth().height((100 * w.rows).dp).padding(4.dp).testTag("widget_${w.id}"),
+    )
 }
 
 /** Phone app drawer: search box, apps grouped under their first letter. */
