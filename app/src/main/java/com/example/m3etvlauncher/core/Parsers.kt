@@ -40,5 +40,28 @@ object Parsers {
         out.lines().drop(1).mapNotNull { it.trim().split(Regex("\\s+")).firstOrNull()?.toIntOrNull() }
 
     /** Single-quote for sh. */
+    /** Runtime permissions of a package from `dumpsys package <pkg>`: permission → granted. First user section only. */
+    fun runtimePermissions(dumpsys: String): Map<String, Boolean> {
+        val lines = dumpsys.lines()
+        val start = lines.indexOfFirst { it.trim() == "runtime permissions:" }
+        if (start < 0) return emptyMap()
+        val re = Regex("""^\s+([\w.]+): granted=(true|false)""")
+        val out = linkedMapOf<String, Boolean>()
+        for (l in lines.drop(start + 1)) {
+            val m = re.find(l) ?: break
+            out[m.groupValues[1]] = m.groupValues[2] == "true"
+        }
+        return out
+    }
+
+    /** Japanese label for common permissions; falls back to the short name. */
+    fun permissionLabel(p: String): String = when (p.substringAfterLast('.')) {
+        "RECORD_AUDIO" -> "マイク"; "CAMERA" -> "カメラ"; "ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION" -> "位置情報"
+        "READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE" -> "ストレージ"; "READ_MEDIA_IMAGES" -> "写真"; "READ_MEDIA_VIDEO" -> "動画"
+        "READ_MEDIA_AUDIO" -> "音楽"; "POST_NOTIFICATIONS" -> "通知"; "READ_CONTACTS" -> "連絡先"; "BLUETOOTH_CONNECT" -> "Bluetooth 接続"
+        "BLUETOOTH_SCAN" -> "Bluetooth スキャン"; "NEARBY_WIFI_DEVICES" -> "付近の Wi-Fi 機器"; "READ_PHONE_STATE" -> "端末の状態"
+        "READ_TV_LISTINGS" -> "番組情報"; else -> p.substringAfterLast('.')
+    }
+
     fun shQuote(s: String) = "'" + s.replace("'", "'\\''") + "'"
 }

@@ -152,6 +152,8 @@ class MainActivity : ComponentActivity() {
 
     /** Color / number remote buttons, while Home is showing. */
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (com.example.m3etvlauncher.ui.components.HeldKeys.isCenter(event.keyCode))
+            com.example.m3etvlauncher.ui.components.HeldKeys.centerHeld = event.action == android.view.KeyEvent.ACTION_DOWN
         if (event.action == android.view.KeyEvent.ACTION_UP && vm.stack.lastOrNull() == Route.Home) {
             val key = com.example.m3etvlauncher.core.Keys.name(event.keyCode)
             if (key != null) {
@@ -187,7 +189,10 @@ class MainActivity : ComponentActivity() {
         vm.refreshTvContent()
         if (vm.stack.lastOrNull() == Route.Home) vm.homeFocusTick.intValue++
         com.example.m3etvlauncher.core.App.instance.let { app ->
-            app.scope.launch { com.example.m3etvlauncher.core.Privileges.keepServices(app, app.prefs.current()) }
+            app.scope.launch {
+                com.example.m3etvlauncher.core.StockLauncher.restoreDisabled(app)
+                com.example.m3etvlauncher.core.Privileges.keepServices(app, app.prefs.current())
+            }
         }
     }
 }

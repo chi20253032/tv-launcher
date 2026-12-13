@@ -300,6 +300,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         "$label: ${if (r.ok) "OK" else "失敗 ${r.err.ifBlank { r.out }}"}"
     }
 
+    /** Open the device's own launcher as an app; the default home stays ours. */
+    fun openStockLauncher(h: HomeApp) = runShell { com.example.m3etvlauncher.core.StockLauncher.open(getApplication(), h.packageName, h.label) }
+
     fun runShell(block: suspend () -> String) = viewModelScope.launch {
         _busy.value = true
         _log.value = runCatching { block() }.getOrElse { "エラー: ${it.message}" }

@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher.ui.components
 
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
@@ -42,5 +43,26 @@ suspend fun androidx.compose.ui.focus.FocusRequester.requestWhenReady(attempts: 
         androidx.compose.runtime.withFrameNanos { }
         if (runCatching { requestFocus() }.getOrDefault(false)) return
         kotlinx.coroutines.delay(50)
+    }
+}
+
+
+/** Whether the OK/center key is physically held right now (tracked by MainActivity). */
+object HeldKeys {
+    @Volatile var centerHeld = false
+    fun isCenter(code: Int) = code == android.view.KeyEvent.KEYCODE_DPAD_CENTER || code == android.view.KeyEvent.KEYCODE_ENTER ||
+        code == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER || code == android.view.KeyEvent.KEYCODE_BUTTON_A
+}
+
+/**
+ * For dialogs opened by a long press: ignore the OK key until it has been released once,
+ * so letting go of the long press does not click the first button (e.g. "開く").
+ */
+fun androidx.compose.ui.Modifier.swallowHeldCenter(): androidx.compose.ui.Modifier = androidx.compose.ui.composed {
+    val armed = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(!HeldKeys.centerHeld) }
+    this.onPreviewKeyEvent { e ->
+        if (armed.value || !HeldKeys.isCenter(e.nativeKeyEvent.keyCode)) return@onPreviewKeyEvent false
+        if (e.nativeKeyEvent.action == android.view.KeyEvent.ACTION_UP) { armed.value = true; HeldKeys.centerHeld = false }
+        true
     }
 }

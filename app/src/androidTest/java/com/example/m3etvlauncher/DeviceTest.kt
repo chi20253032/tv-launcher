@@ -532,4 +532,74 @@ class DeviceTest {
         rule.onNode(androidx.compose.ui.test.hasText("二件目")).assertExists()
         sh("cmd notification cancel grp1"); sh("cmd notification cancel grp2")
     }
+
+    /** Long-pressing OK on an app opens the menu; letting go must NOT press "開く" and launch the app. */
+    @Test fun longPressMenuDoesNotLaunchOnRelease() {
+        home()
+        val dev = InputDevice.getDeviceIds().toList().mapNotNull { d -> InputDevice.getDevice(d) }
+            .firstOrNull { !it.isVirtual && it.supportsSource(InputDevice.SOURCE_DPAD) }?.id ?: 0
+        val down = SystemClock.uptimeMillis()
+        fun send(action: Int, repeat: Int, flags: Int = 0) = instr.uiAutomation.injectInputEvent(
+            KeyEvent(down, SystemClock.uptimeMillis(), action, KeyEvent.KEYCODE_DPAD_CENTER, repeat, 0, dev, 0, flags, InputDevice.SOURCE_DPAD), true)
+        send(KeyEvent.ACTION_DOWN, 0)
+        for (r in 1..20) { Thread.sleep(50); send(KeyEvent.ACTION_DOWN, r, if (r == 1) KeyEvent.FLAG_LONG_PRESS else 0) }
+        settle(600)
+        screen("87_longpress_menu")
+        send(KeyEvent.ACTION_UP, 0)
+        settle(1500)
+        screen("88_longpress_released")
+        assertTrue("app launched on release: ${resumedActivity()}", resumedActivity().contains("MainActivity"))
+        assertTrue("menu closed on release", rule.onAllNodes(androidx.compose.ui.test.hasText("開く")).fetchSemanticsNodes().isNotEmpty())
+        // A fresh press works normally.
+        remote(KeyEvent.KEYCODE_DPAD_CENTER)
+        settle(3000)
+        assertTrue("second press should open the app: ${resumedActivity()}", !resumedActivity().contains("MainActivity"))
+        sh("input keyevent KEYCODE_HOME"); settle(2000)
+    }
+
+    /** The device's own launcher opens as an app and the default home stays the same. */
+    @Test fun stockLauncherOpensWithoutChangingDefault() {
+        ensureShizuku()
+        home()
+        val homes = com.example.m3etvlauncher.shizuku.LauncherSwitcher.findOtherHomes(ctx)
+        Log.i("ScreensTest", "homes: $homes")
+        val h = homes.firstOrNull { com.example.m3etvlauncher.core.StockLauncher.intentFor(ctx, it.packageName) != null }
+        org.junit.Assume.assumeTrue("no other launcher on this device", h != null)
+        val before = sh("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").trim()
+        val msg = runBlocking { com.example.m3etvlauncher.core.StockLauncher.open(ctx, h!!.packageName, h.label) }
+        settle(4000); screen("89_stock_launcher")
+        val resumed = resumedActivity()
+        val after = sh("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").trim()
+        sh("input keyevent KEYCODE_HOME"); settle(2500)
+        assertTrue("stock launcher not shown ($msg): $resumed", resumed.contains(h!!.packageName))
+        assertEquals("default home changed", before, after)
+        // Our launcher shows the entry in All apps.
+        rule.runOnUiThread { rule.activity.vm.refreshHomes(); rule.activity.vm.go(Route.AllApps) }
+        settle(1500)
+        rule.onNode(androidx.compose.ui.test.hasText("元のランチャー：", substring = true)).assertExists()
+        screen("90_all_apps_stock")
+    }
+
+    /** Settings moved in from the system screens are written and read back, then restored. */
+    @Test fun movedSettingsWriteAndReadBack() {
+        ensureShizuku()
+        val s = App.instance.settings
+        val checks = listOf(Triple("global", "private_dns_mode", "off"), Triple("secure", "match_content_frame_rate", "2"))
+        val failed = mutableListOf<String>()
+        for ((ns, key, v) in checks) {
+            val old = runBlocking { s.get(ns, key) }
+            runBlocking { s.put(ns, key, v, key) }
+            val now = sh("settings get $ns $key").trim()
+            if (now != v) failed += "$key=$now (wanted $v)"
+            sh(if (old == null || old == "null") "settings delete $ns $key" else "settings put $ns $key $old")
+        }
+        home()
+        for (r in listOf(Route.Network, Route.Display, Route.DeviceInfo)) {
+            rule.runOnUiThread { rule.activity.vm.go(r) }; settle(2500); screen("91_${r.javaClass.simpleName}")
+            rule.runOnUiThread { rule.activity.vm.back() }; settle(500)
+        }
+        rule.runOnUiThread { rule.activity.vm.go(Route.AppInfo(ctx.packageName)) }
+        settle(3000); screen("92_appinfo_permissions")
+        assertTrue("settings not applied: $failed", failed.isEmpty())
+    }
 }

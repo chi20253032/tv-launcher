@@ -58,6 +58,15 @@ fun NetworkScreen(vm: LauncherViewModel) {
     var connectTo by remember { mutableStateOf<WifiNet?>(null) }
     var proxyDialog by remember { mutableStateOf(false) }
     val proxy = rememberSetting("global", "http_proxy", "プロキシ")
+    val dnsMode = rememberSetting("global", "private_dns_mode", "プライベート DNS")
+    val dnsHost = rememberSetting("global", "private_dns_specifier", "DNS ホスト名")
+    var dnsDialog by remember { mutableStateOf(false) }
+    var dnsHostDialog by remember { mutableStateOf(false) }
+    var mac by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        mac = ShizukuManager.tryExec("ip link show wlan0 2>/dev/null; ip link show eth0 2>/dev/null")?.out.orEmpty()
+            .lines().mapNotNull { Regex("link/ether ([0-9a-f:]{17})").find(it)?.groupValues?.get(1) }.joinToString(" / ")
+    }
 
     suspend fun refresh() {
         scanning = true
@@ -94,7 +103,16 @@ fun NetworkScreen(vm: LauncherViewModel) {
             }
         } }
         item { SettingRow("プロキシ", proxy.value.value ?: "なし") { proxyDialog = true } }
+        header("プライベート DNS")
+        item { SettingRow("プライベート DNS", when (dnsMode.value.value) { "off" -> "オフ"; "hostname" -> "指定: ${dnsHost.value.value.orEmpty()}"; else -> "自動" }) { dnsDialog = true } }
+        if (mac.isNotBlank()) item { SettingRow("MAC アドレス", mac, trailing = null) {} }
     }
+    if (dnsDialog) ChoiceDialog("プライベート DNS", listOf("off", "opportunistic", "hostname"), dnsMode.value.value ?: "opportunistic",
+        { when (it) { "off" -> "オフ"; "hostname" -> "ホスト名を指定…"; else -> "自動" } },
+        { if (it == "hostname") dnsHostDialog = true else dnsMode.set(it) }, { dnsDialog = false })
+    if (dnsHostDialog) TextInputDialog("DNS のホスト名", dnsHost.value.value.orEmpty(), "例: dns.google", onConfirm = { h ->
+        if (h.isNotBlank()) { dnsHost.set(h.trim()); dnsMode.set("hostname") }
+    }, onDismiss = { dnsHostDialog = false })
     connectTo?.let { n ->
         TextInputDialog("${n.ssid} のパスワード", label = "パスワード", password = true,
             onConfirm = { pw -> vm.shell("cmd wifi connect-network ${com.example.m3etvlauncher.core.Parsers.shQuote(n.ssid)} ${n.security} ${com.example.m3etvlauncher.core.Parsers.shQuote(pw)}", "${n.ssid} に接続") },
@@ -185,6 +203,11 @@ fun DisplayScreen(vm: LauncherViewModel) {
     val font = rememberSetting("system", "font_scale", "文字サイズ")
     val stayOn = rememberSetting("global", "stay_on_while_plugged_in", "常に画面オン")
     val ssDelay = rememberSetting("secure", "sleep_timeout", "スリープまでの時間")
+    val matchRate = rememberSetting("secure", "match_content_frame_rate", "フレームレートを合わせる")
+    val cec = rememberSetting("global", "hdmi_control_enabled", "HDMI-CEC")
+    val cecOff = rememberSetting("global", "hdmi_control_auto_device_off_enabled", "テレビと一緒にオフ")
+    val cecWake = rememberSetting("global", "hdmi_control_auto_wakeup_enabled", "テレビも起動")
+    var rateDialog by remember { mutableStateOf(false) }
     var size by remember { mutableStateOf("") }
     var density by remember { mutableStateOf("") }
     var timeoutDialog by remember { mutableStateOf(false) }
@@ -204,10 +227,20 @@ fun DisplayScreen(vm: LauncherViewModel) {
         item { SettingRow("画面サイズ", size.replace("\n", " / ")) { sizeDialog = true } }
         item { SettingRow("表示密度（DPI）", density.replace("\n", " / ")) { densityDialog = true } }
         item { SettingRow("解像度と密度をリセット", trailing = null) { vm.shell("wm size reset && wm density reset", "リセット") } }
-        item { SettingRow("HDR・リフレッシュレート・画質モード", "メーカー依存のため標準の設定を開きます") {
+        header("映像")
+        item { SettingRow("フレームレートを動画に合わせる", when (matchRate.value.value) { "0" -> "しない"; "2" -> "常に"; "1" -> "途切れない場合のみ"; else -> "端末の標準" }) { rateDialog = true } }
+        if (cec.value.value != null) {
+            header("HDMI-CEC（テレビとの連動）")
+            item { SwitchRow("HDMI-CEC", "テレビのリモコンで操作・電源連動", checked = cec.bool) { cec.set(if (it) "1" else "0") } }
+            if (cecOff.value.value != null) item { SwitchRow("テレビの電源と一緒にオフ", checked = cecOff.bool, enabled = cec.bool) { cecOff.set(if (it) "1" else "0") } }
+            if (cecWake.value.value != null) item { SwitchRow("この端末の起動でテレビもオン", checked = cecWake.bool, enabled = cec.bool) { cecWake.set(if (it) "1" else "0") } }
+        }
+        item { SettingRow("HDR・画質モード", "メーカー依存のため標準の設定を開きます") {
             vm.launchIntent(Intent(android.provider.Settings.ACTION_DISPLAY_SETTINGS))
         } }
     }
+    if (rateDialog) ChoiceDialog("フレームレートを動画に合わせる", listOf("1", "2", "0"), matchRate.value.value,
+        { when (it) { "0" -> "しない"; "2" -> "常に（切り替え時に一瞬暗くなります）"; else -> "途切れない場合のみ" } }, { matchRate.set(it) }, { rateDialog = false })
     if (timeoutDialog) ChoiceDialog("画面オフまで", listOf(300_000, 900_000, 1_800_000, 3_600_000, 14_400_000, Int.MAX_VALUE), timeout.value.value?.toIntOrNull(),
         { fmtMs(it.toString()) }, { timeout.set(it.toString()) }, { timeoutDialog = false })
     if (ssDialog) ChoiceDialog("スリープまで", listOf(1_800_000, 3_600_000, 7_200_000, 14_400_000, Int.MAX_VALUE), ssDelay.value.value?.toIntOrNull(),

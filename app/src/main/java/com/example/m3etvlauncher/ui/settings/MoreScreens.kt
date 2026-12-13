@@ -116,14 +116,16 @@ fun qrBitmap(text: String, size: Int = 720): Bitmap? = runCatching {
 @Composable
 fun QrBackupScreen(vm: LauncherViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
-    val code = remember(ui.prefs) { Backup.compact(ui.prefs) }
-    val bmp = remember(code) { qrBitmap(code) }
+    // Built off the main thread, only while this screen is open.
+    val code by androidx.compose.runtime.produceState("", ui.prefs) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Backup.compact(ui.prefs) } }
+    val bmp by androidx.compose.runtime.produceState<Bitmap?>(null, code) { value = if (code.isEmpty()) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { qrBitmap(code) } }
     var paste by remember { mutableStateOf(false) }
     SettingsPage("QR でバックアップ", onBack = { vm.back() },
         subtitle = "スマホのカメラで読み取り、出てきた文字をメモなどに保存してください。PIN と API キーは含みません。（${code.length} 文字）") {
         item {
             Box(Modifier.background(Color.White).padding(16.dp).testTag("qr")) {
                 if (bmp != null) Image(bmp.asImageBitmap(), "バックアップの QR コード", Modifier.size(360.dp))
+                else if (code.isEmpty()) Text("作成中…", color = Color.Black)
                 else Text("設定が多すぎて QR コードにできません。ファイルのバックアップを使ってください。", color = Color.Black)
             }
         }

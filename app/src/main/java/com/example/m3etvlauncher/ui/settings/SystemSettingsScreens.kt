@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.m3etvlauncher.LauncherViewModel
 import com.example.m3etvlauncher.core.App
+import com.example.m3etvlauncher.ui.components.TextInputDialog
 import com.example.m3etvlauncher.core.Privileges
 import com.example.m3etvlauncher.core.Route
 import com.example.m3etvlauncher.shizuku.ShizukuManager
@@ -132,6 +133,9 @@ fun AppInfoScreen(vm: LauncherViewModel, pkg: String) {
     val log by vm.log.collectAsStateWithLifecycle()
     LaunchedEffect(log) { reload++ }
     val df = remember { DateFormat.getDateInstance(DateFormat.MEDIUM, Locale.JAPAN) }
+    val perms by produceState(emptyMap<String, Boolean>(), reload) {
+        value = com.example.m3etvlauncher.core.Parsers.runtimePermissions(ShizukuManager.tryExec("dumpsys package $pkg")?.out.orEmpty())
+    }
     fun size(b: Long) = Formatter.formatShortFileSize(ctx, b)
 
     SettingsPage(d?.label ?: pkg, onBack = { vm.back() }, busy = d == null && !notFound,
@@ -160,6 +164,16 @@ fun AppInfoScreen(vm: LauncherViewModel, pkg: String) {
         item { SwitchRow("有効", if (info.enabled) "オフにするとアプリを凍結します" else "凍結中", checked = info.enabled) { on ->
             vm.shell(if (on) "pm enable $pkg" else "pm disable-user --user 0 $pkg", if (on) "有効化" else "凍結")
         } }
+        if (perms.isNotEmpty()) {
+            header("権限")
+            perms.forEach { (perm, granted) ->
+                item(key = "perm_$perm") {
+                    SwitchRow(com.example.m3etvlauncher.core.Parsers.permissionLabel(perm), perm, checked = granted) { on ->
+                        vm.shell("pm ${if (on) "grant" else "revoke"} $pkg $perm", if (on) "権限を許可" else "権限を取り消し")
+                    }
+                }
+            }
+        }
         item {
             SettingRow(if (info.system) "アップデートをアンインストール / このユーザーから削除" else "アンインストール", icon = Icons.Rounded.Delete, trailing = null) {
                 confirm = Triple("${info.label} をアンインストールしますか？", if (info.system) "pm uninstall -k --user 0 $pkg" else "pm uninstall $pkg", "アンインストール")
@@ -299,7 +313,9 @@ fun DeviceInfoScreen(vm: LauncherViewModel) {
         "ランチャー" to "M3E Launcher ${runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull()}",
         "ランチャーの署名 SHA-256" to com.example.m3etvlauncher.core.Signing.sha256(ctx),
     )
+    var nameDialog by remember { mutableStateOf(false) }
     SettingsPage("デバイス情報", onBack = { vm.back() }) {
+        item { SettingRow("デバイス名を変更", "Cast や Bluetooth で表示される名前") { nameDialog = true } }
         rows.forEach { (k, v) -> item(key = k) { SettingRow(k, v, trailing = null) {} } }
         header("操作")
         item { SettingRow("再起動", trailing = null) { vm.go(Route.PowerMenu) } }
@@ -307,6 +323,13 @@ fun DeviceInfoScreen(vm: LauncherViewModel) {
             vm.launchIntent(android.content.Intent(android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS))
         } }
     }
+    if (nameDialog) TextInputDialog("デバイス名", rows.first { it.first == "デバイス名" }.second, "名前", onConfirm = { n ->
+        if (n.isNotBlank()) vm.runShell {
+            App.instance.settings.put("global", "device_name", n, "デバイス名")
+            ShizukuManager.tryExec("settings put secure bluetooth_name ${com.example.m3etvlauncher.core.Parsers.shQuote(n)}")
+            "デバイス名を「$n」にしました"
+        }
+    }, onDismiss = { nameDialog = false })
 }
 
 // ---------------- History ----------------

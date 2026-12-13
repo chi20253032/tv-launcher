@@ -49,4 +49,24 @@ class ParsersTest {
         assertEquals("'it'\\''s'", Parsers.shQuote("it's"))
         assertEquals("'a; rm -rf /'", Parsers.shQuote("a; rm -rf /"))
     }
+
+    @Test fun runtimePermissions_firstSectionOnly() {
+        val d = """
+    install permissions:
+      android.permission.INTERNET: granted=true
+    User 0: ceDataInode=1
+      runtime permissions:
+        android.permission.RECORD_AUDIO: granted=false, flags=[ USER_SET ]
+        android.permission.CAMERA: granted=true
+      enabledComponents:
+    User 10:
+      runtime permissions:
+        android.permission.READ_CONTACTS: granted=true
+""".trimIndent()
+        val p = com.example.m3etvlauncher.core.Parsers.runtimePermissions(d)
+        org.junit.Assert.assertEquals(mapOf("android.permission.RECORD_AUDIO" to false, "android.permission.CAMERA" to true), p)
+        org.junit.Assert.assertEquals(emptyMap<String, Boolean>(), com.example.m3etvlauncher.core.Parsers.runtimePermissions("nothing"))
+        org.junit.Assert.assertEquals("マイク", com.example.m3etvlauncher.core.Parsers.permissionLabel("android.permission.RECORD_AUDIO"))
+        org.junit.Assert.assertEquals("FOO", com.example.m3etvlauncher.core.Parsers.permissionLabel("x.y.FOO"))
+    }
 }

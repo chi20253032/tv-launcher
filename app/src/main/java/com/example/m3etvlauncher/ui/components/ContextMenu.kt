@@ -29,6 +29,7 @@ data class MenuAction(val label: String, val icon: ImageVector, val keepOpen: Bo
 fun ContextMenuDialog(title: String, actions: List<MenuAction>, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
     AlertDialog(
+        modifier = Modifier.swallowHeldCenter(),
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {

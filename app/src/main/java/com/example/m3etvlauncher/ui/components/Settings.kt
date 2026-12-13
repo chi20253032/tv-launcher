@@ -179,6 +179,7 @@ fun SliderRow(title: String, value: Float, range: ClosedFloatingPointRange<Float
 fun <T> ChoiceDialog(title: String, options: List<T>, selected: T?, label: (T) -> String, onSelect: (T) -> Unit, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
     AlertDialog(
+        modifier = Modifier.swallowHeldCenter(),
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -207,6 +208,7 @@ fun TextInputDialog(
     var text by remember { mutableStateOf(initial) }
     val focus = remember { FocusRequester() }
     AlertDialog(
+        modifier = Modifier.swallowHeldCenter(),
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -228,6 +230,7 @@ fun TextInputDialog(
 @Composable
 fun ConfirmDialog(title: String, text: String, confirm: String = "実行", onConfirm: () -> Unit, onDismiss: () -> Unit) =
     AlertDialog(
+        modifier = Modifier.swallowHeldCenter(),
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Text(text) },

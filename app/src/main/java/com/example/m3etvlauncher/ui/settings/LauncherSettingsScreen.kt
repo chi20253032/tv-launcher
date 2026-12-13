@@ -113,6 +113,9 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
             }
         }
         item { SettingRow("デフォルトにしてチェックしたものを無効化", icon = Icons.Rounded.Home, enabled = ready && !busy, trailing = null) { confirm = true } }
+        homes.forEach { h ->
+            item(key = "open_${h.packageName}") { SettingRow("${h.label} をアプリとして開く", "標準のランチャーは変えません", Icons.Rounded.Home, trailing = null) { vm.openStockLauncher(h) } }
+        }
         item { SettingRow("元に戻す", "無効化したランチャーを有効に戻します", Icons.Rounded.Restore, enabled = ready && !busy, trailing = null) { vm.restore() } }
 
         header("見た目")

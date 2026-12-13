@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher.ui.screens
 
+import androidx.compose.material.icons.rounded.Home
 import com.example.m3etvlauncher.ui.components.requestWhenReady
 import android.content.Intent
 import androidx.compose.foundation.Image
@@ -246,7 +247,14 @@ fun AllAppsScreen(vm: LauncherViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf<com.example.m3etvlauncher.data.AppEntry?>(null) }
     val list = ui.tvApps + ui.otherApps
+    val homes by vm.homes.collectAsStateWithLifecycle()
     SettingsPage("すべてのアプリ", onBack = { vm.back() }, subtitle = "${list.size} 個") {
+        if (!ui.prefs.profile.kids) homes.forEach { h ->
+            item(key = "home_${h.packageName}") {
+                com.example.m3etvlauncher.ui.components.SettingRow("元のランチャー：${h.label}", "標準のランチャーは変えずに開きます",
+                    androidx.compose.material.icons.Icons.Rounded.Home) { vm.openStockLauncher(h) }
+            }
+        }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 list.chunked(5).forEach { row ->
