@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -123,7 +124,7 @@ fun PhoneHome(vm: LauncherViewModel) {
                 }) { _, dy -> total += dy }
             }
             .pointerInput(p.phoneDoubleTapSleep) {
-                androidx.compose.foundation.gestures.detectTapGestures(onDoubleTap = {
+                detectTapGestures(onDoubleTap = {
                     if (p.phoneDoubleTapSleep) vm.shell("input keyevent 223", "画面オフ")
                 })
             }
