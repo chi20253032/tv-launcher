@@ -94,8 +94,8 @@ class MainActivity : ComponentActivity() {
         vm.updatePrefs { it.copy(phoneWidgets = it.phoneWidgets + com.example.m3etvlauncher.data.PhoneWidget(id, rows)) }
     }
 
-    override fun onStart() { super.onStart(); com.example.m3etvlauncher.core.Widgets.start(this) }
-    override fun onStop() { super.onStop(); com.example.m3etvlauncher.core.Widgets.stop(this) }
+    override fun onStart() { super.onStart(); com.example.m3etvlauncher.core.Widgets.start(this); com.example.m3etvlauncher.core.HdmiWatcher.start(this) }
+    override fun onStop() { super.onStop(); com.example.m3etvlauncher.core.Widgets.stop(this); com.example.m3etvlauncher.core.HdmiWatcher.stop(this) }
 
     private val voice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val text = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
@@ -163,6 +163,15 @@ class MainActivity : ComponentActivity() {
                   com.example.m3etvlauncher.ui.phone.LocalThemedIcons provides ui.prefs.themedIcons,
               ) {
                 BackHandler { vm.back() }   // on Home this is a no-op: a launcher never exits
+                val hdmi by com.example.m3etvlauncher.core.HdmiWatcher.prompt.collectAsStateWithLifecycle()
+                hdmi?.takeIf { ui.prefs.hdmiPrompt }?.let { h ->
+                    val close = { com.example.m3etvlauncher.core.HdmiWatcher.prompt.value = null }
+                    androidx.compose.material3.AlertDialog(onDismissRequest = close,
+                        title = { androidx.compose.material3.Text("${h.label} がつながりました") },
+                        text = { androidx.compose.material3.Text("この入力に切り替えますか？") },
+                        confirmButton = { androidx.compose.material3.TextButton(onClick = { close(); vm.go(Route.LiveTv(h.id, true)) }) { androidx.compose.material3.Text("切り替える") } },
+                        dismissButton = { androidx.compose.material3.TextButton(onClick = close) { androidx.compose.material3.Text("今はしない") } })
+                }
                 AnimatedContent(
                     targetState = route,
                     transitionSpec = {

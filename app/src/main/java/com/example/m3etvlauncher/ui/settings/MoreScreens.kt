@@ -65,6 +65,18 @@ fun FolderScreen(vm: LauncherViewModel, id: String) {
                 vm.updatePrefs { p -> p.copy(profiles = p.profiles.map { pr -> if (pr.id != p.profile.id) pr else pr.copy(folders = pr.folders.map { if (it.id == id) it.copy(asRow = v) else it }) }) }
             }
         }
+        if (folder.asRow) {
+            item { SettingRow("この列のカードの大きさ", folder.cardSize?.label ?: "ホームと同じ", Icons.Rounded.Edit) {
+                val next = when (folder.cardSize) { null -> com.example.m3etvlauncher.data.CardSize.Small; com.example.m3etvlauncher.data.CardSize.Small -> com.example.m3etvlauncher.data.CardSize.Normal
+                    com.example.m3etvlauncher.data.CardSize.Normal -> com.example.m3etvlauncher.data.CardSize.Large; com.example.m3etvlauncher.data.CardSize.Large -> null }
+                vm.updatePrefs { p -> p.copy(profiles = p.profiles.map { pr -> if (pr.id != p.profile.id) pr else pr.copy(folders = pr.folders.map { if (it.id == id) it.copy(cardSize = next) else it }) }) }
+            } }
+            item { SettingRow("この列を上へ", "ホームでの並び順を一つ上げます", Icons.Rounded.Edit, trailing = null) {
+                vm.updatePrefs { p -> p.copy(profiles = p.profiles.map { pr -> if (pr.id != p.profile.id) pr else {
+                    val l = pr.folders.toMutableList(); val i = l.indexOfFirst { it.id == id }
+                    if (i > 0) { val f = l.removeAt(i); l.add(i - 1, f) }; pr.copy(folders = l) } }) }
+            } }
+        }
         item { SettingRow("フォルダを削除", "中のアプリは消えません", Icons.Rounded.Delete, trailing = null) { delete = true } }
     }
     if (rename) TextInputDialog("フォルダ名", folder.name, onConfirm = { vm.renameFolder(id, it) }, onDismiss = { rename = false })

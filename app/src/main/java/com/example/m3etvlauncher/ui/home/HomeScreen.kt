@@ -206,9 +206,12 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                       if (!prefs.profile.kids) prefs.profile.folders.filter { it.asRow }.forEach { f ->
                         val members = f.apps.mapNotNull { pkg -> ui.all.firstOrNull { it.packageName == pkg } }
                         if (members.isNotEmpty()) row(f.name, "custom_" + f.id) {
-                            items(members, key = { "c" + f.id + it.packageName }) { app ->
+                          val scale = (f.cardSize ?: prefs.cardSize).scale
+                          items(members, key = { "c" + f.id + it.packageName }) { app ->
+                            androidx.compose.runtime.CompositionLocalProvider(LocalCardScale provides scale) {
                                 if (app.banner != null) BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }) { vm.onAppFocused(app) }
                                 else IconCard(app, { vm.launch(app.packageName) }, { menuFor = app }) { vm.onAppFocused(app) }
+                            }
                             }
                         }
                       }

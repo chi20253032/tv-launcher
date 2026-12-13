@@ -47,7 +47,7 @@ fun ThemeMode.atHour(hour: Int): ThemeMode = if (this != ThemeMode.Auto) this el
 enum class AppSort(val label: String) { Name("名前順"), Recent("最近使った順"), Installed("インストールが新しい順") }
 
 @Serializable
-data class AppFolder(val id: String = UUID.randomUUID().toString(), val name: String, val apps: List<String> = emptyList(), val asRow: Boolean = false)
+data class AppFolder(val id: String = UUID.randomUUID().toString(), val name: String, val apps: List<String> = emptyList(), val asRow: Boolean = false, val cardSize: CardSize? = null)
 
 /** How many cards fit on one row: smaller cards show more apps at once. */
 enum class CardSize(val label: String, val scale: Float) { Small("小（多く表示）", 0.75f), Normal("標準", 1f), Large("大", 1.25f) }
@@ -117,6 +117,8 @@ data class HistoryEntry(
 
 @Serializable
 data class Prefs(
+    /** Offer to switch to an HDMI input when a device connects. */
+    val hdmiPrompt: Boolean = true,
     val profiles: List<Profile> = listOf(Profile(id = "default", name = "メイン")),
     val currentProfileId: String = "default",
     val disabledLaunchers: Set<String> = emptySet(),

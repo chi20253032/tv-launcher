@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -164,6 +165,10 @@ fun InputsScreen(vm: LauncherViewModel) {
     val ctx = LocalContext.current
     val inputs = remember { loadInputs(ctx) }
     SettingsPage("入力切替", onBack = { vm.back() }, subtitle = if (inputs.isEmpty()) "この端末には切り替えられる入力がありません" else null) {
+        item(key = "hdmi_prompt") {
+            val on = vm.ui.collectAsState().value.prefs.hdmiPrompt
+            com.example.m3etvlauncher.ui.components.SwitchRow("つないだら切り替えを提案", "HDMI機器の電源が入ったときに聞きます", on) { v -> vm.updatePrefs { it.copy(hdmiPrompt = v) } }
+        }
         inputs.forEach { i ->
             item(key = i.id) {
                 SettingRow(
