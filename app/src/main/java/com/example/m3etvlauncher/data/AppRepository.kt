@@ -22,12 +22,15 @@ data class AppEntry(
     val banner: ImageBitmap?,
     val icon: ImageBitmap,
     val isTvApp: Boolean,
+    /** Monochrome layer of the adaptive icon (Android 13+), for themed icons. */
+    val mono: ImageBitmap? = null,
 )
 
 class AppRepository(private val context: Context) {
     private val pm = context.packageManager
 
-    suspend fun loadApps(): List<AppEntry> = withContext(Dispatchers.IO) {
+    suspend fun loadApps(iconPack: String = ""): List<AppEntry> = withContext(Dispatchers.IO) {
+        val pack = iconPack.takeIf { it.isNotBlank() }?.let { com.example.m3etvlauncher.core.IconPacks.load(context, it) }
         val leanback = pm.queryIntentActivities(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0
         )
@@ -45,8 +48,10 @@ class AppRepository(private val context: Context) {
                     packageName = ai.packageName,
                     label = ri.loadLabel(pm).toString(),
                     banner = banner?.toImage(320, 180),
-                    icon = ri.loadIcon(pm).toImage(192, 192),
+                    icon = (pack?.icon(android.content.ComponentName(ai.packageName, ai.name)) ?: ri.loadIcon(pm)).toImage(192, 192),
                     isTvApp = ai.packageName in tvPkgs,
+                    mono = if (android.os.Build.VERSION.SDK_INT >= 33)
+                        runCatching { (ri.loadIcon(pm) as? android.graphics.drawable.AdaptiveIconDrawable)?.monochrome?.toImage(192, 192) }.getOrNull() else null,
                 )
             }
             .sortedBy { it.label.lowercase() }

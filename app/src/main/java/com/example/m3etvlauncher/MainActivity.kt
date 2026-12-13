@@ -144,6 +144,7 @@ class MainActivity : ComponentActivity() {
               androidx.compose.runtime.CompositionLocalProvider(
                   com.example.m3etvlauncher.ui.components.LocalCalmMotion provides ui.prefs.calmMotion,
                   com.example.m3etvlauncher.ui.phone.LocalPhoneUi provides phone,
+                  com.example.m3etvlauncher.ui.phone.LocalThemedIcons provides ui.prefs.themedIcons,
               ) {
                 BackHandler { vm.back() }   // on Home this is a no-op: a launcher never exits
                 AnimatedContent(

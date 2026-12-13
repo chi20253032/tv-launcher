@@ -177,6 +177,8 @@ data class Prefs(
     val phoneDoubleTapSleep: Boolean = true,
     val phoneShowWallpaper: Boolean = true,
     val phoneWidgets: List<PhoneWidget> = emptyList(),
+    val iconPack: String = "",
+    val themedIcons: Boolean = false,
     /** Phone home gestures ("swipe_up", "swipe_down", "double_tap") -> action; missing keys use the defaults. */
     val phoneGestures: Map<String, KeyBinding> = emptyMap(),
 ) {

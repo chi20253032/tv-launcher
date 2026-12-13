@@ -60,6 +60,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
     var styleDialog by remember { mutableStateOf(false) }
     var paletteDialog by remember { mutableStateOf(false) }
     var gestureDialog by remember { mutableStateOf<String?>(null) }
+    var iconPackDialog by remember { mutableStateOf(false) }
     var contrastDialog by remember { mutableStateOf(false) }
     var customColorDialog by remember { mutableStateOf(false) }
     var bgUrlDialog by remember { mutableStateOf(false) }
@@ -137,6 +138,8 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
             header("スマホのホーム")
             item { SwitchRow("壁紙を表示", checked = prefs.phoneShowWallpaper) { v -> vm.updatePrefs { it.copy(phoneShowWallpaper = v) } } }
             item { SettingRow("アプリの列数", if (prefs.phoneColumns == 0) "画面に合わせる" else "${prefs.phoneColumns} 列") { phoneColsDialog = true } }
+            item { SettingRow("アイコンパック", IconPackLabel(prefs.iconPack)) { iconPackDialog = true } }
+            item { SwitchRow("テーマアイコン", "対応アプリのアイコンをテーマの色にします（Android 13 以降）", prefs.themedIcons) { v -> vm.updatePrefs { it.copy(themedIcons = v) } } }
             listOf("swipe_up" to "上にスワイプ", "swipe_down" to "下にスワイプ", "double_tap" to "ダブルタップ").forEach { (k, name) ->
                 item(key = "g_$k") { SettingRow(name, prefs.gesture(k).action.label + if (k == "double_tap") " ・ 画面オフは Shizuku が必要です" else "") { gestureDialog = k } }
             }
@@ -246,6 +249,12 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         vm.updatePrefs { it.copy(backgroundMode = m) }
         if (m == com.example.m3etvlauncher.data.BackgroundMode.Image) bgUrlDialog = true
     }, { bgDialog = false })
+    if (iconPackDialog) {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val packs = remember { listOf("" to "なし（アプリのアイコン）") + com.example.m3etvlauncher.core.IconPacks.list(ctx) }
+        ChoiceDialog("アイコンパック", packs, packs.firstOrNull { it.first == prefs.iconPack }, { it.second },
+            { pk -> vm.updatePrefs { it.copy(iconPack = pk.first) } }, { iconPackDialog = false })
+    }
     gestureDialog?.let { k ->
         ChoiceDialog("ジェスチャーの動作", com.example.m3etvlauncher.data.KeyAction.entries.filter { it != com.example.m3etvlauncher.data.KeyAction.App },
             prefs.gesture(k).action, { it.label },
@@ -285,4 +294,14 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
     if (bedDialog) ChoiceDialog("キッズの就寝時間", listOf(-1 to -1, 19 to 7, 20 to 7, 21 to 7, 22 to 7, 21 to 6), prefs.kidsBedStart to prefs.kidsBedEnd,
         label = { if (it.first < 0) "オフ" else "${it.first}:00 〜 翌 ${it.second}:00" },
         onSelect = { (a, b) -> vm.updatePrefs { it.copy(kidsBedStart = a, kidsBedEnd = b) }; bedDialog = false }, onDismiss = { bedDialog = false })
+}
+
+
+@androidx.compose.runtime.Composable
+private fun IconPackLabel(pkg: String): String {
+    if (pkg.isBlank()) return "なし"
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    return androidx.compose.runtime.remember(pkg) {
+        runCatching { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
+    }
 }

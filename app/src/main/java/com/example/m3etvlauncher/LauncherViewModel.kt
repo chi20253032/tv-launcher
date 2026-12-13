@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher
 
+import kotlinx.coroutines.flow.drop
 import android.app.Application
 import android.app.usage.UsageStatsManager
 import android.content.Intent
@@ -175,6 +176,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    init {
+        // A different icon pack reloads the app list with its icons.
+        viewModelScope.launch {
+            prefsRepo.prefs.map { it.iconPack }.distinctUntilChanged().drop(1).collect { reload() }
+        }
+    }
+
     fun onAppFocused(a: AppEntry) { _focusedApp.value = a }
 
     /** Choose an app's color by hand (null = automatic). Re-applies the theme if it is focused. */
@@ -194,7 +202,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun reload() = viewModelScope.launch {
-        apps.value = g.apps.loadApps()
+        apps.value = g.apps.loadApps(prefsRepo.current().iconPack)
         apps.value?.let { list -> launch(Dispatchers.Default) { com.example.m3etvlauncher.ui.home.prewarmColors(list) } }
         refreshHomes()
     }

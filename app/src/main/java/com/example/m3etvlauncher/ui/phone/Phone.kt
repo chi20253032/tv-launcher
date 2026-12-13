@@ -89,7 +89,13 @@ fun PhoneAppIcon(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, sh
         val count = notifs.count { it.packageName == app.packageName }
         androidx.compose.material3.BadgedBox(badge = {
             if (count > 0) androidx.compose.material3.Badge(Modifier.testTag("badge_${app.packageName}")) { Text(if (count > 99) "99+" else "$count") }
-        }) { Image(app.icon, null, Modifier.size(52.dp)) }
+        }) {
+            val mono = app.mono
+            if (LocalThemedIcons.current && mono != null) Box(
+                Modifier.size(52.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center,
+            ) { Image(mono, null, Modifier.size(52.dp), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(MaterialTheme.colorScheme.onPrimaryContainer)) }
+            else Image(app.icon, null, Modifier.size(52.dp))
+        }
         if (showLabel) Text(
             app.label, style = MaterialTheme.typography.labelMedium.merge(if (labelShadow) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.7f), blurRadius = 6f)) else androidx.compose.ui.text.TextStyle()),
             maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -97,6 +103,9 @@ fun PhoneAppIcon(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, sh
         )
     }
 }
+
+/** Themed icons: draw the monochrome layer tinted with the theme (Android 13+ apps that ship one). */
+val LocalThemedIcons = androidx.compose.runtime.compositionLocalOf { false }
 
 /** Phone home: wallpaper, clock & weather, pages of chosen apps, a dock; swipe up for all apps, down for notifications. */
 @OptIn(ExperimentalFoundationApi::class)
