@@ -152,6 +152,7 @@ jobs:
             adb shell am instrument -w -r -e class com.example.m3etvlauncher.ScreensTest com.example.m3etvlauncher.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1; grep -q "^OK (" instrument.txt || touch tests_failed
       - name: Print results
         if: always()
-        run: grep -E "FAILURES|^OK|Tests run|INSTRUMENTATION_STATUS: stack|shortMsg" -A10 instrument.txt | head -150 || true
+        run: |
+          grep -E "FAILURES|^OK|Tests run|INSTRUMENTATION_STATUS: stack|shortMsg" -A10 instrument.txt | head -150 || true
       - name: Fail if tests failed
         run: test ! -f tests_failed
