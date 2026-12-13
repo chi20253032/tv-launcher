@@ -75,7 +75,8 @@ fun LaunchOverlay() {
         val d = LocalDensity.current
         val W = constraints.maxWidth.toFloat(); val H = constraints.maxHeight.toFloat()
         val p = grow.value
-        val shapeP = p.coerceIn(0f, 1f)
+        // The cookie becomes a clean rectangle by the time it is about half grown, so the edge never looks stretched.
+        val shapeP = (p * 2.2f).coerceIn(0f, 1f)
         // The shape stays square-ish while it grows, so the morph reads; then it fills the screen.
         val side0 = maxOf(launch.from.width, launch.from.height)
         val left = lerp(launch.from.center.x - side0 / 2, 0f, p)
