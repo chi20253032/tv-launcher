@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher.ui.settings
 
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -184,7 +185,11 @@ fun SettingsSearchScreen(vm: LauncherViewModel) {
     SettingsPage("設定を検索", onBack = { vm.back() }, subtitle = if (q.isBlank()) "例: DNS、スリープ、キーボード" else "${results.size} 件") {
         item(key = "q") {
             androidx.compose.material3.OutlinedTextField(q, { q = it }, singleLine = true, label = { Text("検索") },
-                modifier = Modifier.fillMaxWidth().testTag("settings_query"))
+                modifier = Modifier.fillMaxWidth().testTag("settings_query").onPreviewKeyEvent { e ->
+                    // Back on the field leaves the screen (the IME, when shown, gets Back first).
+                    if (e.nativeKeyEvent.keyCode != android.view.KeyEvent.KEYCODE_BACK) false
+                    else { if (e.nativeKeyEvent.action == android.view.KeyEvent.ACTION_UP) vm.back(); true }
+                })
         }
         results.forEachIndexed { i, (title, where, route) ->
             item(key = "r$i$title") { SettingRow(title, where) { vm.go(route) } }
