@@ -301,7 +301,7 @@ fun displaySignal(ctx: android.content.Context): String = runCatching {
     val dm = ctx.getSystemService(android.hardware.display.DisplayManager::class.java)
     val d = dm.getDisplay(android.view.Display.DEFAULT_DISPLAY)
     val mode = d.mode
-    val hdr = d.hdrCapabilities?.supportedHdrTypes.orEmpty().map {
+    val hdr = (d.hdrCapabilities?.supportedHdrTypes ?: IntArray(0)).map {
         when (it) { 1 -> "Dolby Vision"; 2 -> "HDR10"; 3 -> "HLG"; 4 -> "HDR10+"; else -> "HDR($it)" }
     }
     val am = ctx.getSystemService(android.media.AudioManager::class.java)
