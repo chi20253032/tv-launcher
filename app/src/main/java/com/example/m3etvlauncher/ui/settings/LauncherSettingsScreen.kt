@@ -57,6 +57,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
     var pinDialog by remember { mutableStateOf(false) }
     var urlDialog by remember { mutableStateOf(false) }
     var bgDialog by remember { mutableStateOf(false) }
+    var styleDialog by remember { mutableStateOf(false) }
     var bgUrlDialog by remember { mutableStateOf(false) }
     var restoreConfirm by remember { mutableStateOf(false) }
     var ssIntervalDialog by remember { mutableStateOf(false) }
@@ -134,6 +135,10 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         }
         item { SettingRow("画面の種類", prefs.uiMode.label + " ・ テレビ用とスマホ用のホームを切り替えます") { uiModeDialog = true } }
         item { SettingRow("背景", prefs.backgroundMode.label + if (prefs.backgroundMode == com.example.m3etvlauncher.data.BackgroundMode.Image) "（${prefs.backgroundUrl.ifBlank { "未設定" }}）" else "") { bgDialog = true } }
+        if (prefs.backgroundMode == com.example.m3etvlauncher.data.BackgroundMode.Generated) {
+            item { SettingRow("背景のスタイル", prefs.backdropStyle.label) { styleDialog = true } }
+            item { SwitchRow("背景をゆっくり動かす", "省電力モードでは止まります", prefs.backdropMotion) { v -> vm.updatePrefs { it.copy(backdropMotion = v) } } }
+        }
         item { SettingRow("ホームの並び", "行の並べ替えと表示・非表示") { vm.go(com.example.m3etvlauncher.core.Route.HomeLayout) } }
         item { SettingRow("カードの大きさ", prefs.cardSize.label + " ・ 小さくすると 1 列に多く並びます") { cardDialog = true } }
         item { SwitchRow("通知をアプリごとにまとめる", checked = prefs.groupNotifications) { v -> vm.updatePrefs { it.copy(groupNotifications = v) } } }
@@ -233,6 +238,9 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         vm.updatePrefs { it.copy(backgroundMode = m) }
         if (m == com.example.m3etvlauncher.data.BackgroundMode.Image) bgUrlDialog = true
     }, { bgDialog = false })
+    if (styleDialog) ChoiceDialog("背景のスタイル", com.example.m3etvlauncher.data.BackdropStyle.entries, prefs.backdropStyle, { it.label }, { st ->
+        vm.updatePrefs { it.copy(backdropStyle = st) }
+    }, { styleDialog = false })
     if (bgUrlDialog) TextInputDialog("背景画像の URL", prefs.backgroundUrl, "https://…", onConfirm = { u ->
         vm.updatePrefs { it.copy(backgroundUrl = u.trim()) }
     }, onDismiss = { bgUrlDialog = false })

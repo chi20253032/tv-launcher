@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher
 
+import androidx.compose.ui.test.performSemanticsAction
 import android.graphics.Bitmap
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -167,13 +168,12 @@ class BugHuntTest {
     @Test fun longPressNeverClicksOnRelease() {
         for (r in listOf<Route>(Route.Home, Route.AllApps)) {
             home()
-            if (r != Route.Home) {
-                rule.runOnUiThread { vm.go(r) }
-                settle(1500)
-                // Move from the filter / sort / launcher rows down to the first app icon.
-                repeat(8) { if (rule.onAllNodes(androidx.compose.ui.test.hasText("並べ替え")).fetchSemanticsNodes().isNotEmpty() &&
-                    (focusedTop() ?: 0f) < ctx.resources.displayMetrics.heightPixels * 0.45f) key(KeyEvent.KEYCODE_DPAD_DOWN) }
-            }
+            if (r != Route.Home) { rule.runOnUiThread { vm.go(r) }; settle(1500) }
+            // Focus the first app icon directly; the test is about apps, not other rows.
+            val icon = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("icon") { n ->
+                n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag)?.startsWith("icon_") == true })
+            if (icon.fetchSemanticsNodes().isEmpty()) { found += "$r: no app icon"; continue }
+            icon[0].performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
             settle(1500)
             val before = vm.stack.toList()
             longPress()

@@ -71,6 +71,7 @@ fun BannerCard(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, modi
                 .clip(shape)
                 .background(lerp(colors.surfaceContainerHigh, colors.primaryContainer, p))
                 .border((4 * p).dp, colors.primary.copy(alpha = p), shape)
+                .testTag("icon_${app.packageName}")
                 .menuKey(onLongClick)
                 .combinedClickable(interactionSource = source, indication = null, onClick = onClick, onLongClick = onLongClick),
             contentAlignment = Alignment.Center,
@@ -106,6 +107,7 @@ fun IconCard(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, modifi
     Column(
         modifier
             .width(140.dp * k)
+            .testTag("icon_${app.packageName}")
             .menuKey(onLongClick)
             .combinedClickable(interactionSource = source, indication = null, onClick = onClick, onLongClick = onLongClick),
         horizontalAlignment = Alignment.CenterHorizontally,

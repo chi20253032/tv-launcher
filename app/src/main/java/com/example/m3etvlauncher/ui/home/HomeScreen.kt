@@ -134,6 +134,8 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
     Box(Modifier.fillMaxSize().background(colors.surfaceContainerLowest)) {
         // Backdrop: blurred banner of the focused app (API 31+ blur), plus scrim.
         when (prefs.backgroundMode) {
+            BackgroundMode.Generated -> GeneratedBackdrop(focused, prefs.backdropStyle, prefs.backdropMotion && !prefs.calmMotion,
+                colors.surfaceContainerLowest, Modifier.fillMaxSize())
             BackgroundMode.Banner -> if (!prefs.noBlur) Crossfade(focused?.banner, label = "backdrop") { b ->
                 if (b != null) Image(
                     b, null, contentScale = ContentScale.Crop,

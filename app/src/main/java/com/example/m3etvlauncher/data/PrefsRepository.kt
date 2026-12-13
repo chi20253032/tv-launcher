@@ -86,7 +86,9 @@ enum class HomeRow(val label: String) {
 @Serializable
 data class RowSetting(val row: HomeRow, val visible: Boolean = true)
 
-enum class BackgroundMode(val label: String) { Banner("フォーカス中のアプリ"), Image("画像（URL）"), None("なし") }
+enum class BackgroundMode(val label: String) { Generated("アプリの色から生成"), Banner("フォーカス中のアプリの画像（ぼかし）"), Image("画像（URL）"), None("なし") }
+
+enum class BackdropStyle(val label: String) { Gradient("グラデーション"), Shapes("シェイプ"), Solid("単色") }
 
 @Serializable
 data class WatchItem(val id: Int, val type: String, val title: String, val poster: String?)
@@ -121,7 +123,9 @@ data class Prefs(
     val volumeOverlay: Boolean = false,
     val previewVideos: Boolean = true,
     val homeRows: List<RowSetting> = HomeRow.entries.map { RowSetting(it) },
-    val backgroundMode: BackgroundMode = BackgroundMode.Banner,
+    val backgroundMode: BackgroundMode = BackgroundMode.Generated,
+    val backdropStyle: BackdropStyle = BackdropStyle.Gradient,
+    val backdropMotion: Boolean = true,
     val backgroundUrl: String = "",
     /** Automatically save a backup that survives uninstalling (see core.Backup). */
     val autoBackup: Boolean = false,

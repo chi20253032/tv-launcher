@@ -533,6 +533,17 @@ class DeviceTest {
         sh("cmd notification cancel grp1"); sh("cmd notification cancel grp2")
     }
 
+    /** The home backdrop is generated from the app colors in every style and theme (no image shown). */
+    @Test fun generatedBackdropAllStyles() {
+        for (theme in com.example.m3etvlauncher.data.ThemeMode.entries) for (st in com.example.m3etvlauncher.data.BackdropStyle.entries) {
+            runBlocking { App.instance.prefs.update { it.copy(backgroundMode = com.example.m3etvlauncher.data.BackgroundMode.Generated, backdropStyle = st, themeMode = theme) } }
+            home()
+            rule.onNodeWithTag("generated_backdrop").assertExists()
+            screen("95_backdrop_${theme.name}_${st.name}")
+        }
+        runBlocking { App.instance.prefs.update { it.copy(themeMode = com.example.m3etvlauncher.data.ThemeMode.Dark, backdropStyle = com.example.m3etvlauncher.data.BackdropStyle.Gradient) } }
+    }
+
     /** Long-pressing OK on an app opens the menu; letting go must NOT press "開く" and launch the app. */
     @Test fun longPressMenuDoesNotLaunchOnRelease() {
         home()
