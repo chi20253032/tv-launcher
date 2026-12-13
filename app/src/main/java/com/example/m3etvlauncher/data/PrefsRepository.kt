@@ -159,7 +159,12 @@ data class Prefs(
         for (r in HomeRow.entries) {
             if (out.any { it.row == r }) continue
             val prev = HomeRow.entries.take(r.ordinal).lastOrNull { p -> out.any { it.row == p } }
-            val at = if (prev == null) 0 else out.indexOfFirst { it.row == prev } + 1
+            val next = HomeRow.entries.drop(r.ordinal + 1).firstOrNull { n -> out.any { it.row == n } }
+            val at = when {
+                prev != null -> out.indexOfFirst { it.row == prev } + 1
+                next != null -> out.indexOfFirst { it.row == next }
+                else -> out.size
+            }
             out.add(at, RowSetting(r))
         }
         return out
