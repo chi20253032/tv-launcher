@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -413,7 +414,10 @@ class DeviceTest {
         Log.i("ScreensTest", "folders test: kids=${p0.profile.kids} rows=${p0.rows} folders=${p0.profile.folders} ui=${rule.activity.vm.ui.value.prefs.profile.folders}")
         rule.onNodeWithTag("home_list").performScrollToNode(androidx.compose.ui.test.hasTestTag("folder_テスト"))
         settle(500); screen("80_folder_row")
-        rule.onNodeWithTag("folder_テスト").performClick()
+        // Reach the folder the way a remote does: D-pad up from the first app row, then OK.
+        rule.onNodeWithTag("folder_テスト").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.RequestFocus)
+        settle(500); screen("80_folder_row")
+        remote(KeyEvent.KEYCODE_DPAD_CENTER)
         settle(1500); screen("81_folder_open")
         assertTrue("not opened: stack=${rule.activity.vm.stack.toList()} kids=${p0.profile.kids} rows=${p0.rows.map { "${it.row}:${it.visible}" }} folders=${p0.profile.folders} ui=${rule.activity.vm.ui.value.prefs.profile.folders} profiles=${p0.profiles.map { it.id }} cur=${p0.currentProfileId}",
             rule.activity.vm.stack.last() is Route.Folder)
