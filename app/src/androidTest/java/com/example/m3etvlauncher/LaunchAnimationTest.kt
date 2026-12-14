@@ -60,7 +60,7 @@ class LaunchAnimationTest {
     @Before fun phone() {
         rule.waitUntil(10_000) { rule.activity.hasWindowFocus() }
         sh("wm size 1080x2340"); sh("wm density 420")
-        sh("settings put global animator_duration_scale 1")
+        sh("settings put global animator_duration_scale 1"); sh("settings put global window_animation_scale 1"); sh("settings put global transition_animation_scale 1")
         runBlocking { App.instance.prefs.update { it.copy(onboardingDone = true, uiMode = UiMode.Phone, launchAnimation = true, ecoMode = false) } }
         rule.activityRule.scenario.recreate()
         rule.waitUntil(10_000) { runCatching { rule.activity.hasWindowFocus() }.getOrDefault(false) }
@@ -72,7 +72,7 @@ class LaunchAnimationTest {
     @After fun reset() {
         sh("input keyevent 3")
         sh("wm size reset"); sh("wm density reset")
-        sh("settings put global animator_duration_scale 0")
+        sh("settings put global animator_duration_scale 0"); sh("settings put global window_animation_scale 0"); sh("settings put global transition_animation_scale 0")
         runBlocking { App.instance.prefs.update { it.copy(uiMode = UiMode.Auto, launchAnimation = true) } }
     }
 
@@ -93,10 +93,11 @@ class LaunchAnimationTest {
         val ms = (LaunchAnim.lastStartNanos - t0) / 1_000_000
         assertTrue("app started ${ms}ms after the tap", ms < 150)
         assertNotNull("window grows from the icon", LaunchAnim.lastOptions)
-        repeat(4) { i -> Thread.sleep(80); screen("launch_anim_$i") }
+        repeat(5) { i -> Thread.sleep(40); screen("launch_anim_$i") }
         // Coming back home runs the return motion.
         val before = LaunchAnim.returnTick.intValue
-        sh("input keyevent 3")
+        // (The test device's home key may open another launcher, so come back to ours directly.)
+        sh("am start -n ${ctx.packageName}/.MainActivity")
         rule.waitUntil(8_000) { LaunchAnim.returnTick.intValue > before }
         rule.waitForIdle(); screen("launch_return")
         assertTrue(LaunchAnim.returnedPkg == pkg)
