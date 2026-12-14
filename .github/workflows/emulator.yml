@@ -196,6 +196,7 @@ jobs:
             logcat.txt
             instrument.txt
             perf.txt
+            rec.mp4
 
       - name: Fail if tests failed
         run: test ! -f tests_failed
