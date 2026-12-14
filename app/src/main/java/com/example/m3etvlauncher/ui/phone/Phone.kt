@@ -62,6 +62,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -178,6 +179,8 @@ fun PhoneHome(vm: LauncherViewModel) {
 
     Box(
         Modifier.fillMaxSize()
+            // Over the wallpaper the window is transparent: clear every frame so old layouts never linger.
+            .drawBehind { drawRect(androidx.compose.ui.graphics.Color.Transparent, blendMode = androidx.compose.ui.graphics.BlendMode.Clear) }
             .background(if (wallpaper) androidx.compose.ui.graphics.Brush.verticalGradient(listOf(
                 androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f), androidx.compose.ui.graphics.Color.Transparent,
                 androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.35f)))
