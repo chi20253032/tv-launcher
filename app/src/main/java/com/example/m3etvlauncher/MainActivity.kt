@@ -181,11 +181,12 @@ class MainActivity : ComponentActivity() {
                         dismissButton = { androidx.compose.material3.TextButton(onClick = close) { androidx.compose.material3.Text("今はしない") } })
                 }
                 AnimatedContent(
-                    modifier = androidx.compose.ui.Modifier.graphicsLayer {
+                    // Only during a back gesture: a layer over the transparent (wallpaper) window can leave stale frames.
+                    modifier = if (backProgress > 0f) androidx.compose.ui.Modifier.graphicsLayer {
                         val s = 1f - 0.1f * backProgress
                         scaleX = s; scaleY = s
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape((32 * backProgress).dp); clip = backProgress > 0f
-                    },
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape((32 * backProgress).dp); clip = true
+                    } else androidx.compose.ui.Modifier,
                     targetState = route,
                     transitionSpec = {
                         if (com.example.m3etvlauncher.ui.phone.PhoneMotion.handoff) {

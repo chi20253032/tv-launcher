@@ -9,6 +9,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -288,8 +289,8 @@ fun PhoneHome(vm: LauncherViewModel) {
                                 Row(Modifier.fillMaxWidth().height(100.dp), verticalAlignment = Alignment.CenterVertically) {
                                     line.forEachIndexed { c, a ->
                                       if (a == null) {
-                                        Box(Modifier.weight(1f).height(100.dp).padding(10.dp).then(if (editing) Modifier.clip(RoundedCornerShape(20.dp))
-                                            .background(onWall.copy(alpha = 0.08f)) else Modifier))
+                                        Box(Modifier.weight(1f).height(100.dp).padding(horizontal = 18.dp, vertical = 22.dp).then(if (editing) Modifier.clip(RoundedCornerShape(18.dp))
+                                            .border(1.dp, onWall.copy(alpha = 0.18f), RoundedCornerShape(18.dp)) else Modifier))
                                       } else {
                                         val dragging = dragPkg == a.packageName
                                         Box(Modifier.weight(1f)
