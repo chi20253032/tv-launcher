@@ -180,7 +180,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // A different icon pack reloads the app list with its icons.
         viewModelScope.launch {
-            prefsRepo.prefs.map { it.iconPack }.distinctUntilChanged().drop(1).collect { reload() }
+            prefsRepo.prefs.map { it.iconPack to it.themedIcons }.distinctUntilChanged().drop(1).collect { reload() }
         }
     }
 
@@ -203,8 +203,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun reload() = viewModelScope.launch {
-        apps.value = g.apps.loadApps(prefsRepo.current().iconPack)
-        apps.value?.let { list -> launch(Dispatchers.Default) { com.example.m3etvlauncher.ui.home.prewarmColors(list) } }
+        apps.value = prefsRepo.current().let { g.apps.loadApps(it.iconPack, it.themedIcons) }
+        // Colors are worked out after the first screen is up, off the main thread.
+        apps.value?.let { list -> launch(Dispatchers.Default) { kotlinx.coroutines.delay(1500); com.example.m3etvlauncher.ui.home.prewarmColors(list) } }
         refreshHomes()
     }
 
@@ -256,6 +257,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         // Start at once; with the animation on, the app's window grows out of its icon.
         val opts = if (p.launchAnimation && !p.calmMotion) LA.options(pkg) else null
         LA.onLaunched(pkg, opts)
+        com.example.m3etvlauncher.core.LaunchStats.record(ctx, pkg)
         runCatching { if (opts != null) (LA.root?.context ?: ctx).startActivity(intent, opts) else ctx.startActivity(intent) }
     }
 
@@ -278,6 +280,13 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun reorderHome(visible: List<String>, pkg: String, to: Int, dock: List<String>) = updatePrefs { p ->
         val l = visible.toMutableList(); l.remove(pkg); l.add(to.coerceIn(0, l.size), pkg)
         val fav = l + p.profile.favorites.filter { it !in l }
+        p.copy(phoneDock = p.phoneDock.ifEmpty { dock }, profiles = p.profiles.map { if (it.id == p.profile.id) it.copy(favorites = fav) else it })
+    }
+    /** Phone home layout: apps and empty places ("_gap") in order. Trailing empty places are dropped unless [keepGaps]. */
+    fun setHomeSlots(tokens: List<String>, dock: List<String>, keepGaps: Boolean = false) = updatePrefs { p ->
+        var t = tokens
+        if (!keepGaps) t = t.dropLastWhile { it.startsWith(com.example.m3etvlauncher.ui.phone.GAP) }
+        val fav = t + p.profile.favorites.filter { it !in t && !it.startsWith(com.example.m3etvlauncher.ui.phone.GAP) }
         p.copy(phoneDock = p.phoneDock.ifEmpty { dock }, profiles = p.profiles.map { if (it.id == p.profile.id) it.copy(favorites = fav) else it })
     }
     /** Drop one app onto another: they become a new folder (or join the folder the target is already in). */

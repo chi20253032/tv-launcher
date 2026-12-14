@@ -55,6 +55,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.animation.core.spring
 import com.example.m3etvlauncher.ui.components.launchBounds
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -158,9 +159,18 @@ fun PhoneHome(vm: LauncherViewModel) {
     val dock = if (p.phoneDock.isNotEmpty()) p.phoneDock.mapNotNull { pkg -> everyApp.firstOrNull { it.packageName == pkg } }
                else (chosen.ifEmpty { everyApp }).take(5)
     var editing by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val pull = remember { androidx.compose.animation.core.Animatable(0f) }
+    val screenH = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp.toPx() }
+    var openFolder by remember { mutableStateOf<com.example.m3etvlauncher.data.AppFolder?>(null) }
     var dragPkg by remember { mutableStateOf<String?>(null) }
     var dragOff by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
-    val pageApps = (if (chosen.isEmpty()) ui.otherApps + ui.tvApps else chosen).filter { a -> dock.none { it.packageName == a.packageName } }
+    // Home slots: favorites in order, with "_gap" tokens for empty places (free placement). null = empty slot.
+    val slots: List<AppEntry?> = (if (p.profile.favorites.isEmpty()) everyApp.map { it.packageName } else p.profile.favorites)
+        .mapNotNull { t -> if (t.startsWith(GAP)) GapSlot else everyApp.firstOrNull { it.packageName == t }?.takeIf { a -> dock.none { it.packageName == a.packageName } } }
+        .map { if (it === GapSlot) null else it as AppEntry }
+    val pageApps = slots.filterNotNull()
+    var caps by remember { mutableStateOf(0 to 0) }
     val wallpaper = p.phoneShowWallpaper
     val onWall = if (wallpaper) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurface
     val shadow = if (wallpaper) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f), blurRadius = 8f)) else androidx.compose.ui.text.TextStyle()
@@ -175,10 +185,18 @@ fun PhoneHome(vm: LauncherViewModel) {
             .pointerInput(p.phoneGestures) { detectMultiTouch { g -> vm.runKeyAction(p.gesture(g)) } }
             .pointerInput(p.phoneGestures, p.phoneSwipeDownNotifications) {
                 var total = 0f
-                detectVerticalDragGestures(onDragStart = { total = 0f }, onDragEnd = {
-                    if (total < -120f) vm.runKeyAction(p.gesture("swipe_up"))
+                val follow = p.gesture("swipe_up").action == com.example.m3etvlauncher.data.KeyAction.AllApps && !editing
+                detectVerticalDragGestures(onDragStart = { total = 0f }, onDragCancel = { scope.launch { pull.animateTo(0f, spring(stiffness = 600f)) } }, onDragEnd = {
+                    if (follow && total < 0f) scope.launch {
+                        // Past a third of the screen (or a flick), the drawer springs open; otherwise it drops back.
+                        if (pull.value > screenH * 0.25f) {
+                            pull.animateTo(screenH, spring(dampingRatio = 0.85f, stiffness = 500f))
+                            PhoneMotion.handoff = true; vm.go(Route.AllApps); pull.snapTo(0f)
+                        } else pull.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f))
+                    }
+                    else if (total < -120f) vm.runKeyAction(p.gesture("swipe_up"))
                     else if (total > 120f) vm.runKeyAction(p.gesture("swipe_down"))
-                }) { _, dy -> total += dy }
+                }) { _, dy -> total += dy; if (follow && total < 0f) scope.launch { pull.snapTo((-total).coerceAtMost(screenH)) } }
             }
             .pointerInput(p.phoneGestures, p.phoneDoubleTapSleep, p.profile.kids) {
                 detectTapGestures(onDoubleTap = { vm.runKeyAction(p.gesture("double_tap")) },
@@ -224,19 +242,40 @@ fun PhoneHome(vm: LauncherViewModel) {
                 val folders = if (p.profile.kids) emptyList() else p.profile.folders
                 val folderRows = if (folders.isEmpty()) 0 else ((folders.size + cols - 1) / cols)
                 val firstCap = cols * (rows - widgetRows - folderRows).coerceAtLeast(0)
-                val pages = (listOf(pageApps.take(firstCap)) + pageApps.drop(firstCap).chunked(cols * rows)).filterIndexed { i, l -> i == 0 || l.isNotEmpty() }
+                val pageCap = cols * rows
+                androidx.compose.runtime.SideEffect { caps = firstCap to pageCap }
+                val pages: List<List<AppEntry?>> = (listOf(slots.take(firstCap)) + slots.drop(firstCap).chunked(pageCap)).filterIndexed { i, l -> i == 0 || l.isNotEmpty() }
+                    // While editing, show every empty place of each page so apps can be dropped anywhere.
+                    .mapIndexed { i, l -> if (editing) l + List((if (i == 0) firstCap else pageCap) - l.size) { null } else l }
                 val pager = rememberPagerState { pages.size }
                 val gridW = maxWidth
                 Column(Modifier.fillMaxSize()) {
                     HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().testTag("phone_pages")) { page ->
                         Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
-                            if (page == 0) widgets.forEach { w -> WidgetView(w, onLongPress = { widgetMenu = w }) }
+                            if (page == 0) widgets.forEach { w ->
+                                Box {
+                                    WidgetView(w, onLongPress = { widgetMenu = w })
+                                    // While editing: drag the handle to make the widget taller or shorter (by rows).
+                                    if (editing) {
+                                        val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { 100.dp.toPx() }
+                                        var acc by remember(w.id) { mutableStateOf(0f) }
+                                        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(72.dp, 24.dp).clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primary).testTag("widget_handle_${w.id}")
+                                            .pointerInput(w.id, w.rows) {
+                                                detectVerticalDragGestures(onDragEnd = {
+                                                    val r = (w.rows + kotlin.math.round(acc / rowPx).toInt()).coerceIn(1, 5); acc = 0f
+                                                    vm.updatePrefs { pr -> pr.copy(phoneWidgets = pr.phoneWidgets.map { if (it.id == w.id) it.copy(rows = r) else it }) }
+                                                }) { ch, dy -> ch.consume(); acc += dy }
+                                            })
+                                    }
+                                }
+                            }
                             if (page == 0) folders.chunked(cols).forEach { line ->
                                 Row(Modifier.fillMaxWidth().height(100.dp), verticalAlignment = Alignment.CenterVertically) {
                                     line.forEach { f ->
                                         val members = f.apps.mapNotNull { pkg -> ui.all.firstOrNull { it.packageName == pkg } }
                                         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                            PhoneFolderIcon(f.name, members, onWall, wallpaper) { vm.go(Route.Folder(f.id)) }
+                                            Box(Modifier.launchBounds("folder_" + f.id)) { PhoneFolderIcon(f.name, members, onWall, wallpaper) { openFolder = f } }
                                         }
                                     }
                                     repeat(cols - line.size) { Spacer(Modifier.weight(1f)) }
@@ -248,11 +287,20 @@ fun PhoneHome(vm: LauncherViewModel) {
                             pages[page].chunked(cols).forEachIndexed { r, line ->
                                 Row(Modifier.fillMaxWidth().height(100.dp), verticalAlignment = Alignment.CenterVertically) {
                                     line.forEachIndexed { c, a ->
+                                      if (a == null) {
+                                        Box(Modifier.weight(1f).height(100.dp).padding(10.dp).then(if (editing) Modifier.clip(RoundedCornerShape(20.dp))
+                                            .background(onWall.copy(alpha = 0.08f)) else Modifier))
+                                      } else {
                                         val dragging = dragPkg == a.packageName
                                         Box(Modifier.weight(1f)
                                             .then(if (dragging) Modifier.zIndex(10f).offset { androidx.compose.ui.unit.IntOffset(dragOff.x.toInt(), dragOff.y.toInt()) } else Modifier)
-                                            .then(if (editing) Modifier.graphicsLayer { rotationZ = if (dragging) 0f else if ((r + c) % 2 == 0) 2f else -2f }
-                                                .pointerInput(a.packageName, pageApps) {
+                                            .then(if (editing) Modifier.graphicsLayer {
+                                                    // Lifted while dragging: bigger, with a shadow; the rest sway slightly.
+                                                    rotationZ = if (dragging) 0f else if ((r + c) % 2 == 0) 1.5f else -1.5f
+                                                    val s = if (dragging) 1.15f else 1f; scaleX = s; scaleY = s
+                                                    shadowElevation = if (dragging) 24f else 0f
+                                                }
+                                                .pointerInput(a.packageName, slots) {
                                                     detectDragGestures(onDragStart = { dragPkg = a.packageName; dragOff = androidx.compose.ui.geometry.Offset.Zero },
                                                         onDragCancel = { dragPkg = null },
                                                         onDragEnd = {
@@ -265,10 +313,17 @@ fun PhoneHome(vm: LauncherViewModel) {
                                                             when {
                                                                 tr >= rows - (if (page == 0) widgetRows + folderRows else 0) && tr > pageRows -> vm.editPhoneDock { d -> val cur = d.ifEmpty { dock.map { it.packageName } }; if (a.packageName in cur) cur else (cur + a.packageName).takeLast(5) }
                                                                 else -> {
-                                                                    val to = (pageStart + tr.coerceAtLeast(0) * cols + tc).coerceAtMost(pageApps.size)
-                                                                    val target = pageApps.getOrNull(to)
-                                                                    if (near && target != null && to != from) vm.mergeIntoFolder(target.packageName, a.packageName, dock.map { it.packageName })
-                                                                    else if (to != from) vm.reorderHome(pageApps.map { it.packageName }, a.packageName, to.coerceAtMost(pageApps.lastIndex), dock.map { it.packageName })
+                                                                    val to = pageStart + tr.coerceAtLeast(0) * cols + tc
+                                                                    val target = slots.getOrNull(to)
+                                                                    val tokens = slots.map { it?.packageName ?: GAP }.toMutableList()
+                                                                    when {
+                                                                        to == from -> Unit
+                                                                        near && target != null -> vm.mergeIntoFolder(target.packageName, a.packageName, dock.map { it.packageName })
+                                                                        // Empty place: move there and leave an empty place behind (free placement).
+                                                                        target == null -> { while (tokens.size <= to) tokens += GAP; tokens[to] = a.packageName; tokens[from] = GAP; vm.setHomeSlots(tokens, dock.map { it.packageName }) }
+                                                                        // Onto an app's side: insert there, the rest shift along.
+                                                                        else -> { tokens.removeAt(from); tokens.add(to.coerceAtMost(tokens.size), a.packageName); vm.setHomeSlots(tokens, dock.map { it.packageName }) }
+                                                                    }
                                                                 }
                                                             }
                                                             dragPkg = null
@@ -277,6 +332,7 @@ fun PhoneHome(vm: LauncherViewModel) {
                                             .testTag("cell_${a.packageName}"), contentAlignment = Alignment.Center) {
                                             PhoneAppIcon(a, { if (!editing) vm.launch(a.packageName) }, { if (editing) Unit else menuFor = a }, labelColor = onWall, labelShadow = wallpaper)
                                         }
+                                      }
                                     }
                                     repeat(cols - line.size) { Spacer(Modifier.weight(1f)) }
                                 }
@@ -306,6 +362,14 @@ fun PhoneHome(vm: LauncherViewModel) {
             }
         }
     }
+    // The drawer rides up under the finger while swiping.
+    if (pull.value > 0f) Box(Modifier.fillMaxSize().graphicsLayer { translationY = screenH - pull.value; alpha = (pull.value / (screenH * 0.3f)).coerceIn(0f, 1f) }.testTag("drawer_peek")) {
+        PhoneDrawer(vm)
+    }
+    openFolder?.let { f ->
+        val members = f.apps.mapNotNull { pkg -> ui.all.firstOrNull { it.packageName == pkg } }
+        FolderPopup(vm, f, members, com.example.m3etvlauncher.ui.components.LaunchAnim.bounds["folder_" + f.id]) { openFolder = null }
+    }
     menuFor?.let { a -> AppMenu(vm, a, a.packageName in p.profile.favorites, p.profile.kids) { menuFor = null } }
     if (homeMenu) com.example.m3etvlauncher.ui.components.ContextMenuDialog(
         title = "ホーム", onDismiss = { homeMenu = false },
@@ -313,6 +377,16 @@ fun PhoneHome(vm: LauncherViewModel) {
             com.example.m3etvlauncher.ui.components.MenuAction("ホームを編集", Icons.Rounded.Apps) { editing = true },
             com.example.m3etvlauncher.ui.components.MenuAction("ウィジェットを追加…", Icons.Rounded.Apps) { widgetPicker = true },
             com.example.m3etvlauncher.ui.components.MenuAction("配置をバックアップ", Icons.Rounded.Settings) { vm.backupNow() },
+            com.example.m3etvlauncher.ui.components.MenuAction("ページを追加", Icons.Rounded.Apps) {
+                val (first, per) = caps
+                val tokens = slots.map { it?.packageName ?: GAP }.toMutableList()
+                val target = if (tokens.size <= first) first + per else first + ((tokens.size - first + per - 1) / per + 1) * per
+                while (tokens.size < target) tokens += GAP
+                vm.setHomeSlots(tokens, dock.map { it.packageName }, keepGaps = true)
+            },
+            com.example.m3etvlauncher.ui.components.MenuAction("空のページを削除", Icons.Rounded.Apps) {
+                vm.setHomeSlots(slots.map { it?.packageName ?: GAP }, dock.map { it.packageName })
+            },
             com.example.m3etvlauncher.ui.components.MenuAction("壁紙を変更", Icons.Rounded.Settings) {
                 runCatching { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SET_WALLPAPER), "壁紙").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
             },
@@ -413,6 +487,16 @@ fun PhoneDrawer(vm: LauncherViewModel) {
             return@Column
         }
         UniversalResults(vm, q)
+        if (q.isBlank()) {
+            val ctx2 = androidx.compose.ui.platform.LocalContext.current
+            val sugg = remember(ui.all) { com.example.m3etvlauncher.core.LaunchStats.suggest(ctx2, 4).mapNotNull { pkg -> ui.all.firstOrNull { it.packageName == pkg } } }
+            if (sugg.isNotEmpty()) Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("suggestions")) {
+                Text("おすすめ", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    sugg.forEach { a -> PhoneAppIcon(a, { vm.launch(a.packageName) }, { menuFor = a }) }
+                }
+            }
+        }
         if (apps.isEmpty()) Text("「$q」に一致するアプリはありません", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
         val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -513,3 +597,10 @@ suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectMultiTouch
         }
     }
 }
+
+/** Hand-off between the home swipe and the drawer route, so the drawer doesn't animate in twice. */
+object PhoneMotion { @Volatile var handoff = false }
+
+/** Token for an empty place on the phone home. */
+const val GAP = "_gap"
+private object GapSlot

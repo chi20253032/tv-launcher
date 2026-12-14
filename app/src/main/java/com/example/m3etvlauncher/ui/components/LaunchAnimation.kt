@@ -54,7 +54,10 @@ object LaunchAnim {
         val v = root ?: return null
         val r = bounds[pkg] ?: return null
         if (r.width <= 0f || r.height <= 0f) return null
-        return ActivityOptions.makeScaleUpAnimation(v, r.left.toInt(), r.top.toInt(), r.width.toInt(), r.height.toInt()).toBundle()
+        val o = ActivityOptions.makeScaleUpAnimation(v, r.left.toInt(), r.top.toInt(), r.width.toInt(), r.height.toInt())
+        // Android 13+: the app's splash shows its icon, so the icon reads as turning into the app.
+        if (android.os.Build.VERSION.SDK_INT >= 33) o.setSplashScreenStyle(android.window.SplashScreen.SPLASH_SCREEN_STYLE_ICON)
+        return o.toBundle()
     }
 
     fun onLaunched(pkg: String, opts: Bundle?) { lastOptions = opts; lastStartNanos = System.nanoTime(); if (opts != null) lastPkg = pkg }
@@ -106,4 +109,23 @@ fun LaunchMotionIcon(pkg: String, interaction: MutableInteractionSource, size: D
             scaleX = s; scaleY = s
         }) { content() }
     }
+}
+
+/** TV cards: dip when the remote's OK is pressed (springy release), and settle back after returning from the app. */
+@Composable
+fun Modifier.pressAndReturn(pkg: String, source: MutableInteractionSource): Modifier {
+    val pressed by source.collectIsPressedAsState()
+    val press = remember { Animatable(0f) }
+    LaunchedEffect(pressed) {
+        press.animateTo(if (pressed) 1f else 0f,
+            if (pressed) spring(stiffness = Spring.StiffnessHigh) else spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium))
+    }
+    val settle = remember { Animatable(1f) }
+    val tick = LaunchAnim.returnTick.intValue
+    LaunchedEffect(tick) {
+        if (tick == 0 || LaunchAnim.returnedPkg != pkg) return@LaunchedEffect
+        settle.snapTo(0.85f)
+        settle.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow))
+    }
+    return this.graphicsLayer { val s = (1f - 0.07f * press.value) * settle.value; scaleX = s; scaleY = s }
 }

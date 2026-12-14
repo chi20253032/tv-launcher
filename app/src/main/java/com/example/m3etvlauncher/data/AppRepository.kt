@@ -31,7 +31,7 @@ data class AppEntry(
 class AppRepository(private val context: Context) {
     private val pm = context.packageManager
 
-    suspend fun loadApps(iconPack: String = ""): List<AppEntry> = withContext(Dispatchers.IO) {
+    suspend fun loadApps(iconPack: String = "", themed: Boolean = true): List<AppEntry> = withContext(Dispatchers.IO) { kotlinx.coroutines.coroutineScope {
         val pack = iconPack.takeIf { it.isNotBlank() }?.let { com.example.m3etvlauncher.core.IconPacks.load(context, it) }
         val leanback = pm.queryIntentActivities(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0
@@ -40,25 +40,29 @@ class AppRepository(private val context: Context) {
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0
         )
         val tvPkgs = leanback.map { it.activityInfo.packageName }.toSet()
+        // Apps load in parallel (icons are the slow part), and each icon is loaded once.
         (leanback + normal)
             .distinctBy { it.activityInfo.packageName }
             .filter { it.activityInfo.packageName != context.packageName }
-            .map { ri ->
+            .map { ri -> kotlinx.coroutines.async {
                 val ai = ri.activityInfo
+                val raw = ri.loadIcon(pm)
+                val adaptive = raw as? android.graphics.drawable.AdaptiveIconDrawable
                 val banner: Drawable? = ai.loadBanner(pm) ?: ai.applicationInfo.loadBanner(pm)
                 AppEntry(
                     packageName = ai.packageName,
                     label = ri.loadLabel(pm).toString(),
                     banner = banner?.toImage(320, 180),
-                    icon = (pack?.icon(android.content.ComponentName(ai.packageName, ai.name)) ?: ri.loadIcon(pm)).toImage(192, 192),
+                    icon = (pack?.icon(android.content.ComponentName(ai.packageName, ai.name)) ?: raw).toImage(192, 192),
                     isTvApp = ai.packageName in tvPkgs,
-                    fg = runCatching { (ri.loadIcon(pm) as? android.graphics.drawable.AdaptiveIconDrawable)?.foreground?.toImage(96, 96) }.getOrNull(),
-                    mono = if (android.os.Build.VERSION.SDK_INT >= 33)
-                        runCatching { (ri.loadIcon(pm) as? android.graphics.drawable.AdaptiveIconDrawable)?.monochrome?.toImage(192, 192) }.getOrNull() else null,
+                    fg = runCatching { adaptive?.foreground?.toImage(64, 64) }.getOrNull(),
+                    mono = if (themed && android.os.Build.VERSION.SDK_INT >= 33)
+                        runCatching { adaptive?.monochrome?.toImage(192, 192) }.getOrNull() else null,
                 )
-            }
+            } }
+            .let { kotlinx.coroutines.awaitAll(*it.toTypedArray()) }
             .sortedBy { it.label.lowercase() }
-    }
+    } }
 
     fun launchIntent(pkg: String): Intent? =
         pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)

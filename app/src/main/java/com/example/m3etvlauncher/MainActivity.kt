@@ -8,6 +8,8 @@ import android.speech.RecognizerIntent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -162,7 +164,13 @@ class MainActivity : ComponentActivity() {
                   com.example.m3etvlauncher.ui.phone.LocalPhoneUi provides phone,
                   com.example.m3etvlauncher.ui.phone.LocalThemedIcons provides ui.prefs.themedIcons,
               ) {
-                BackHandler { vm.back() }   // on Home this is a no-op: a launcher never exits
+                // Predictive back: the page shrinks and rounds with the gesture, then goes back.
+                var backProgress by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+                androidx.activity.compose.PredictiveBackHandler(enabled = route != Route.Home) { events ->
+                    try { events.collect { backProgress = it.progress }; backProgress = 0f; vm.back() }
+                    catch (e: kotlin.coroutines.cancellation.CancellationException) { backProgress = 0f; throw e }
+                }
+                BackHandler(enabled = route == Route.Home) { vm.back() }   // on Home this is a no-op: a launcher never exits
                 val hdmi by com.example.m3etvlauncher.core.HdmiWatcher.prompt.collectAsStateWithLifecycle()
                 hdmi?.takeIf { ui.prefs.hdmiPrompt }?.let { h ->
                     val close = { com.example.m3etvlauncher.core.HdmiWatcher.prompt.value = null }
@@ -173,10 +181,28 @@ class MainActivity : ComponentActivity() {
                         dismissButton = { androidx.compose.material3.TextButton(onClick = close) { androidx.compose.material3.Text("今はしない") } })
                 }
                 AnimatedContent(
+                    modifier = androidx.compose.ui.Modifier.graphicsLayer {
+                        val s = 1f - 0.1f * backProgress
+                        scaleX = s; scaleY = s
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape((32 * backProgress).dp); clip = backProgress > 0f
+                    },
                     targetState = route,
                     transitionSpec = {
-                        if (ui.prefs.calmMotion) fadeIn(androidx.compose.animation.core.tween(120)) togetherWith fadeOut(androidx.compose.animation.core.tween(80))
-                        else (fadeIn() + scaleIn(initialScale = 0.97f)) togetherWith fadeOut()
+                        if (com.example.m3etvlauncher.ui.phone.PhoneMotion.handoff) {
+                            com.example.m3etvlauncher.ui.phone.PhoneMotion.handoff = false
+                            lastDepth = vm.stack.size
+                            androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                        }
+                        else if (ui.prefs.calmMotion) fadeIn(androidx.compose.animation.core.tween(120)) togetherWith fadeOut(androidx.compose.animation.core.tween(80))
+                        else {
+                            // M3E shared axis: forward slides in from the right with an expressive spring, back the other way.
+                            val forward = vm.stack.size >= lastDepth.also { lastDepth = vm.stack.size }
+                            val dir = if (forward) 1 else -1
+                            val spatial = androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 0.8f, stiffness = 380f)
+                            val fx = androidx.compose.animation.core.spring<Float>(stiffness = 1400f)
+                            (androidx.compose.animation.slideInHorizontally(spatial) { it / 5 * dir } + fadeIn(fx) + scaleIn(fx, initialScale = 0.96f)) togetherWith
+                                (androidx.compose.animation.slideOutHorizontally(spatial) { -it / 8 * dir } + fadeOut(fx))
+                        }
                     },
                     label = "route",
                 ) { r ->
@@ -228,6 +254,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private var longFired: String? = null
+    private var lastDepth = 1
 
     /** Color / number remote buttons, while Home is showing. */
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {

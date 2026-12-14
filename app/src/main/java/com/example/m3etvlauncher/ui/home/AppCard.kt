@@ -1,6 +1,7 @@
 package com.example.m3etvlauncher.ui.home
 
 import com.example.m3etvlauncher.ui.components.launchBounds
+import com.example.m3etvlauncher.ui.components.pressAndReturn
 import com.example.m3etvlauncher.ui.components.focusSheen
 import android.view.KeyEvent
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -74,6 +75,7 @@ fun BannerCard(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, modi
         Box(
             modifier
                 .size(240.dp * k, 135.dp * k)
+                .pressAndReturn(app.packageName, source)
                 .focusScale(p, 1.12f, shape, glow = colors.primary)
                 .clip(shape)
                 .focusSheen(p, sheen.value)
@@ -124,6 +126,7 @@ fun IconCard(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, modifi
         Box(
             Modifier
                 .size(112.dp * k)
+                .pressAndReturn(app.packageName, source)
                 .focusScale(p, 1.15f, MorphShape(morph, p))
                 .clip(MorphShape(morph, p))
                 .background(lerp(colors.surfaceContainerHigh, colors.tertiaryContainer, p)),
