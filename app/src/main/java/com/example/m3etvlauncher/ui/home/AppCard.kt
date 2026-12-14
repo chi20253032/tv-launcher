@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher.ui.home
 
+import com.example.m3etvlauncher.ui.components.launchBounds
 import com.example.m3etvlauncher.ui.components.focusSheen
 import android.view.KeyEvent
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -56,7 +57,7 @@ private fun Modifier.menuKey(onMenu: () -> Unit) = onPreviewKeyEvent {
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BannerCard(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, modifier0: Modifier = Modifier, onFocused: () -> Unit = {}) {
-    val modifier = modifier0.then(com.example.m3etvlauncher.ui.components.Modifier_launchBounds(app.packageName))
+    val modifier = modifier0.then(Modifier.launchBounds(app.packageName))
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     androidx.compose.runtime.LaunchedEffect(focused) { if (focused) onFocused() }
@@ -103,7 +104,7 @@ fun BannerCard(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, modi
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun IconCard(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, modifier0: Modifier = Modifier, onFocused: () -> Unit = {}) {
-    val modifier = modifier0.then(com.example.m3etvlauncher.ui.components.Modifier_launchBounds(app.packageName))
+    val modifier = modifier0.then(Modifier.launchBounds(app.packageName))
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     androidx.compose.runtime.LaunchedEffect(focused) { if (focused) onFocused() }
