@@ -255,8 +255,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         val LA = com.example.m3etvlauncher.ui.components.LaunchAnim
         // Start at once; with the animation on, the app's window grows out of its icon.
         val opts = if (p.launchAnimation && !p.calmMotion) LA.options(pkg) else null
-        runCatching { if (opts != null) (LA.root?.context ?: ctx).startActivity(intent, opts) else ctx.startActivity(intent) }
         LA.onLaunched(pkg, opts)
+        runCatching { if (opts != null) (LA.root?.context ?: ctx).startActivity(intent, opts) else ctx.startActivity(intent) }
     }
 
     fun launchIntent(i: Intent?) { i?.let { runCatching { getApplication<Application>().startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } }

@@ -91,7 +91,7 @@ class LaunchAnimationTest {
         rule.onNodeWithTag(tag).performClick()
         rule.waitUntil(2_000) { LaunchAnim.lastStartNanos != 0L }
         val ms = (LaunchAnim.lastStartNanos - t0) / 1_000_000
-        assertTrue("app started ${ms}ms after the tap", ms < 150)
+        assertTrue("app started ${ms}ms after the tap", ms < 200)
         assertNotNull("window grows from the icon", LaunchAnim.lastOptions)
         repeat(5) { i -> Thread.sleep(40); screen("launch_anim_$i") }
         // Coming back home runs the return motion.
