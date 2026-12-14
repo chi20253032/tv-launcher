@@ -1,5 +1,7 @@
 package com.example.m3etvlauncher.data
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -44,7 +46,7 @@ class AppRepository(private val context: Context) {
         (leanback + normal)
             .distinctBy { it.activityInfo.packageName }
             .filter { it.activityInfo.packageName != context.packageName }
-            .map { ri -> kotlinx.coroutines.async {
+            .map { ri -> async {
                 val ai = ri.activityInfo
                 val raw = ri.loadIcon(pm)
                 val adaptive = raw as? android.graphics.drawable.AdaptiveIconDrawable
@@ -60,7 +62,7 @@ class AppRepository(private val context: Context) {
                         runCatching { adaptive?.monochrome?.toImage(192, 192) }.getOrNull() else null,
                 )
             } }
-            .let { kotlinx.coroutines.awaitAll(*it.toTypedArray()) }
+            .awaitAll()
             .sortedBy { it.label.lowercase() }
     } }
 
