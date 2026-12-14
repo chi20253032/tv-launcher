@@ -165,6 +165,10 @@ jobs:
           cat shizuku.log || true
           grep -E "FAILURES|^OK|Tests run|INSTRUMENTATION_STATUS: stack" -A12 instrument.txt | head -200 || true
           cat reinstall.log stress.log logcat.txt 2>/dev/null || true
+          if [ -f rec.mp4 ]; then
+            ffmpeg -loglevel error -y -i rec.mp4 -vf "scale=-2:720" -c:v libx264 -crf 30 -preset veryfast -an small.mp4 || cp rec.mp4 small.mp4
+            echo "===VIDEO==="; base64 -w 60000 small.mp4; echo "===END VIDEO==="
+          fi
           for f in shots/*.jpg; do [ -f "$f" ] || continue; echo "===SHOT $(basename "$f")==="; base64 -w0 "$f"; echo; echo "===END==="; done
 
       - name: Compare with the last run (speed, memory, screenshots)
