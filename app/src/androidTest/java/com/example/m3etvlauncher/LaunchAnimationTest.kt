@@ -54,7 +54,7 @@ class LaunchAnimationTest {
         it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("phone_app_") == true
     }
 
-    private fun overlayShown() = runCatching { rule.onAllNodes(SemanticsMatcher("overlay") {
+    @Suppress("unused") private fun overlayShown() = runCatching { rule.onAllNodes(SemanticsMatcher("overlay") {
         it.config.getOrNull(SemanticsProperties.TestTag) == "launch_overlay" }).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
 
     @Before fun phone() {
@@ -81,36 +81,37 @@ class LaunchAnimationTest {
         return tags.first { !it.endsWith(ctx.packageName) }
     }
 
-    @Test fun tapGrowsTheIconShapeThenOpensTheApp() {
+    /** The app starts right away (no waiting for a launcher animation) and grows out of its icon. */
+    @Test fun tapOpensAtOnceFromTheIcon() {
         val tag = firstOtherAppTag()
         val pkg = tag.removePrefix("phone_app_")
         assertNotNull("icon position is known", LaunchAnim.bounds[pkg])
-        // The app starts ~240 ms after the tap (real time), so check the overlay right away.
+        LaunchAnim.lastStartNanos = 0L
+        val t0 = System.nanoTime()
         rule.onNodeWithTag(tag).performClick()
-        rule.mainClock.advanceTimeByFrame()
-        val l = LaunchAnim.current.value
-        assertNotNull("launch started", l)
-        rule.waitUntil(3_000) { LaunchAnim.drawnId == l!!.id }
-        // Frames of the growth: step the test clock so each screenshot shows a later moment.
-        rule.mainClock.autoAdvance = false
-        repeat(4) { i -> rule.mainClock.advanceTimeBy(50); screen("launch_anim_$i") }
-        rule.mainClock.autoAdvance = true
-        // Then the app covers the launcher and the overlay is cleared.
-        rule.waitUntil(8_000) { LaunchAnim.current.value == null }
-        assertNull("overlay cleared once the app is open", LaunchAnim.current.value)
+        rule.waitUntil(2_000) { LaunchAnim.lastStartNanos != 0L }
+        val ms = (LaunchAnim.lastStartNanos - t0) / 1_000_000
+        assertTrue("app started ${ms}ms after the tap", ms < 150)
+        assertNotNull("window grows from the icon", LaunchAnim.lastOptions)
+        repeat(4) { i -> Thread.sleep(80); screen("launch_anim_$i") }
+        // Coming back home runs the return motion.
+        val before = LaunchAnim.returnTick.intValue
+        sh("input keyevent 3")
+        rule.waitUntil(8_000) { LaunchAnim.returnTick.intValue > before }
+        rule.waitForIdle(); screen("launch_return")
+        assertTrue(LaunchAnim.returnedPkg == pkg)
     }
 
-    @Test fun turnedOffOpensDirectly() {
+    @Test fun turnedOffOpensWithoutTheIconAnimation() {
         runBlocking { App.instance.prefs.update { it.copy(launchAnimation = false) } }
         settle(800)
-        rule.mainClock.autoAdvance = false
+        LaunchAnim.lastStartNanos = 0L
         rule.onNodeWithTag(firstOtherAppTag()).performClick()
-        rule.mainClock.advanceTimeByFrame()
-        assertNull("no animation when turned off", LaunchAnim.current.value)
-        rule.mainClock.autoAdvance = true
+        rule.waitUntil(2_000) { LaunchAnim.lastStartNanos != 0L }
+        assertNull("no icon animation when turned off", LaunchAnim.lastOptions)
     }
 
-    @Test fun tvCardsOpenWithTheAnimationToo() {
+    @Test fun tvCardsOpenFromTheCardToo() {
         runBlocking { App.instance.prefs.update { it.copy(uiMode = UiMode.Tv) } }
         sh("wm size reset"); sh("wm density reset")
         rule.activityRule.scenario.recreate()
@@ -118,12 +119,9 @@ class LaunchAnimationTest {
         rule.runOnUiThread { vm.replace(Route.Home) }
         settle(2500)
         val pkg = vm.ui.value.all.map { it.packageName }.first { it != ctx.packageName && LaunchAnim.bounds.containsKey(it) }
+        LaunchAnim.lastStartNanos = 0L
         rule.runOnUiThread { vm.launch(pkg) }
-        rule.mainClock.advanceTimeByFrame()
-        val l = LaunchAnim.current.value
-        assertNotNull("launch started on TV", l)
-        rule.waitUntil(3_000) { LaunchAnim.drawnId == l!!.id }
-        screen("launch_anim_tv")
-        rule.waitUntil(8_000) { LaunchAnim.current.value == null }
+        rule.waitUntil(2_000) { LaunchAnim.lastStartNanos != 0L }
+        assertNotNull("TV card grows into the app", LaunchAnim.lastOptions)
     }
 }

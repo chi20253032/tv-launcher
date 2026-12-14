@@ -252,21 +252,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         val intent = g.apps.launchIntent(pkg)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return
         val ctx = getApplication<Application>()
         val p = ui.value.prefs
-        val from = com.example.m3etvlauncher.ui.components.LaunchAnim.bounds[pkg]
-        val app = ui.value.all.firstOrNull { it.packageName == pkg }
-        if (!p.launchAnimation || p.calmMotion || from == null || app == null) { runCatching { ctx.startActivity(intent) }; return }
-        // M3E open animation: the icon's shape grows into the screen, then the app fades in over it.
-        val seed = com.example.m3etvlauncher.ui.home.appColors(app, p.appSeeds[pkg]).first()
-        val scheme = com.example.m3etvlauncher.ui.theme.schemeFromSeed(androidx.compose.ui.graphics.Color(seed), p.effectiveThemeMode, p.paletteStyle, p.contrastLevel)
-        val l = com.example.m3etvlauncher.ui.components.LaunchAnim.Launch(pkg, from, app.icon, scheme.primaryContainer)
-        com.example.m3etvlauncher.ui.components.LaunchAnim.current.value = l
-        viewModelScope.launch {
-            kotlinx.coroutines.delay(com.example.m3etvlauncher.ui.components.LaunchAnim.START_APP_MS)
-            val opts = android.app.ActivityOptions.makeCustomAnimation(ctx, android.R.anim.fade_in, android.R.anim.fade_out).toBundle()
-            runCatching { ctx.startActivity(intent, opts) }
-            kotlinx.coroutines.delay(1500)
-            com.example.m3etvlauncher.ui.components.LaunchAnim.current.compareAndSet(l, null)
-        }
+        val LA = com.example.m3etvlauncher.ui.components.LaunchAnim
+        // Start at once; with the animation on, the app's window grows out of its icon.
+        val opts = if (p.launchAnimation && !p.calmMotion) LA.options(pkg) else null
+        runCatching { if (opts != null) (LA.root?.context ?: ctx).startActivity(intent, opts) else ctx.startActivity(intent) }
+        LA.onLaunched(pkg, opts)
     }
 
     fun launchIntent(i: Intent?) { i?.let { runCatching { getApplication<Application>().startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } }

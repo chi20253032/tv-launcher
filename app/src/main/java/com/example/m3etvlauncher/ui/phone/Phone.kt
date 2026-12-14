@@ -86,19 +86,20 @@ val LocalPhoneUi = androidx.compose.runtime.compositionLocalOf { false }
 @Composable
 fun PhoneAppIcon(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, showLabel: Boolean = true,
                  labelColor: androidx.compose.ui.graphics.Color = androidx.compose.ui.graphics.Color.Unspecified, labelShadow: Boolean = false) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Column(
         Modifier.width(76.dp).clip(RoundedCornerShape(16.dp))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(interactionSource = interaction, indication = null, onClick = onClick, onLongClick = onLongClick)
             .padding(vertical = 6.dp)
             .semantics { contentDescription = app.label }
-            .launchBounds(app.packageName)
             .testTag("phone_app_${app.packageName}"),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         // Badge: how many notifications the app has (from the launcher's notification listener).
         val notifs by NotificationService.items.collectAsStateWithLifecycle()
         val count = notifs.count { it.packageName == app.packageName }
-        androidx.compose.material3.BadgedBox(badge = {
+        com.example.m3etvlauncher.ui.components.LaunchMotionIcon(app.packageName, interaction, 52.dp, enabled = true) {
+        androidx.compose.material3.BadgedBox(modifier = Modifier.launchBounds(app.packageName), badge = {
             if (count > 0) androidx.compose.material3.Badge(Modifier.testTag("badge_${app.packageName}")) { Text(if (count > 99) "99+" else "$count") }
         }) {
             val mono = app.mono
@@ -106,6 +107,7 @@ fun PhoneAppIcon(app: AppEntry, onClick: () -> Unit, onLongClick: () -> Unit, sh
                 Modifier.size(52.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center,
             ) { Image(mono, null, Modifier.size(52.dp), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(MaterialTheme.colorScheme.onPrimaryContainer)) }
             else Image(app.icon, null, Modifier.size(52.dp))
+        }
         }
         if (showLabel) Text(
             app.label, style = MaterialTheme.typography.labelMedium.merge(if (labelShadow) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.7f), blurRadius = 6f)) else androidx.compose.ui.text.TextStyle()),
