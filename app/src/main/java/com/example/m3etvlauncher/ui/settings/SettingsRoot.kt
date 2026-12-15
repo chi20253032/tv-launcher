@@ -43,6 +43,10 @@ fun SettingsRootScreen(vm: LauncherViewModel) {
         }
         header("ランチャー")
         item { SettingRow("設定を検索", "項目名で探して開きます", Icons.Rounded.Search) { vm.go(Route.SettingsSearch) } }
+        item {
+            val upd by vm.update.collectAsStateWithLifecycle()
+            upd?.let { r -> SettingRow("新しいバージョン ${r.version} があります", "開いてダウンロード", Icons.Rounded.Dashboard) { vm.checkUpdateNow() } }
+        }
         item { SettingRow("ランチャー設定", "テーマ・標準ランチャー・天気・TMDB・スクリーンセーバー", Icons.Rounded.Dashboard) { vm.go(Route.LauncherSettings) } }
         item { SettingRow("ホームの並び", "行の並べ替えと表示・非表示", Icons.Rounded.ViewAgenda) { vm.go(Route.HomeLayout) } }
         item { SettingRow("プロフィール", icon = Icons.Rounded.Person) { vm.go(Route.Profiles) } }

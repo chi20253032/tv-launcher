@@ -117,6 +117,10 @@ data class HistoryEntry(
 
 @Serializable
 data class Prefs(
+    /** Compile the whole app to machine code (through Shizuku). */
+    val fullCompile: Boolean = true,
+    /** Check GitHub for a newer release. */
+    val updateCheck: Boolean = true,
     /** How strong the motion is (calm / standard / bold). */
     val motionLevel: MotionLevel = MotionLevel.Standard,
     /** Custom names and icons for TV inputs (input id -> name / icon key). */

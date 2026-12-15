@@ -204,6 +204,27 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val _update = MutableStateFlow<com.example.m3etvlauncher.core.UpdateCheck.Release?>(null)
+    val update = _update.asStateFlow()
+    /** Asks GitHub for the latest release; opens it when one is already known to be newer. */
+    fun checkUpdateNow() = viewModelScope.launch {
+        _update.value?.let { r -> launchIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(r.url))); return@launch }
+        val r = com.example.m3etvlauncher.core.UpdateCheck.latest()
+        val mine = runCatching { getApplication<Application>().packageManager.getPackageInfo(getApplication<Application>().packageName, 0).versionName }.getOrNull() ?: "0"
+        _update.value = r?.takeIf { com.example.m3etvlauncher.core.UpdateCheck.isNewer(it.version, mine) }
+        _log.value = if (r == null) "更新を確認できませんでした" else if (_update.value != null) "新しいバージョン ${r.version} があります" else "最新です（$mine）"
+    }
+    init {
+        viewModelScope.launch {
+            delay(30_000)
+            if (prefsRepo.current().updateCheck) {
+                val r = com.example.m3etvlauncher.core.UpdateCheck.latest()
+                val mine = runCatching { getApplication<Application>().packageManager.getPackageInfo(getApplication<Application>().packageName, 0).versionName }.getOrNull() ?: "0"
+                _update.value = r?.takeIf { com.example.m3etvlauncher.core.UpdateCheck.isNewer(it.version, mine) }
+            }
+        }
+    }
+
     fun reload() = viewModelScope.launch {
         val ctx = getApplication<Application>()
         // Cold start: draw the saved list right away; the real one replaces it when ready.

@@ -10,3 +10,14 @@ HSPLandroidx/compose/material3/**->**(**)**
 HSPLandroidx/graphics/shapes/**->**(**)**
 HSPLcoil3/**->**(**)**
 HSPLkotlinx/coroutines/**->**(**)**
+# 4.0: every library the app ships, so the whole app is compiled ahead of time even without Shizuku.
+HSPLandroidx/**->**(**)**
+Landroidx/**;
+HSPLkotlin/**->**(**)**
+Lkotlin/**;
+HSPLkotlinx/**->**(**)**
+HSPLcom/materialkolor/**->**(**)**
+HSPLrikka/**->**(**)**
+HSPLdev/rikka/**->**(**)**
+HSPLokhttp3/**->**(**)**
+HSPLokio/**->**(**)**

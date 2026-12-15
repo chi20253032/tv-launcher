@@ -32,6 +32,8 @@ class App : Application() {
         AppColors.disk = getSharedPreferences("app_colors", MODE_PRIVATE)
         ShizukuManager.init()
         startAutoBackup()
+        CrashLog.install(this)
+        scope.launch { FullCompile.watch(this@App) { prefs.current().fullCompile } }
     }
 
     /** Saves a backup a few seconds after settings settle, when auto backup is on. */

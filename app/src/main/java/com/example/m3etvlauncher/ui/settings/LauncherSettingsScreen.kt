@@ -115,6 +115,34 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
             vm.updatePrefs { it.copy(keepServices = v) }
         } }
 
+        header("速さと更新")
+        item {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val st by androidx.compose.runtime.produceState<String?>(com.example.m3etvlauncher.core.FullCompile.lastStatus, prefs.fullCompile) {
+                value = com.example.m3etvlauncher.core.FullCompile.ensure(ctx, prefs.fullCompile)
+            }
+            SwitchRow("アプリ全体を最適化", "全部を先に機械語にして速く動かします（Shizuku が必要）・今: " + when (st) {
+                "speed", "everything" -> "全体を最適化済み"; null -> "確認できません"; else -> "一部だけ（$st）" }, prefs.fullCompile) { v -> vm.updatePrefs { it.copy(fullCompile = v) } }
+        }
+        item {
+            val upd by vm.update.collectAsStateWithLifecycle()
+            SwitchRow("新しいバージョンを確認", upd?.let { "新しいバージョン ${it.version} があります" } ?: "GitHub の最新リリースを確認します", prefs.updateCheck) { v -> vm.updatePrefs { it.copy(updateCheck = v) } }
+        }
+        item { SettingRow("更新を今すぐ確認", vm.update.collectAsStateWithLifecycle().value?.let { "${it.version} を開く" } ?: "") { vm.checkUpdateNow() } }
+        item {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            var crashes by remember { mutableStateOf(com.example.m3etvlauncher.core.CrashLog.list(ctx)) }
+            var show by remember { mutableStateOf(false) }
+            SettingRow("エラーの記録", if (crashes.isEmpty()) "記録はありません" else "${crashes.size} 件（端末の中だけに保存）") { if (crashes.isNotEmpty()) show = true }
+            if (show) androidx.compose.material3.AlertDialog(onDismissRequest = { show = false },
+                title = { androidx.compose.material3.Text("エラーの記録") },
+                text = { androidx.compose.foundation.lazy.LazyColumn { items(crashes.size) { i -> androidx.compose.material3.Text(crashes[i].readText().take(1500), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 12.dp)) } } },
+                confirmButton = { androidx.compose.material3.TextButton(onClick = {
+                    val text = crashes.joinToString("\n\n---\n\n") { it.readText() }
+                    runCatching { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text), "エラーの記録を共有").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }) { androidx.compose.material3.Text("共有") } },
+                dismissButton = { androidx.compose.material3.TextButton(onClick = { com.example.m3etvlauncher.core.CrashLog.clear(ctx); crashes = emptyList(); show = false }) { androidx.compose.material3.Text("消す") } })
+        }
         header("標準ランチャーの置き換え")
         homes.forEach { h ->
             item(key = h.packageName) {
