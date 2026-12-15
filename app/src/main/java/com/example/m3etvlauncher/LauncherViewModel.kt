@@ -49,7 +49,7 @@ data class HomeUi(
     val prefs: Prefs = Prefs(),
 )
 
-data class NetState(val connected: Boolean = false, val wifi: Boolean = false, val ethernet: Boolean = false)
+typealias NetState = com.example.m3etvlauncher.core.NetState
 
 class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val g = app as App
@@ -91,10 +91,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val watchNext = _watchNext.asStateFlow()
     private val _channels = MutableStateFlow<List<TvChannelRow>>(emptyList())
     val channels = _channels.asStateFlow()
-    private val _weather = MutableStateFlow<Weather?>(null)
-    val weather = _weather.asStateFlow()
-    private val _net = MutableStateFlow(NetState())
-    val net = _net.asStateFlow()
+    /** Weather and network live in their own models. */
+    private val weatherModel = com.example.m3etvlauncher.core.WeatherModel(viewModelScope, prefsRepo, g.weather)
+    val weather = weatherModel.weather
+    private val netModel = com.example.m3etvlauncher.core.NetworkModel(app).also { m -> addCloseable { m.close() } }
+    val net = netModel.state
 
     /** Seed colour taken from the focused app's banner (ThemeSeed.Banner). */
     private val _focusSeed = MutableStateFlow<Color?>(null)
@@ -134,22 +135,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             while (true) { _hour.value = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY); delay(60_000) }
         }
         viewModelScope.launch {
-            prefsRepo.prefs.map { Triple(it.weatherLat, it.weatherLon, it.slowRefresh) }.distinctUntilChanged().collectLatest { (lat, lon, slow) ->
-                delay(1500)   // after the first screen is up
-                while (true) {
-                    _weather.value = runCatching { g.weather.current(lat, lon) }.getOrNull() ?: _weather.value
-                    delay((if (slow) 120 else 30) * 60_000L)
-                }
-            }
-        }
-        viewModelScope.launch {
             // refresh TV rows when Shizuku becomes ready, then periodically
             shizukuState.collectLatest {
                 delay(1200)   // after the first screen is up
                 while (true) { refreshTvContent(); delay(5 * 60_000L) }
             }
         }
-        watchNetwork()
         viewModelScope.launch {
             prefsRepo.prefs.map { it.profile }.distinctUntilChanged().collectLatest { p ->
                 if (!p.kids || (p.dailyLimitMin <= 0 && p.appLimits.isEmpty())) { _kidsUsedMin.value = 0; _blockedApps.value = emptySet(); return@collectLatest }
@@ -234,27 +225,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         refreshRecents()
         _watchNext.value = runCatching { g.tv.watchNext() }.getOrDefault(emptyList())
         _channels.value = runCatching { g.tv.channels() }.getOrDefault(emptyList())
-    }
-
-    private fun watchNetwork() {
-        val cm = getApplication<Application>().getSystemService(ConnectivityManager::class.java)
-        fun update() {
-            val caps = cm.getNetworkCapabilities(cm.activeNetwork)
-            _net.value = NetState(
-                connected = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true,
-                wifi = caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true,
-                ethernet = caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true,
-            )
-        }
-        update()
-        val cb = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) = update()
-            override fun onLost(network: Network) = update()
-            override fun onCapabilitiesChanged(network: Network, c: NetworkCapabilities) = update()
-        }
-        if (runCatching { cm.registerDefaultNetworkCallback(cb) }.isSuccess) {
-            addCloseable { runCatching { cm.unregisterNetworkCallback(cb) } }
-        }
     }
 
     fun refreshHomes() = viewModelScope.launch(Dispatchers.Default) {
