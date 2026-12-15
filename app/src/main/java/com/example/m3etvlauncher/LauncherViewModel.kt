@@ -1,6 +1,5 @@
 package com.example.m3etvlauncher
 
-import com.example.m3etvlauncher.data.scheduledFor
 
 import kotlinx.coroutines.flow.drop
 import android.app.Application
@@ -211,21 +210,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val update get() = updates.release
     fun checkUpdateNow() = updates.checkNow { launchIntent(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(it))) }
     init {
-        // Home modes: follow each profile's schedule, once per change of hour, so a manual switch holds until the next one.
-        viewModelScope.launch {
-            var lastHour = -1
-            while (true) {
-                val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-                if (hour != lastHour) {
-                    lastHour = hour
-                    val pr = prefsRepo.current()
-                    val target = pr.profiles.filter { !it.kids }.scheduledFor(hour)
-                    if (target != null && target.id != pr.currentProfileId && !pr.profile.kids)
-                        prefsRepo.update { it.copy(currentProfileId = target.id) }
-                }
-                delay(60_000)
-            }
-        }
+        com.example.m3etvlauncher.core.HomeModes.follow(viewModelScope, prefsRepo)
         viewModelScope.launch { delay(30_000); if (prefsRepo.current().updateCheck) updates.check() }
     }
 
