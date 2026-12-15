@@ -322,7 +322,7 @@ jobs:
 
   phone:
     # Phones and tablets on a recent Android: the phone home, drawer and motion.
-    if: needs.meta.outputs.full == 'true'
+    if: always() && needs.build.result == 'success' && (needs.meta.outputs.full == 'true' || contains(inputs.only, 'PhoneTest'))
     needs: [meta, build]
     # Not yet a release gate: the Android 15 phone image never gives the test window focus.
     continue-on-error: true
