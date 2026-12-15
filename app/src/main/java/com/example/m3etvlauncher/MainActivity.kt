@@ -165,12 +165,6 @@ class MainActivity : ComponentActivity() {
                   com.example.m3etvlauncher.ui.phone.LocalPhoneUi provides phone,
                   com.example.m3etvlauncher.ui.phone.LocalThemedIcons provides ui.prefs.themedIcons,
               ) {
-                // Predictive back: the page shrinks and rounds with the gesture, then goes back.
-                var backProgress by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-                androidx.activity.compose.PredictiveBackHandler(enabled = route != Route.Home) { events ->
-                    try { events.collect { backProgress = it.progress }; backProgress = 0f; vm.back() }
-                    catch (e: kotlin.coroutines.cancellation.CancellationException) { backProgress = 0f; throw e }
-                }
                 BackHandler(enabled = route == Route.Home) { vm.back() }   // on Home this is a no-op: a launcher never exits
                 val hdmi by com.example.m3etvlauncher.core.HdmiWatcher.prompt.collectAsStateWithLifecycle()
                 hdmi?.takeIf { ui.prefs.hdmiPrompt }?.let { h ->
@@ -181,36 +175,30 @@ class MainActivity : ComponentActivity() {
                         confirmButton = { androidx.compose.material3.TextButton(onClick = { close(); vm.go(Route.LiveTv(h.id, true)) }) { androidx.compose.material3.Text("切り替える") } },
                         dismissButton = { androidx.compose.material3.TextButton(onClick = close) { androidx.compose.material3.Text("今はしない") } })
                 }
-                AnimatedContent(
-                    // Only during a back gesture: a layer over the transparent (wallpaper) window can leave stale frames.
-                    modifier = if (backProgress > 0f) androidx.compose.ui.Modifier.graphicsLayer {
-                        val s = 1f - 0.1f * backProgress
-                        scaleX = s; scaleY = s
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape((32 * backProgress).dp); clip = true
-                    } else androidx.compose.ui.Modifier,
-                    targetState = route,
-                    transitionSpec = {
-                        if (com.example.m3etvlauncher.ui.phone.PhoneMotion.handoff) {
-                            com.example.m3etvlauncher.ui.phone.PhoneMotion.handoff = false
-                            lastDepth = vm.stack.size
-                            androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
-                        }
-                        else if (ui.prefs.calmMotion) fadeIn(androidx.compose.animation.core.tween(120)) togetherWith fadeOut(androidx.compose.animation.core.tween(80))
-                        else {
-                            // M3E shared axis: forward slides in from the right with an expressive spring, back the other way.
-                            val forward = vm.stack.size >= lastDepth.also { lastDepth = vm.stack.size }
-                            val dir = if (forward) 1 else -1
-                            val spatial = com.example.m3etvlauncher.ui.components.Motion.slowSpatial<androidx.compose.ui.unit.IntOffset>()
-                            val fx = com.example.m3etvlauncher.ui.components.Motion.effects<Float>()
-                            (androidx.compose.animation.slideInHorizontally(spatial) { it / 5 * dir } + fadeIn(fx) + scaleIn(fx, initialScale = 0.96f)) togetherWith
-                                (androidx.compose.animation.slideOutHorizontally(spatial) { -it / 8 * dir } + fadeOut(fx))
-                        }
-                    },
-                    label = "route",
-                ) { r ->
+                // Android's Navigation 3 shows the back stack; the stack itself stays in the ViewModel.
+                // M3E shared axis: forward slides in from the right with an expressive spring, back the other way.
+                fun axis(dir: Int): androidx.compose.animation.ContentTransform =
+                    if (com.example.m3etvlauncher.ui.phone.PhoneMotion.handoff) {
+                        com.example.m3etvlauncher.ui.phone.PhoneMotion.handoff = false
+                        androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                    }
+                    else if (ui.prefs.calmMotion) fadeIn(androidx.compose.animation.core.tween(120)) togetherWith fadeOut(androidx.compose.animation.core.tween(80))
+                    else {
+                        val spatial = com.example.m3etvlauncher.ui.components.Motion.slowSpatial<androidx.compose.ui.unit.IntOffset>()
+                        val fx = com.example.m3etvlauncher.ui.components.Motion.effects<Float>()
+                        (androidx.compose.animation.slideInHorizontally(spatial) { it / 5 * dir } + fadeIn(fx) + scaleIn(fx, initialScale = 0.96f)) togetherWith
+                            (androidx.compose.animation.slideOutHorizontally(spatial) { -it / 8 * dir } + fadeOut(fx))
+                    }
+                androidx.navigation3.ui.NavDisplay(
+                    backStack = vm.stack,
+                    onBack = { vm.back() },
+                    transitionSpec = { axis(1) },
+                    popTransitionSpec = { axis(-1) },
+                    predictivePopTransitionSpec = { axis(-1) },
+                    entryProvider = { key -> androidx.navigation3.runtime.NavEntry(key) { r -> run route@{
                     // Kids profile: lock out system areas.
                     val locked = ui.prefs.profile.kids && r !in setOf(Route.Home, Route.Search, Route.Profiles, Route.PowerMenu, Route.AllApps)
-                    if (locked) { LaunchedEffect(r) { vm.home() }; return@AnimatedContent }
+                    if (locked) { LaunchedEffect(r) { vm.home() }; return@route }
                     when (r) {
                         Route.Home -> if (phone) com.example.m3etvlauncher.ui.phone.AdaptiveHome(vm) else HomeScreen(vm, ::startVoice)
                         Route.Onboarding -> OnboardingScreen(vm)
@@ -248,7 +236,8 @@ class MainActivity : ComponentActivity() {
                         Route.QrBackup -> com.example.m3etvlauncher.ui.settings.QrBackupScreen(vm)
                         Route.SettingsSearch -> com.example.m3etvlauncher.ui.settings.SettingsSearchScreen(vm)
                     }
-                }
+                    } } },
+                )
               }
               }
             }
@@ -256,7 +245,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private var longFired: String? = null
-    private var lastDepth = 1
 
     /** Color / number remote buttons, while Home is showing. */
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {

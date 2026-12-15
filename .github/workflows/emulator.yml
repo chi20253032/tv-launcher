@@ -349,8 +349,11 @@ jobs:
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
+            adb wait-for-device; sleep 20; adb shell wm dismiss-keyguard; adb shell input keyevent 82; adb shell settings put global package_verifier_user_consent -1
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
             adb install -r -g app/build/outputs/apk/debug/app-debug.apk || touch tests_failed
             adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || touch tests_failed
+            adb shell cmd package set-home-activity com.example.m3etvlauncher/.MainActivity || true
             adb shell am instrument -w -r -e class com.example.m3etvlauncher.PhoneTest com.example.m3etvlauncher.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1; grep -q "^OK (" instrument.txt || touch tests_failed
       - name: Print results
         if: always()

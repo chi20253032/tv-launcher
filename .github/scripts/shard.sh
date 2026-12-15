@@ -36,9 +36,10 @@ if [ "$S" = "0" ] && [ -z "$ONLY" ]; then
   adb shell dumpsys gfxinfo $PKG reset >/dev/null
   for i in 1 2 3 4 5 6; do adb shell input keyevent 20; sleep 0.4; done
   for i in 1 2 3 4 5 6; do adb shell input keyevent 19; sleep 0.4; done
-  J=$(adb shell dumpsys gfxinfo $PKG | tr -d '\r' | awk '/Janky frames:/{gsub(/[()%]/,"",$4); print $4; exit}')
+  # The emulator draws in software, so "janky" counts every frame; the 90th percentile frame time says more.
+  J=$(adb shell dumpsys gfxinfo $PKG | tr -d '\r' | awk '/90th percentile:/{gsub(/ms/,"",$3); print $3; exit}')
   M=$(adb shell dumpsys meminfo $PKG | tr -d '\r' | awk '/TOTAL PSS:/{print $3; exit} /^ *TOTAL /{print $2; exit}')
-  echo "PERF cold_start_ms=$T pss_kb=$M jank_pct=${J:-0}" | tee perf.txt
+  echo "PERF cold_start_ms=$T pss_kb=$M frame_p90_ms=${J:-0}" | tee perf.txt
   [ -n "$T" ] && [ "$T" -gt 4000 ] && echo "::warning::cold start ${T}ms is over 4000ms"
   [ -n "$M" ] && [ "$M" -gt 350000 ] && echo "::warning::memory ${M}KB is over 350MB"
 fi
