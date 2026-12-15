@@ -285,7 +285,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.row(
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
 ) = item(key = "row_$key") {
     // Each row rises into place with a spatial spring the first time it appears (as the list loads or scrolls).
-    val appear = remember { androidx.compose.animation.core.Animatable(if (com.example.m3etvlauncher.ui.components.LocalCalmMotion.current) 1f else 0f) }
+    val calm = com.example.m3etvlauncher.ui.components.LocalCalmMotion.current
+    val appear = remember { androidx.compose.animation.core.Animatable(if (calm) 1f else 0f) }
     androidx.compose.runtime.LaunchedEffect(Unit) { appear.animateTo(1f, com.example.m3etvlauncher.ui.components.Motion.slowSpatial()) }
     Column(Modifier.graphicsLayer { translationY = (1f - appear.value) * 48.dp.toPx(); alpha = appear.value.coerceIn(0f, 1f) }) {
         Text(
