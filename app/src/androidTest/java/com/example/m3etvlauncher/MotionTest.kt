@@ -142,4 +142,48 @@ class MotionTest {
         settle(1000)
         assertTrue(vm.stack.last() == Route.Settings)
     }
+
+    @Test fun drawerClosesByPullingDown() {
+        rule.runOnUiThread { vm.go(Route.AllApps) }
+        settle(1500)
+        rule.onNodeWithTag("phone_drawer").performTouchInput {
+            down(androidx.compose.ui.geometry.Offset(centerX, height * 0.12f))
+            moveBy(androidx.compose.ui.geometry.Offset(0f, 60f)); moveBy(androidx.compose.ui.geometry.Offset(0f, 300f))
+        }
+        rule.waitForIdle(); screen("motion_drawer_close")
+        rule.onNodeWithTag("phone_drawer").performTouchInput { moveBy(androidx.compose.ui.geometry.Offset(0f, 600f)); up() }
+        settle(1500)
+        assertTrue("back home: ${vm.stack.last()}", vm.stack.last() == Route.Home)
+    }
+
+    @Test fun neighboursMakeRoomWhileDragging() {
+        rule.onNodeWithTag("phone_pages").performTouchInput { longClick(androidx.compose.ui.geometry.Offset(width / 2f, height - 20f)) }
+        settle(1500)
+        rule.onNode(androidx.compose.ui.test.hasText("ホームを編集")).performClick()
+        settle(800)
+        val tags = cellTags(); assertTrue(tags.size >= 2)
+        val second = rule.onNodeWithTag(tags[1]).fetchSemanticsNode().boundsInWindow
+        rule.onNodeWithTag(tags[0]).performTouchInput {
+            down(center); moveBy(androidx.compose.ui.geometry.Offset(30f, 0f)); moveBy(androidx.compose.ui.geometry.Offset(width * 1.55f - 30f, 0f))
+        }
+        settle(800); screen("motion_make_room")
+        val moved = rule.onNodeWithTag(tags[1]).fetchSemanticsNode().boundsInWindow
+        assertTrue("the next app slid aside: ${second.left} -> ${moved.left}", moved.left < second.left - 20f)
+        rule.onNodeWithTag(tags[0]).performTouchInput { up() }
+        settle(800)
+        rule.onNodeWithTag("edit_done").performClick()
+    }
+
+    @Test fun savedAppListIsWrittenForFastStart() {
+        settle(4500)
+        val idx = java.io.File(ctx.cacheDir, "apps_snapshot/index.json")
+        assertTrue("snapshot saved", idx.exists() && idx.length() > 10)
+    }
+
+    @Test fun motionLevelCycles() {
+        runBlocking { App.instance.prefs.update { it.copy(motionLevel = com.example.m3etvlauncher.data.MotionLevel.Bold) } }
+        settle(500)
+        assertTrue(com.example.m3etvlauncher.ui.components.Motion.level == com.example.m3etvlauncher.data.MotionLevel.Bold)
+        runBlocking { App.instance.prefs.update { it.copy(motionLevel = com.example.m3etvlauncher.data.MotionLevel.Standard) } }
+    }
 }
