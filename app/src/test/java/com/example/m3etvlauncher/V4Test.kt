@@ -34,3 +34,12 @@ class ScheduleTest {
         org.junit.Assert.assertNull(listOf(p(-1, -1)).let { it.scheduledFor(2) })
     }
 }
+
+class MigrateTest {
+    @org.junit.Test fun widgetsRowHiddenForUpgraders() {
+        val old = com.example.m3etvlauncher.data.Prefs(homeRows = listOf(com.example.m3etvlauncher.data.RowSetting(com.example.m3etvlauncher.data.HomeRow.Favorites)))
+        val m = com.example.m3etvlauncher.data.migrate(old)
+        org.junit.Assert.assertEquals(com.example.m3etvlauncher.data.SCHEMA, m.schema)
+        org.junit.Assert.assertFalse(m.homeRows.first { it.row == com.example.m3etvlauncher.data.HomeRow.Widgets }.visible)
+    }
+}

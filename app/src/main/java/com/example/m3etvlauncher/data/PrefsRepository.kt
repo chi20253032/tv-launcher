@@ -126,6 +126,8 @@ data class HistoryEntry(
 
 @Serializable
 data class Prefs(
+    /** Saved-settings format; [migrate] brings older saves up to date. */
+    val schema: Int = 0,
     /** Compile the whole app to machine code (through Shizuku). */
     val fullCompile: Boolean = true,
     /** Check GitHub for a newer release. */
@@ -259,19 +261,39 @@ data class Prefs(
     val effectiveTmdbKey: String get() = tmdbKey.ifBlank { com.example.m3etvlauncher.BuildConfig.TMDB_API_KEY }
 }
 
+const val SCHEMA = 4
+
+/** Upgrades settings saved by older versions. */
+fun migrate(p: Prefs): Prefs {
+    var m = p
+    // 4.0: the TV widgets row starts hidden for people who already set up their home.
+    if (m.schema < 4 && m.homeRows.isNotEmpty() && m.homeRows.none { it.row == HomeRow.Widgets })
+        m = m.copy(homeRows = m.homeRows + RowSetting(HomeRow.Widgets, visible = false))
+    return m.copy(schema = SCHEMA)
+}
+
 class PrefsRepository(private val context: Context) {
     private val key = stringPreferencesKey("prefs_json")
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     val prefs: Flow<Prefs> = context.dataStore.data.map { p ->
-        p[key]?.let { runCatching { json.decodeFromString<Prefs>(it) }.getOrNull() } ?: Prefs()
+        read(p[key])
+    }
+
+    /** Never drops the user's settings: an unreadable save is kept aside instead of being overwritten silently. */
+    private fun read(raw: String?): Prefs {
+        if (raw == null) return Prefs(schema = SCHEMA)
+        return runCatching { migrate(json.decodeFromString<Prefs>(raw)) }.getOrElse {
+            runCatching { java.io.File(context.filesDir, "prefs_unreadable.json").writeText(raw) }
+            Prefs(schema = SCHEMA)
+        }
     }
 
     suspend fun current(): Prefs = prefs.first()
 
     suspend fun update(transform: (Prefs) -> Prefs) {
         context.dataStore.edit { p ->
-            val cur = p[key]?.let { runCatching { json.decodeFromString<Prefs>(it) }.getOrNull() } ?: Prefs()
+            val cur = read(p[key])
             p[key] = json.encodeToString(Prefs.serializer(), transform(cur))
         }
     }
