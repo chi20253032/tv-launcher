@@ -82,7 +82,7 @@ fun LaunchMotionIcon(pkg: String, interaction: MutableInteractionSource, size: D
     LaunchedEffect(pressed) {
         // Fast in, springy out: the dip follows the finger, the release bounces.
         press.animateTo(if (pressed) 1f else 0f,
-            if (pressed) spring(stiffness = Spring.StiffnessHigh) else spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium))
+            if (pressed) Motion.fastSpatial() else Motion.bounce())
     }
     val settle = remember { Animatable(1f) }
     val tick = LaunchAnim.returnTick.intValue
@@ -94,7 +94,7 @@ fun LaunchMotionIcon(pkg: String, interaction: MutableInteractionSource, size: D
         val dist = if (me != null && from != null) (me.center - from.center).getDistance() else 0f
         settle.snapTo(if (pkg == opened) 0.7f else 0.9f)
         delay((dist / 8f).toLong().coerceAtMost(160))
-        settle.animateTo(1f, spring(dampingRatio = if (pkg == opened) 0.4f else 0.6f, stiffness = Spring.StiffnessMediumLow))
+        settle.animateTo(1f, if (pkg == opened) Motion.bounce() else Motion.spatial())
     }
     val morph = remember { Morph(MaterialShapes.Circle, MaterialShapes.Cookie9Sided) }
     Box(contentAlignment = Alignment.Center) {
@@ -118,14 +118,14 @@ fun Modifier.pressAndReturn(pkg: String, source: MutableInteractionSource): Modi
     val press = remember { Animatable(0f) }
     LaunchedEffect(pressed) {
         press.animateTo(if (pressed) 1f else 0f,
-            if (pressed) spring(stiffness = Spring.StiffnessHigh) else spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium))
+            if (pressed) Motion.fastSpatial() else Motion.bounce())
     }
     val settle = remember { Animatable(1f) }
     val tick = LaunchAnim.returnTick.intValue
     LaunchedEffect(tick) {
         if (tick == 0 || LaunchAnim.returnedPkg != pkg) return@LaunchedEffect
         settle.snapTo(0.85f)
-        settle.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow))
+        settle.animateTo(1f, Motion.bounce())
     }
     return this.graphicsLayer { val s = (1f - 0.07f * press.value) * settle.value; scaleX = s; scaleY = s }
 }

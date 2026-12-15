@@ -183,7 +183,7 @@ jobs:
         run: |
           pip install -q pillow >/dev/null 2>&1 || true
           python3 .github/scripts/compare.py baseline . || touch tests_failed
-          mkdir -p newbase && cp -r shots perf.txt newbase/ 2>/dev/null || true
+          mkdir -p newbase && cp -r shots perf.txt history.txt newbase/ 2>/dev/null || true
       - name: Save baseline
         if: success() && github.ref_name == 'main'
         uses: actions/cache/save@v4

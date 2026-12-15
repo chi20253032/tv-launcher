@@ -56,9 +56,9 @@ import kotlinx.coroutines.launch
 fun FolderPopup(vm: LauncherViewModel, folder: AppFolder, apps: List<AppEntry>, from: Rect?, onClosed: () -> Unit) {
     val p = remember(folder.id) { Animatable(0f) }
     val scope = rememberCoroutineScope()
-    val spatial = spring<Float>(dampingRatio = 0.78f, stiffness = 420f)
+    val spatial = com.example.m3etvlauncher.ui.components.Motion.spatial<Float>()
     LaunchedEffect(folder.id) { p.animateTo(1f, spatial) }
-    fun close(then: () -> Unit = {}) = scope.launch { p.animateTo(0f, spring(dampingRatio = 1f, stiffness = 900f)); onClosed(); then() }
+    fun close(then: () -> Unit = {}) = scope.launch { p.animateTo(0f, com.example.m3etvlauncher.ui.components.Motion.fastSpatial()); onClosed(); then() }
     BackHandler { close() }
     val morph = remember { Morph(MaterialShapes.Cookie9Sided, RoundedPolygon.rectangle(rounding = CornerRounding(0.12f)).normalized()) }
     BoxWithConstraints(Modifier.fillMaxSize().testTag("folder_popup")) {

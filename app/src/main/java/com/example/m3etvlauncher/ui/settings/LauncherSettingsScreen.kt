@@ -60,6 +60,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
     var styleDialog by remember { mutableStateOf(false) }
     var paletteDialog by remember { mutableStateOf(false) }
     var gestureDialog by remember { mutableStateOf<String?>(null) }
+    var menuItemsDialog by remember { mutableStateOf(false) }
     var iconPackDialog by remember { mutableStateOf(false) }
     var tintDialog by remember { mutableStateOf(false) }
     var contrastDialog by remember { mutableStateOf(false) }
@@ -136,6 +137,11 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         item { SettingRow("配色のスタイル", prefs.paletteStyle.label + " ・ 1 色から画面全体の色を作る方法") { paletteDialog = true } }
         item { SettingRow("コントラスト", prefs.contrastLevel.label + " ・ 文字と背景の差") { contrastDialog = true } }
         item { SettingRow("明るさ", prefs.themeMode.label) { modeDialog = true } }
+        item { SettingRow("動きの強さ", prefs.motionLevel.label + " ・ 画面の切り替えやアイコンの弾み方") {
+            val next = com.example.m3etvlauncher.data.MotionLevel.entries.let { it[(prefs.motionLevel.ordinal + 1) % it.size] }
+            vm.updatePrefs { it.copy(motionLevel = next) }
+        } }
+        item { SettingRow("長押しメニューの項目", if (prefs.menuHidden.isEmpty()) "すべて表示" else "${prefs.menuHidden.size} 個を非表示") { menuItemsDialog = true } }
         item { SwitchRow("アプリを開くアニメーション", "アイコンの形が広がってアプリが開きます", prefs.launchAnimation) { v -> vm.updatePrefs { it.copy(launchAnimation = v) } } }
         if (isPhone) {
             header("スマホのホーム")
@@ -260,6 +266,17 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         ChoiceDialog("アイコンパック", packs, packs.firstOrNull { it.first == prefs.iconPack }, { it.second },
             { pk -> vm.updatePrefs { it.copy(iconPack = pk.first) } }, { iconPackDialog = false })
     }
+    if (menuItemsDialog) androidx.compose.material3.AlertDialog(onDismissRequest = { menuItemsDialog = false },
+        title = { androidx.compose.material3.Text("長押しメニューに出す項目") },
+        text = {
+            androidx.compose.foundation.lazy.LazyColumn {
+                items(com.example.m3etvlauncher.ui.home.MENU_ITEMS.size) { i ->
+                    val k = com.example.m3etvlauncher.ui.home.MENU_ITEMS[i]
+                    SwitchRow(k, checked = k !in prefs.menuHidden) { on -> vm.updatePrefs { it.copy(menuHidden = if (on) it.menuHidden - k else it.menuHidden + k) } }
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { menuItemsDialog = false }) { androidx.compose.material3.Text("閉じる") } })
     gestureDialog?.let { k ->
         ChoiceDialog("ジェスチャーの動作", com.example.m3etvlauncher.data.KeyAction.entries.filter { it != com.example.m3etvlauncher.data.KeyAction.App },
             prefs.gesture(k).action, { it.label },

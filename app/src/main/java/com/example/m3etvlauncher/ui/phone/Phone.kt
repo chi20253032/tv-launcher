@@ -62,6 +62,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
@@ -163,10 +164,13 @@ fun PhoneHome(vm: LauncherViewModel) {
     var editing by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val pull = remember { androidx.compose.animation.core.Animatable(0f) }
+    val pullDown = remember { androidx.compose.animation.core.Animatable(0f) }
     val screenH = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp.toPx() }
     var openFolder by remember { mutableStateOf<com.example.m3etvlauncher.data.AppFolder?>(null) }
     var dragPkg by remember { mutableStateOf<String?>(null) }
     var dragOff by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    var dragFrom by remember { mutableStateOf(-1) }
+    var hover by remember { mutableStateOf(-1) }
     // Home slots: favorites in order, with "_gap" tokens for empty places (free placement). null = empty slot.
     val slots: List<AppEntry?> = (if (p.profile.favorites.isEmpty()) everyApp.map { it.packageName } else p.profile.favorites)
         .mapNotNull { t -> if (t.startsWith(GAP)) GapSlot else everyApp.firstOrNull { it.packageName == t }?.takeIf { a -> dock.none { it.packageName == a.packageName } } }
@@ -190,17 +194,25 @@ fun PhoneHome(vm: LauncherViewModel) {
             .pointerInput(p.phoneGestures, p.phoneSwipeDownNotifications) {
                 var total = 0f
                 val follow = p.gesture("swipe_up").action == com.example.m3etvlauncher.data.KeyAction.AllApps && !editing
+                val followDown = p.gesture("swipe_down").action == com.example.m3etvlauncher.data.KeyAction.Notifications && !editing
                 detectVerticalDragGestures(onDragStart = { total = 0f }, onDragCancel = { scope.launch { pull.animateTo(0f, spring(stiffness = 600f)) } }, onDragEnd = {
                     if (follow && total < 0f) scope.launch {
                         // Past a third of the screen (or a flick), the drawer springs open; otherwise it drops back.
                         if (pull.value > screenH * 0.25f) {
-                            pull.animateTo(screenH, spring(dampingRatio = 0.85f, stiffness = 500f))
+                            pull.animateTo(screenH, com.example.m3etvlauncher.ui.components.Motion.spatial())
                             PhoneMotion.handoff = true; vm.go(Route.AllApps); pull.snapTo(0f)
-                        } else pull.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f))
+                        } else pull.animateTo(0f, com.example.m3etvlauncher.ui.components.Motion.bounce())
+                    }
+                    else if (followDown && total > 0f) scope.launch {
+                        if (pullDown.value > screenH * 0.25f) {
+                            pullDown.animateTo(screenH, com.example.m3etvlauncher.ui.components.Motion.spatial())
+                            PhoneMotion.handoff = true; vm.go(Route.Notifications); pullDown.snapTo(0f)
+                        } else pullDown.animateTo(0f, com.example.m3etvlauncher.ui.components.Motion.bounce())
                     }
                     else if (total < -120f) vm.runKeyAction(p.gesture("swipe_up"))
                     else if (total > 120f) vm.runKeyAction(p.gesture("swipe_down"))
-                }) { _, dy -> total += dy; if (follow && total < 0f) scope.launch { pull.snapTo((-total).coerceAtMost(screenH)) } }
+                }) { _, dy -> total += dy; if (follow && total < 0f) scope.launch { pull.snapTo((-total).coerceAtMost(screenH)) }
+                    if (followDown && total > 0f) scope.launch { pullDown.snapTo(total.coerceAtMost(screenH)) } }
             }
             .pointerInput(p.phoneGestures, p.phoneDoubleTapSleep, p.profile.kids) {
                 detectTapGestures(onDoubleTap = { vm.runKeyAction(p.gesture("double_tap")) },
@@ -296,7 +308,20 @@ fun PhoneHome(vm: LauncherViewModel) {
                                             .border(1.dp, onWall.copy(alpha = 0.18f), RoundedCornerShape(18.dp)) else Modifier))
                                       } else {
                                         val dragging = dragPkg == a.packageName
-                                        Box(Modifier.weight(1f)
+                                        // While another app is dragged over this row of slots, slide aside to make room.
+                                        val gi = pageStart + r * cols + c
+                                        val shift = when {
+                                            dragPkg == null || dragging || hover < 0 || dragFrom < 0 || slots.getOrNull(hover) == null -> 0
+                                            dragFrom < hover && gi in (dragFrom + 1)..hover -> -1
+                                            dragFrom > hover && gi in hover until dragFrom -> 1
+                                            else -> 0
+                                        }
+                                        val tgt = gi + shift
+                                        val aside by androidx.compose.animation.core.animateIntOffsetAsState(
+                                            if (shift == 0) androidx.compose.ui.unit.IntOffset.Zero
+                                            else androidx.compose.ui.unit.IntOffset((((tgt - pageStart) % cols - c) * cellW).toInt(), (((tgt - pageStart) / cols - r) * cellH).toInt()),
+                                            com.example.m3etvlauncher.ui.components.Motion.spatial(), label = "aside")
+                                        Box(Modifier.weight(1f).offset { aside }
                                             .then(if (dragging) Modifier.zIndex(10f).offset { androidx.compose.ui.unit.IntOffset(dragOff.x.toInt(), dragOff.y.toInt()) } else Modifier)
                                             .then(if (editing) Modifier.graphicsLayer {
                                                     // Lifted while dragging: bigger, with a shadow; the rest sway slightly.
@@ -305,8 +330,8 @@ fun PhoneHome(vm: LauncherViewModel) {
                                                     shadowElevation = if (dragging) 24f else 0f
                                                 }
                                                 .pointerInput(a.packageName, slots) {
-                                                    detectDragGestures(onDragStart = { dragPkg = a.packageName; dragOff = androidx.compose.ui.geometry.Offset.Zero },
-                                                        onDragCancel = { dragPkg = null },
+                                                    detectDragGestures(onDragStart = { dragPkg = a.packageName; dragOff = androidx.compose.ui.geometry.Offset.Zero; dragFrom = pageStart + r * cols + c; hover = -1 },
+                                                        onDragCancel = { dragPkg = null; hover = -1 },
                                                         onDragEnd = {
                                                             val from = pageStart + r * cols + c
                                                             val dc = dragOff.x / cellW; val dr = dragOff.y / cellH
@@ -330,8 +355,14 @@ fun PhoneHome(vm: LauncherViewModel) {
                                                                     }
                                                                 }
                                                             }
-                                                            dragPkg = null
-                                                        }) { ch, d -> ch.consume(); dragOff += d }
+                                                            dragPkg = null; hover = -1
+                                                        }) { ch, d ->
+                                                            ch.consume(); dragOff += d
+                                                            val dc = dragOff.x / cellW; val dr = dragOff.y / cellH
+                                                            val near = kotlin.math.abs(dc - kotlin.math.round(dc)) < 0.28f && kotlin.math.abs(dr - kotlin.math.round(dr)) < 0.28f
+                                                            // Over the middle of an app = folder (no shuffling); between apps = make room.
+                                                            hover = if (near) -1 else pageStart + (r + kotlin.math.round(dr).toInt()).coerceAtLeast(0) * cols + (c + kotlin.math.round(dc).toInt()).coerceIn(0, cols - 1)
+                                                        }
                                                 } else Modifier)
                                             .testTag("cell_${a.packageName}"), contentAlignment = Alignment.Center) {
                                             PhoneAppIcon(a, { if (!editing) vm.launch(a.packageName) }, { if (editing) Unit else menuFor = a }, labelColor = onWall, labelShadow = wallpaper)
@@ -366,9 +397,13 @@ fun PhoneHome(vm: LauncherViewModel) {
             }
         }
     }
+    // The notification list comes down from the top with the finger.
+    if (pullDown.value > 0f) Box(Modifier.fillMaxSize().graphicsLayer { translationY = pullDown.value - screenH; alpha = (pullDown.value / (screenH * 0.3f)).coerceIn(0f, 1f) }.testTag("notif_peek")) {
+        com.example.m3etvlauncher.ui.screens.NotificationsScreen(vm)
+    }
     // The drawer rides up under the finger while swiping.
     if (pull.value > 0f) Box(Modifier.fillMaxSize().graphicsLayer { translationY = screenH - pull.value; alpha = (pull.value / (screenH * 0.3f)).coerceIn(0f, 1f) }.testTag("drawer_peek")) {
-        PhoneDrawer(vm)
+        PhoneDrawer(vm, closable = false)
     }
     openFolder?.let { f ->
         val members = f.apps.mapNotNull { pkg -> ui.all.firstOrNull { it.packageName == pkg } }
@@ -456,7 +491,7 @@ private fun WidgetView(w: com.example.m3etvlauncher.data.PhoneWidget, onLongPres
 
 /** Phone app drawer: search box, apps grouped under their first letter. */
 @Composable
-fun PhoneDrawer(vm: LauncherViewModel) {
+fun PhoneDrawer(vm: LauncherViewModel, closable: Boolean = true) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     var q by remember { mutableStateOf("") }
     var menuFor by remember { mutableStateOf<AppEntry?>(null) }
@@ -469,7 +504,34 @@ fun PhoneDrawer(vm: LauncherViewModel) {
     val work = remember { workApps(ctx) }
     var tab by remember { mutableStateOf(0) }
     val groups = remember(apps) { apps.groupBy { drawerSection(it.label) } }
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerLowest).systemBarsPadding().imePadding().testTag("phone_drawer")) {
+    // Pull down from the top of the list: the drawer follows the finger and closes past a quarter of the screen.
+    var drop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val dScope = androidx.compose.runtime.rememberCoroutineScope()
+    val dH = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp.toPx() }
+    fun release(vy: Float) = dScope.launch {
+        if (drop > dH * 0.25f || vy > 2500f) {
+            androidx.compose.animation.core.animate(drop, dH, animationSpec = com.example.m3etvlauncher.ui.components.Motion.spatial()) { v, _ -> drop = v }
+            PhoneMotion.handoff = true; vm.back()
+        } else androidx.compose.animation.core.animate(drop, 0f, animationSpec = com.example.m3etvlauncher.ui.components.Motion.bounce()) { v, _ -> drop = v }
+    }
+    val pullClose = remember(closable) { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+        override fun onPreScroll(available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+            if (!closable || drop <= 0f || available.y >= 0f) return androidx.compose.ui.geometry.Offset.Zero
+            val c = maxOf(available.y, -drop); drop += c; return androidx.compose.ui.geometry.Offset(0f, c)
+        }
+        override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+            if (!closable || available.y <= 0f || source != androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) return androidx.compose.ui.geometry.Offset.Zero
+            drop += available.y; return androidx.compose.ui.geometry.Offset(0f, available.y)
+        }
+        override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+            if (drop <= 0f) return androidx.compose.ui.unit.Velocity.Zero
+            release(available.y); return available
+        }
+    } }
+    Column(Modifier.fillMaxSize().graphicsLayer { translationY = drop; alpha = 1f - (drop / dH).coerceIn(0f, 0.6f) }
+        .nestedScroll(pullClose)
+        .pointerInput(closable) { if (closable) detectVerticalDragGestures(onDragEnd = { if (drop > 0f) release(0f) }) { ch, dy -> if (dy > 0f || drop > 0f) { ch.consume(); drop = (drop + dy).coerceAtLeast(0f) } } }
+        .background(MaterialTheme.colorScheme.surfaceContainerLowest).systemBarsPadding().imePadding().testTag("phone_drawer")) {
         OutlinedTextField(q, { q = it }, singleLine = true, label = { Text("アプリを検索") }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
             shape = CircleShape, modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("apps_filter"),
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Go),

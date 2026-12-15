@@ -117,6 +117,13 @@ data class HistoryEntry(
 
 @Serializable
 data class Prefs(
+    /** How strong the motion is (calm / standard / bold). */
+    val motionLevel: MotionLevel = MotionLevel.Standard,
+    /** Custom names and icons for TV inputs (input id -> name / icon key). */
+    val inputNames: Map<String, String> = emptyMap(),
+    val inputIcons: Map<String, String> = emptyMap(),
+    /** Long-press menu entries the user turned off (by label). */
+    val menuHidden: Set<String> = emptySet(),
     /** M3E app open animation (the icon grows into the app). */
     val launchAnimation: Boolean = true,
     /** Offer to switch to an HDMI input when a device connects. */
@@ -207,7 +214,7 @@ data class Prefs(
     val effectiveThemeMode: ThemeMode get() = themeMode.atHour(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))
     val noBlur: Boolean get() = ecoMode && ecoBlur
     val noVideo: Boolean get() = ecoMode && ecoVideo
-    val calmMotion: Boolean get() = ecoMode && ecoMotion
+    val calmMotion: Boolean get() = (ecoMode && ecoMotion) || motionLevel == MotionLevel.Calm
     val slowRefresh: Boolean get() = ecoMode && ecoRefresh
 
     /** True when [hour] falls in the kids bedtime window (which may wrap past midnight). */
@@ -303,3 +310,5 @@ class PrefsRepository(private val context: Context) {
 
     suspend fun addHistory(e: HistoryEntry) = update { it.copy(history = (listOf(e) + it.history).take(100)) }
 }
+
+enum class MotionLevel(val label: String) { Calm("控えめ"), Standard("標準"), Bold("はっきり") }

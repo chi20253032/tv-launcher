@@ -161,6 +161,7 @@ class MainActivity : ComponentActivity() {
               }
               androidx.compose.runtime.CompositionLocalProvider(
                   com.example.m3etvlauncher.ui.components.LocalCalmMotion provides ui.prefs.calmMotion,
+                  com.example.m3etvlauncher.ui.components.LocalMotionLevel provides ui.prefs.motionLevel.also { com.example.m3etvlauncher.ui.components.Motion.level = if (ui.prefs.calmMotion) com.example.m3etvlauncher.data.MotionLevel.Calm else it },
                   com.example.m3etvlauncher.ui.phone.LocalPhoneUi provides phone,
                   com.example.m3etvlauncher.ui.phone.LocalThemedIcons provides ui.prefs.themedIcons,
               ) {
@@ -175,7 +176,7 @@ class MainActivity : ComponentActivity() {
                 hdmi?.takeIf { ui.prefs.hdmiPrompt }?.let { h ->
                     val close = { com.example.m3etvlauncher.core.HdmiWatcher.prompt.value = null }
                     androidx.compose.material3.AlertDialog(onDismissRequest = close,
-                        title = { androidx.compose.material3.Text("${h.label} がつながりました") },
+                        title = { androidx.compose.material3.Text("${ui.prefs.inputNames[h.id] ?: h.label} がつながりました") },
                         text = { androidx.compose.material3.Text("この入力に切り替えますか？") },
                         confirmButton = { androidx.compose.material3.TextButton(onClick = { close(); vm.go(Route.LiveTv(h.id, true)) }) { androidx.compose.material3.Text("切り替える") } },
                         dismissButton = { androidx.compose.material3.TextButton(onClick = close) { androidx.compose.material3.Text("今はしない") } })
@@ -199,8 +200,8 @@ class MainActivity : ComponentActivity() {
                             // M3E shared axis: forward slides in from the right with an expressive spring, back the other way.
                             val forward = vm.stack.size >= lastDepth.also { lastDepth = vm.stack.size }
                             val dir = if (forward) 1 else -1
-                            val spatial = androidx.compose.animation.core.spring<androidx.compose.ui.unit.IntOffset>(dampingRatio = 0.8f, stiffness = 380f)
-                            val fx = androidx.compose.animation.core.spring<Float>(stiffness = 1400f)
+                            val spatial = com.example.m3etvlauncher.ui.components.Motion.slowSpatial<androidx.compose.ui.unit.IntOffset>()
+                            val fx = com.example.m3etvlauncher.ui.components.Motion.effects<Float>()
                             (androidx.compose.animation.slideInHorizontally(spatial) { it / 5 * dir } + fadeIn(fx) + scaleIn(fx, initialScale = 0.96f)) togetherWith
                                 (androidx.compose.animation.slideOutHorizontally(spatial) { -it / 8 * dir } + fadeOut(fx))
                         }

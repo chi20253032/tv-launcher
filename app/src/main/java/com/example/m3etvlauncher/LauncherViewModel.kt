@@ -134,6 +134,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             prefsRepo.prefs.map { Triple(it.weatherLat, it.weatherLon, it.slowRefresh) }.distinctUntilChanged().collectLatest { (lat, lon, slow) ->
+                delay(1500)   // after the first screen is up
                 while (true) {
                     _weather.value = runCatching { g.weather.current(lat, lon) }.getOrNull() ?: _weather.value
                     delay((if (slow) 120 else 30) * 60_000L)
@@ -143,6 +144,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             // refresh TV rows when Shizuku becomes ready, then periodically
             shizukuState.collectLatest {
+                delay(1200)   // after the first screen is up
                 while (true) { refreshTvContent(); delay(5 * 60_000L) }
             }
         }
@@ -203,7 +205,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun reload() = viewModelScope.launch {
+        val ctx = getApplication<Application>()
+        // Cold start: draw the saved list right away; the real one replaces it when ready.
+        if (apps.value == null) com.example.m3etvlauncher.data.AppSnapshot.load(ctx)?.let { if (apps.value == null) apps.value = it }
         apps.value = prefsRepo.current().let { g.apps.loadApps(it.iconPack, it.themedIcons) }
+        apps.value?.let { list -> launch(Dispatchers.IO) { kotlinx.coroutines.delay(3000); com.example.m3etvlauncher.data.AppSnapshot.save(ctx, list) } }
         // Colors are worked out after the first screen is up, off the main thread.
         apps.value?.let { list -> launch(Dispatchers.Default) { kotlinx.coroutines.delay(1500); com.example.m3etvlauncher.ui.home.prewarmColors(list) } }
         refreshHomes()

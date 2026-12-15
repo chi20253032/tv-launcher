@@ -70,6 +70,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.focus.FocusRequester
@@ -283,7 +284,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.row(
     key: String,
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
 ) = item(key = "row_$key") {
-    Column {
+    // Each row rises into place with a spatial spring the first time it appears (as the list loads or scrolls).
+    val appear = remember { androidx.compose.animation.core.Animatable(if (com.example.m3etvlauncher.ui.components.LocalCalmMotion.current) 1f else 0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { appear.animateTo(1f, com.example.m3etvlauncher.ui.components.Motion.slowSpatial()) }
+    Column(Modifier.graphicsLayer { translationY = (1f - appear.value) * 48.dp.toPx(); alpha = appear.value.coerceIn(0f, 1f) }) {
         Text(
             title, style = MaterialTheme.typography.titleLarge,
             // Row titles lean toward the accent, so they follow the focused app's color.
@@ -364,9 +368,12 @@ fun AppMenu(vm: LauncherViewModel, app: AppEntry, isFav: Boolean, kids: Boolean,
                 add(MenuAction("アプリ情報", Icons.Rounded.Info) { vm.go(Route.AppInfo(app.packageName)) })
                 add(MenuAction("アンインストール", Icons.Rounded.Delete) { vm.go(Route.AppInfo(app.packageName)) })
             }
-        },
+        }.filter { a -> a.label == "開く" || ui.prefs.menuHidden.none { h -> h in a.label } },
     )
 }
+
+/** Long-press menu entries the user can turn off (matched by part of the label). */
+val MENU_ITEMS = listOf("お気に入り", "移動", "ドック", "フォルダ", "このアプリの色", "非表示", "強制停止", "キャッシュ削除", "凍結", "アプリ情報", "アンインストール")
 
 @Composable
 private fun TopBar(vm: LauncherViewModel, onVoice: () -> Unit) {

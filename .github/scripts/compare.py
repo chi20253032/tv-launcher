@@ -25,6 +25,22 @@ for key, floor in (('cold_start_ms', 400), ('pss_kb', 25000)):
             print(f"::error::{key} got worse by more than 10%: {old[key]} -> {new[key]}")
             fail = True
 
+# History: keep every run's numbers and show the trend in the job summary.
+hist_path = os.path.join(base, 'history.txt')
+hist = open(hist_path).read().splitlines() if os.path.exists(hist_path) else []
+if new:
+    hist.append(f"{os.environ.get('GITHUB_SHA', '')[:7]} {new.get('cold_start_ms', 0)} {new.get('pss_kb', 0)}")
+    hist = hist[-30:]
+    os.makedirs(cur, exist_ok=True)
+    open(os.path.join(cur, 'history.txt'), 'w').write("\n".join(hist) + "\n")
+    summary = os.environ.get('GITHUB_STEP_SUMMARY')
+    if summary:
+        with open(summary, 'a') as f:
+            f.write("### 起動時間とメモリの推移\n\n| commit | 起動 (ms) | メモリ (MB) |\n|---|---|---|\n")
+            for line in hist:
+                c, t, m = (line.split() + ['', '0', '0'])[:3]
+                f.write(f"| {c} | {t} | {int(m) // 1024} |\n")
+
 try:
     from PIL import Image, ImageChops, ImageStat
 except Exception:
@@ -51,7 +67,11 @@ if Image:
         if os.path.exists(prev):
             p = Image.open(prev).convert('L').resize((240, 135))
             diff = ImageStat.Stat(ImageChops.difference(img, p)).mean[0] / 255
-            if diff > 0.15:
+            if diff > 0.40:
+                # A screen that changed this much is broken (blank, stale frames, wrong page), not just restyled.
+                print(f"::error::{name} changed {diff:.0%} from the last run")
+                fail = True
+            elif diff > 0.15:
                 print(f"::warning::{name} looks different from the last run ({diff:.0%} change)")
 
 sys.exit(1 if fail else 0)

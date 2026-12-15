@@ -30,6 +30,10 @@ import androidx.compose.material.icons.rounded.TvOff
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.SettingsInputHdmi
 import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
@@ -164,22 +168,44 @@ private fun loadInputs(ctx: Context): List<InputItem> = runCatching {
 fun InputsScreen(vm: LauncherViewModel) {
     val ctx = LocalContext.current
     val inputs = remember { loadInputs(ctx) }
+    val prefs = vm.ui.collectAsState().value.prefs
+    var naming by remember { mutableStateOf<InputItem?>(null) }
+    var iconFor by remember { mutableStateOf<InputItem?>(null) }
+    var pick by remember { mutableStateOf(false) }
     SettingsPage("入力切替", onBack = { vm.back() }, subtitle = if (inputs.isEmpty()) "この端末には切り替えられる入力がありません" else null) {
         item(key = "hdmi_prompt") {
-            val on = vm.ui.collectAsState().value.prefs.hdmiPrompt
-            com.example.m3etvlauncher.ui.components.SwitchRow("つないだら切り替えを提案", "HDMI機器の電源が入ったときに聞きます", on) { v -> vm.updatePrefs { it.copy(hdmiPrompt = v) } }
+            com.example.m3etvlauncher.ui.components.SwitchRow("つないだら切り替えを提案", "HDMI機器の電源が入ったときに聞きます", prefs.hdmiPrompt) { v -> vm.updatePrefs { it.copy(hdmiPrompt = v) } }
         }
+        if (inputs.isNotEmpty()) item(key = "rename") { SettingRow("名前とアイコンを変える", "例：HDMI 1 → ゲーム機", Icons.Rounded.SettingsInputHdmi) { pick = true } }
         inputs.forEach { i ->
             item(key = i.id) {
                 SettingRow(
-                    i.label,
-                    when (i.type) { TvInputInfo.TYPE_HDMI -> "HDMI"; TvInputInfo.TYPE_TUNER -> "チューナー"; TvInputInfo.TYPE_COMPOSITE -> "コンポジット"; else -> "入力" },
-                    if (i.type == TvInputInfo.TYPE_TUNER) Icons.Rounded.LiveTv else Icons.Rounded.SettingsInputHdmi,
+                    prefs.inputNames[i.id] ?: i.label,
+                    when (i.type) { TvInputInfo.TYPE_HDMI -> "HDMI"; TvInputInfo.TYPE_TUNER -> "チューナー"; TvInputInfo.TYPE_COMPOSITE -> "コンポジット"; else -> "入力" } +
+                        (if (prefs.inputNames[i.id] != null) "（${i.label}）" else ""),
+                    INPUT_ICONS[prefs.inputIcons[i.id]] ?: if (i.type == TvInputInfo.TYPE_TUNER) Icons.Rounded.LiveTv else Icons.Rounded.SettingsInputHdmi,
                 ) { vm.go(Route.LiveTv(i.id, i.passthrough)) }
             }
         }
     }
+    if (pick) ChoiceDialog("どの入力？", inputs, null, { prefs.inputNames[it.id] ?: it.label },
+        onSelect = { naming = it; pick = false }, onDismiss = { pick = false })
+    naming?.let { i ->
+        com.example.m3etvlauncher.ui.components.TextInputDialog("${i.label} の名前", prefs.inputNames[i.id] ?: i.label,
+            onConfirm = { n -> vm.updatePrefs { it.copy(inputNames = if (n.isBlank() || n == i.label) it.inputNames - i.id else it.inputNames + (i.id to n)) }; iconFor = i },
+            onDismiss = { naming = null })
+    }
+    iconFor?.let { i ->
+        ChoiceDialog("アイコン", INPUT_ICONS.keys.toList(), prefs.inputIcons[i.id], { it },
+            onSelect = { k -> vm.updatePrefs { it.copy(inputIcons = it.inputIcons + (i.id to k)) } }, onDismiss = { iconFor = null; naming = null })
+    }
 }
+
+/** Icons a TV input can be given. */
+val INPUT_ICONS = linkedMapOf(
+    "ゲーム" to Icons.Rounded.SportsEsports, "映画" to Icons.Rounded.Movie, "音楽" to Icons.Rounded.MusicNote,
+    "パソコン" to Icons.Rounded.Computer, "テレビ" to Icons.Rounded.LiveTv, "HDMI" to Icons.Rounded.SettingsInputHdmi,
+)
 
 /** Full-screen TvView tuned to a passthrough input or the tuner's channels; falls back to the system TV app. */
 @Composable

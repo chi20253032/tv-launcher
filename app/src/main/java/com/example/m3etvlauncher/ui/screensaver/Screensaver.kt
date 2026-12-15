@@ -22,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -71,7 +72,10 @@ fun ScreensaverContent() {
     val dy = if (prefs.ssShift) ((minute * 53) % 60 - 30).dp else 0.dp
     val fade = if (prefs.calmMotion) 400 else 1500
 
-    Box(Modifier.fillMaxSize().background(Color.Black).testTag("screensaver")) {
+    // Fades in gently instead of cutting in.
+    val enter = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { enter.animateTo(1f, androidx.compose.animation.core.tween(if (prefs.calmMotion) 300 else 1200)) }
+    Box(Modifier.fillMaxSize().background(Color.Black).graphicsLayer { alpha = enter.value }.testTag("screensaver")) {
         // No photos: a slowly changing backdrop generated from a cycle of colors.
         if (photos.isEmpty()) {
             val seeds = com.example.m3etvlauncher.ui.components.PRESET_COLORS.map { it.second }
