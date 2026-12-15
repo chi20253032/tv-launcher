@@ -670,3 +670,15 @@ object PhoneMotion { @Volatile var handoff = false }
 /** Token for an empty place on the phone home. */
 const val GAP = "_gap"
 private object GapSlot
+
+
+/** Tablets and unfolded foldables: home and the app list side by side. */
+@Composable
+fun AdaptiveHome(vm: LauncherViewModel) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        if (maxWidth >= 840.dp) Row(Modifier.fillMaxSize().testTag("two_pane")) {
+            Box(Modifier.weight(1f).fillMaxHeight()) { PhoneHome(vm) }
+            Box(Modifier.weight(1f).fillMaxHeight()) { PhoneDrawer(vm, closable = false) }
+        } else PhoneHome(vm)
+    }
+}

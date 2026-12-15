@@ -212,7 +212,7 @@ class MainActivity : ComponentActivity() {
                     val locked = ui.prefs.profile.kids && r !in setOf(Route.Home, Route.Search, Route.Profiles, Route.PowerMenu, Route.AllApps)
                     if (locked) { LaunchedEffect(r) { vm.home() }; return@AnimatedContent }
                     when (r) {
-                        Route.Home -> if (phone) com.example.m3etvlauncher.ui.phone.PhoneHome(vm) else HomeScreen(vm, ::startVoice)
+                        Route.Home -> if (phone) com.example.m3etvlauncher.ui.phone.AdaptiveHome(vm) else HomeScreen(vm, ::startVoice)
                         Route.Onboarding -> OnboardingScreen(vm)
                         Route.Search -> SearchScreen(vm, voiceQuery, ::startVoice)
                         is Route.Detail -> DetailScreen(vm, r.type, r.id)

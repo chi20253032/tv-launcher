@@ -1,6 +1,7 @@
 package com.example.m3etvlauncher
 
 import com.example.m3etvlauncher.core.FullCompile
+import com.example.m3etvlauncher.data.scheduledFor
 import com.example.m3etvlauncher.core.UpdateCheck
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,5 +20,17 @@ class V4Test {
         assertEquals("speed", FullCompile.parse("      arm64: [status=speed] [reason=cmdline]"))
         assertEquals("speed-profile", FullCompile.parse("x86_64: [status=speed-profile] [reason=install-dm]"))
         assertEquals(null, FullCompile.parse("nothing here"))
+    }
+}
+
+class ScheduleTest {
+    private fun p(f: Int, t: Int) = com.example.m3etvlauncher.data.Profile(name = "x", autoFrom = f, autoTo = t)
+    @org.junit.Test fun dayAndNight() {
+        val l = listOf(p(6, 18))
+        org.junit.Assert.assertNotNull(l.scheduledFor(10))
+        org.junit.Assert.assertNull(l.scheduledFor(20))
+        val n = listOf(p(22, 7))
+        org.junit.Assert.assertNotNull(n.let { it.scheduledFor(2) })
+        org.junit.Assert.assertNull(listOf(p(-1, -1)).let { it.scheduledFor(2) })
     }
 }

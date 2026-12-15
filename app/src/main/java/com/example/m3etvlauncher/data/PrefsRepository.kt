@@ -34,7 +34,16 @@ data class Profile(
     val appOrder: List<String> = emptyList(),
     /** Kids mode: minutes per day for single apps (package → minutes). */
     val appLimits: Map<String, Int> = emptyMap(),
+    /** Home mode schedule: switch to this profile automatically from this hour to that hour (-1 = manual only). */
+    val autoFrom: Int = -1,
+    val autoTo: Int = -1,
 )
+
+/** The profile whose schedule covers [hour], if any. */
+fun List<Profile>.scheduledFor(hour: Int): Profile? = firstOrNull { p ->
+    p.autoFrom in 0..23 && p.autoTo in 0..23 && p.autoFrom != p.autoTo &&
+        (if (p.autoFrom < p.autoTo) hour in p.autoFrom until p.autoTo else hour >= p.autoFrom || hour < p.autoTo)
+}
 
 /** Which home to show: decided from the device, or forced. */
 enum class UiMode(val label: String) { Auto("自動（端末に合わせる）"), Tv("テレビ"), Phone("スマホ・タブレット") }

@@ -292,6 +292,16 @@ fun ProfilesScreen(vm: LauncherViewModel) {
             item { SettingRow("キッズ用プロフィールを追加", if (prefs.pin.isBlank()) "先に保護者用の PIN を設定します" else null, Icons.Rounded.ChildCare, trailing = null) {
                 if (prefs.pin.isBlank()) setPin = true else newDialog = true
             } }
+            prefs.profiles.filter { !it.kids }.forEach { p ->
+                item(key = "auto" + p.id) {
+                    val presets = listOf(-1 to -1, 6 to 18, 18 to 23, 22 to 7, 9 to 17)
+                    SettingRow("「${p.name}」に自動で切り替える時間", if (p.autoFrom < 0) "手動のみ" else "${p.autoFrom}:00〜${p.autoTo}:00", Icons.Rounded.Bedtime, trailing = null) {
+                        val i = presets.indexOf(p.autoFrom to p.autoTo)
+                        val (f, t) = presets[(i + 1) % presets.size]
+                        vm.updatePrefs { pr -> pr.copy(profiles = pr.profiles.map { if (it.id == p.id) it.copy(autoFrom = f, autoTo = t) else it }) }
+                    }
+                }
+            }
             prefs.profiles.filter { it.kids }.forEach { p ->
                 item(key = "allow" + p.id) { SettingRow("「${p.name}」で使えるアプリ", icon = Icons.Rounded.Edit) { editAllowed = p } }
                 item(key = "applimit" + p.id) { SettingRow("「${p.name}」のアプリごとの時間", if (p.appLimits.isEmpty()) "なし" else p.appLimits.entries.joinToString("、") { (pkg, m) ->
