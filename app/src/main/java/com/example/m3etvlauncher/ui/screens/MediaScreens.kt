@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher.ui.screens
 
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.material.icons.rounded.Home
 import com.example.m3etvlauncher.ui.components.requestWhenReady
@@ -181,14 +182,23 @@ fun DetailScreen(vm: LauncherViewModel, type: String, id: Int) {
         t.backdrop?.let { AsyncImage(it, null, Modifier.fillMaxSize().alpha(0.5f), contentScale = ContentScale.Crop) }
         Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(MaterialTheme.colorScheme.surfaceContainerLowest, Color.Transparent))))
         Row(Modifier.padding(64.dp), horizontalArrangement = Arrangement.spacedBy(40.dp)) {
-            AsyncImage(t.poster, null, Modifier.width(240.dp).height(360.dp), contentScale = ContentScale.Crop)
-            Column(Modifier.widthIn(max = 760.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            AsyncImage(t.poster, null, Modifier.width(240.dp).height(360.dp).clip(MaterialTheme.shapes.extraLarge), contentScale = ContentScale.Crop)
+            androidx.compose.material3.Card(Modifier.widthIn(max = 800.dp).testTag("detail_card"), shape = MaterialTheme.shapes.extraLarge,
+                colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f))) {
+            Column(Modifier.padding(28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(t.displayTitle, style = MaterialTheme.typography.displaySmall)
                 Text(
                     listOfNotNull(t.year.ifBlank { null }, t.runtime?.let { "${it}分" }, "★ %.1f".format(t.vote), t.genres.joinToString(" / ") { it.name }.ifBlank { null })
                         .joinToString("  ・  "),
                     style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (t.genres.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    t.genres.take(4).forEach { g ->
+                        androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+                            Text(g.name, Modifier.padding(horizontal = 14.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        }
+                    }
+                }
                 Text(t.overview.ifBlank { "あらすじはありません。" }, style = MaterialTheme.typography.bodyLarge, maxLines = 8)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     val watchable = providers.flatrate.mapNotNull { p -> TmdbRepository.PROVIDER_PACKAGES[p.name]?.takeIf { it in installed }?.let { p.name to it } }
@@ -214,6 +224,7 @@ fun DetailScreen(vm: LauncherViewModel, type: String, id: Int) {
                 val all = (providers.flatrate.map { it.name + "（見放題）" } + providers.rent.map { it.name + "（レンタル）" } + providers.buy.map { it.name + "（購入）" }).distinct()
                 if (all.isNotEmpty()) Text("配信: " + all.joinToString("、"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text("データ提供: TMDB", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+            }
             }
         }
         LaunchedEffect(t) { delay(100); focus.requestWhenReady() }

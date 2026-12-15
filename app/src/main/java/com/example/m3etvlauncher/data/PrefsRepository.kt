@@ -94,7 +94,7 @@ fun moveInOrder(visible: List<String>, pkg: String, delta: Int): List<String> {
 /** Home rows in display order; users can reorder and hide them. */
 enum class HomeRow(val label: String) {
     WatchNext("続きを見る"), Favorites("お気に入り"), Folders("フォルダ"), Recent("最近使ったアプリ"), Trending("話題の作品"),
-    Channels("アプリのチャンネル"), TvApps("TV アプリ"), OtherApps("その他のアプリ"),
+    Channels("アプリのチャンネル"), TvApps("TV アプリ"), OtherApps("その他のアプリ"), Widgets("ウィジェット"),
 }
 
 @Serializable

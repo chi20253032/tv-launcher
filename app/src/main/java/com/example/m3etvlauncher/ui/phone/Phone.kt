@@ -463,7 +463,7 @@ fun PhoneHome(vm: LauncherViewModel) {
 
 /** A hosted app widget. Long press (the host view eats touches, so we watch them first) opens its menu. */
 @Composable
-private fun WidgetView(w: com.example.m3etvlauncher.data.PhoneWidget, onLongPress: () -> Unit) {
+internal fun WidgetView(w: com.example.m3etvlauncher.data.PhoneWidget, onLongPress: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val info = com.example.m3etvlauncher.core.Widgets.info(ctx, w.id) ?: return
     val longPress = androidx.compose.runtime.rememberUpdatedState(onLongPress)

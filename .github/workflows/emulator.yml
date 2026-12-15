@@ -320,9 +320,45 @@ jobs:
       - name: Fail if tests failed
         run: test ! -f tests_failed
 
+  phone:
+    # Phones and tablets on a recent Android: the phone home, drawer and motion.
+    if: needs.meta.outputs.full == 'true'
+    needs: [meta, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: app/build/outputs/apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Android 35 phone emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install -r -g app/build/outputs/apk/debug/app-debug.apk || touch tests_failed
+            adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || touch tests_failed
+            adb shell am instrument -w -r -e class com.example.m3etvlauncher.PhoneTest com.example.m3etvlauncher.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1; grep -q "^OK (" instrument.txt || touch tests_failed
+      - name: Print results
+        if: always()
+        run: grep -E "FAILURES|^OK|Tests run|INSTRUMENTATION_STATUS: stack|shortMsg" -A10 instrument.txt | head -150 || true
+      - name: Fail if tests failed
+        run: test ! -f tests_failed
+
   publish:
     # Everything green: publish the stable release without waiting for anyone.
-    needs: [meta, unit, test, heavy, legacy, beta]
+    needs: [meta, unit, test, heavy, legacy, phone, beta]
     if: success() && needs.meta.outputs.version != ''
     runs-on: ubuntu-latest
     steps:

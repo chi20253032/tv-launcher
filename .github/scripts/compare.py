@@ -25,6 +25,9 @@ for key, floor in (('cold_start_ms', 400), ('pss_kb', 25000)):
             print(f"::error::{key} got worse by more than 10%: {old[key]} -> {new[key]}")
             fail = True
 
+if 'jank_pct' in new:
+    print(f"PERF jank_pct: {new['jank_pct']}%")
+
 # History: keep every run's numbers and show the trend in the job summary.
 hist_path = os.path.join(base, 'history.txt')
 hist = open(hist_path).read().splitlines() if os.path.exists(hist_path) else []

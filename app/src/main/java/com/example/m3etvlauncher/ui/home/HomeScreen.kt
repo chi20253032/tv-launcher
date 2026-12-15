@@ -129,6 +129,14 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
         }
     }
     val kidsLocked by vm.kidsLocked.collectAsStateWithLifecycle()
+    val tvCtx = androidx.compose.ui.platform.LocalContext.current
+    var tvWidgetPicker by remember { mutableStateOf(false) }
+    if (tvWidgetPicker) {
+        val list = remember { com.example.m3etvlauncher.core.Widgets.providers(tvCtx) }
+        com.example.m3etvlauncher.ui.components.ChoiceDialog("ウィジェットを追加", list, null,
+            { "${com.example.m3etvlauncher.core.Widgets.appLabel(tvCtx, it)}：${it.loadLabel(tvCtx.packageManager)}" },
+            onSelect = { (tvCtx as? com.example.m3etvlauncher.MainActivity)?.addWidget(it) }, onDismiss = { tvWidgetPicker = false })
+    }
     val trending by produceState<List<TmdbItem>>(emptyList(), prefs.effectiveTmdbKey) {
         if (prefs.effectiveTmdbKey.isNotBlank()) value = runCatching { App.instance.tmdb.trending(prefs.effectiveTmdbKey) }.getOrDefault(emptyList())
     }
@@ -249,6 +257,17 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                         items(ui.tvApps, key = { "tv" + it.packageName }) { app ->
                             val mod = if (firstPkg == "tv" + app.packageName) Modifier.focusRequester(firstFocus) else Modifier
                             BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { vm.onAppFocused(app) }
+                        }
+                    }
+                    HomeRow.Widgets -> if (!prefs.profile.kids) row("ウィジェット", "widgets") {
+                        val ws = prefs.phoneWidgets.filter { com.example.m3etvlauncher.core.Widgets.info(tvCtx, it.id) != null }
+                        items(ws, key = { "w" + it.id }) { w ->
+                            androidx.compose.material3.Card(Modifier.width(420.dp), shape = MaterialTheme.shapes.extraLarge) {
+                                com.example.m3etvlauncher.ui.phone.WidgetView(w, onLongPress = { vm.updatePrefs { pr -> pr.copy(phoneWidgets = pr.phoneWidgets.filter { it.id != w.id }) } })
+                            }
+                        }
+                        item(key = "w_add") {
+                            androidx.compose.material3.FilledTonalButton(onClick = { tvWidgetPicker = true }, modifier = Modifier.testTag("tv_widget_add")) { Text("ウィジェットを追加") }
                         }
                     }
                     HomeRow.OtherApps -> if (ui.otherApps.isNotEmpty()) row("その他のアプリ", "other") {

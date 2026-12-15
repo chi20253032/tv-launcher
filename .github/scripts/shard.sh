@@ -22,11 +22,23 @@ grep -q "^OK (" instrument.txt || touch tests_failed
 adb pull /sdcard/Android/data/$PKG/files/shots shots || true
 if [ "$S" = "0" ] && [ -z "$ONLY" ]; then
   # Performance record: cold start time and memory of the launcher (warns when slower than the limits).
-  adb shell am force-stop $PKG; sleep 2
-  T=$(adb shell am start -W -n $PKG/.MainActivity | tr -d '\r' | awk -F': ' '/TotalTime/{print $2}')
+  # Whole-app ahead-of-time compile, as the launcher does itself through Shizuku, then the median of 5 cold starts.
+  adb shell cmd package compile -m speed -f $PKG >/dev/null 2>&1 || true
+  TS=""
+  for i in 1 2 3 4 5; do
+    adb shell am force-stop $PKG; sleep 2
+    TS="$TS $(adb shell am start -W -n $PKG/.MainActivity | tr -d '\r' | awk -F': ' '/TotalTime/{print $2}')"
+  done
+  T=$(echo $TS | tr ' ' '\n' | sort -n | sed -n 3p)
+  echo "cold starts:$TS"
   sleep 5
+  # Jank: frames over budget while moving through the home rows.
+  adb shell dumpsys gfxinfo $PKG reset >/dev/null
+  for i in 1 2 3 4 5 6; do adb shell input keyevent 20; sleep 0.4; done
+  for i in 1 2 3 4 5 6; do adb shell input keyevent 19; sleep 0.4; done
+  J=$(adb shell dumpsys gfxinfo $PKG | tr -d '\r' | awk '/Janky frames:/{gsub(/[()%]/,"",$4); print $4; exit}')
   M=$(adb shell dumpsys meminfo $PKG | tr -d '\r' | awk '/TOTAL PSS:/{print $3; exit} /^ *TOTAL /{print $2; exit}')
-  echo "PERF cold_start_ms=$T pss_kb=$M" | tee perf.txt
+  echo "PERF cold_start_ms=$T pss_kb=$M jank_pct=${J:-0}" | tee perf.txt
   [ -n "$T" ] && [ "$T" -gt 4000 ] && echo "::warning::cold start ${T}ms is over 4000ms"
   [ -n "$M" ] && [ "$M" -gt 350000 ] && echo "::warning::memory ${M}KB is over 350MB"
 fi
