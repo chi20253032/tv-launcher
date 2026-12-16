@@ -214,7 +214,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [reinstall, stress]
+        check: [reinstall, stress, walk0, walk1, walk2, walk3, bughunt]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -268,7 +268,7 @@ jobs:
             bash .github/scripts/shizuku.sh > shizuku.log 2>&1 || true
             adb install -r -g app/build/outputs/apk/debug/app-debug.apk || touch tests_failed
             adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || touch tests_failed
-            bash .github/scripts/${{ matrix.check }}.sh > check.log 2>&1 || touch tests_failed
+            case "${{ matrix.check }}" in walk*|bughunt) S=bughunt;; *) S=${{ matrix.check }};; esac; bash .github/scripts/$S.sh ${{ matrix.check }} > check.log 2>&1 || touch tests_failed
       - name: Print results
         if: always()
         run: cat check.log || true

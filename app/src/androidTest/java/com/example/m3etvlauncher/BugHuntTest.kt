@@ -139,7 +139,11 @@ class BugHuntTest {
     @Test fun randomRemoteWalkOnEveryScreen() {
         val rnd = Random(20261213)
         val keys = listOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)
-        for (r in listOf<Route>(Route.Home) + routes) {
+        // CI splits the walk over several emulators: -e walkParts N -e walkPart i.
+        val args = InstrumentationRegistry.getArguments()
+        val parts = args.getString("walkParts")?.toIntOrNull() ?: 1
+        val part = args.getString("walkPart")?.toIntOrNull() ?: 0
+        for (r in (listOf<Route>(Route.Home) + routes).filterIndexed { i, _ -> i % parts == part }) {
             home()
             if (r != Route.Home) rule.runOnUiThread { vm.go(r) }
             settle(1500)

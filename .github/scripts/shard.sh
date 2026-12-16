@@ -7,8 +7,8 @@ adb shell settings put global device_provisioned 1; adb shell settings put secur
 bash .github/scripts/shizuku.sh > shizuku.log 2>&1 || true
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk || touch tests_failed
 adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || touch tests_failed
-EXTRA=""
-[ "$FULL" = "true" ] || EXTRA="-e notClass $PKG.BugHuntTest"
+# BugHunt runs in the heavy job, split over its own emulators.
+EXTRA="-e notClass $PKG.BugHuntTest"
 SHARDS="-e numShards 16 -e shardIndex $S"
 # ONLY=<TestClass>: run just that class (one emulator), no perf record.
 [ -n "$ONLY" ] && { EXTRA="-e class $PKG.$ONLY"; SHARDS=""; }
