@@ -153,6 +153,7 @@ class MainActivity : ComponentActivity() {
               androidx.compose.material3.Surface(color = if (com.example.m3etvlauncher.core.DeviceKind.isPhoneUi(this@MainActivity, ui.prefs.uiMode) && ui.prefs.phoneShowWallpaper && route == Route.Home)
                   androidx.compose.ui.graphics.Color.Transparent else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLowest) {
               val phone = com.example.m3etvlauncher.core.DeviceKind.isPhoneUi(this@MainActivity, ui.prefs.uiMode)
+              com.example.m3etvlauncher.ui.components.OptimizingOverlay()
               // Phones show the system wallpaper behind the home screen.
               val showWall = phone && ui.prefs.phoneShowWallpaper && route == Route.Home
               LaunchedEffect(showWall) {
