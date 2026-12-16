@@ -15,7 +15,8 @@ object HomeModes {
             if (hour != lastHour) {
                 lastHour = hour
                 val pr = prefs.current()
-                val target = pr.profiles.filter { !it.kids }.scheduledFor(hour)
+                val day = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK)
+                val target = pr.profiles.filter { !it.kids }.scheduledFor(hour, day)
                 if (target != null && target.id != pr.currentProfileId && !pr.profile.kids)
                     prefs.update { it.copy(currentProfileId = target.id) }
             }

@@ -25,5 +25,13 @@ object CrashLog {
     }
 
     fun list(ctx: Context): List<File> = dir(ctx).listFiles()?.sortedByDescending { it.name } ?: emptyList()
+    /** The same error once, with how many times it happened (the first line of the stack trace is the key). */
+    data class Group(val key: String, val count: Int, val latest: File)
+    fun grouped(ctx: Context): List<Group> = group(list(ctx).map { it to it.readText() })
+    fun group(items: List<Pair<File, String>>): List<Group> = items
+        .groupBy { (_, t) -> t.substringAfter("\n\n").lineSequence().firstOrNull()?.trim().orEmpty() }
+        .map { (k, v) -> Group(k, v.size, v.first().first) }
+        .sortedByDescending { it.count }
+
     fun clear(ctx: Context) { dir(ctx).listFiles()?.forEach { it.delete() } }
 }

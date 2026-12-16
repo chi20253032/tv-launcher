@@ -136,10 +136,11 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
             val ctx = androidx.compose.ui.platform.LocalContext.current
             var crashes by remember { mutableStateOf(com.example.m3etvlauncher.core.CrashLog.list(ctx)) }
             var show by remember { mutableStateOf(false) }
-            SettingRow("エラーの記録", if (crashes.isEmpty()) "記録はありません" else "${crashes.size} 件（端末の中だけに保存）") { if (crashes.isNotEmpty()) show = true }
+            val groups = remember(crashes) { com.example.m3etvlauncher.core.CrashLog.grouped(ctx) }
+            SettingRow("エラーの記録", if (crashes.isEmpty()) "記録はありません" else "${groups.size} 種類・${crashes.size} 件（端末の中だけに保存）") { if (crashes.isNotEmpty()) show = true }
             if (show) androidx.compose.material3.AlertDialog(onDismissRequest = { show = false },
                 title = { androidx.compose.material3.Text("エラーの記録") },
-                text = { androidx.compose.foundation.lazy.LazyColumn { items(crashes.size) { i -> androidx.compose.material3.Text(crashes[i].readText().take(1500), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 12.dp)) } } },
+                text = { androidx.compose.foundation.lazy.LazyColumn { items(groups.size) { i -> androidx.compose.material3.Text("【${groups[i].count} 回】\n" + groups[i].latest.readText().take(1500), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 12.dp)) } } },
                 confirmButton = { androidx.compose.material3.TextButton(onClick = {
                     val text = crashes.joinToString("\n\n---\n\n") { it.readText() }
                     runCatching { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text), "エラーの記録を共有").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }

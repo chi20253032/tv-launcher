@@ -43,3 +43,18 @@ class MigrateTest {
         org.junit.Assert.assertFalse(m.homeRows.first { it.row == com.example.m3etvlauncher.data.HomeRow.Widgets }.visible)
     }
 }
+
+class V41Test {
+    @org.junit.Test fun weekdays() {
+        val p = com.example.m3etvlauncher.data.Profile(name = "x", autoFrom = 9, autoTo = 17, autoDays = setOf(2, 3, 4, 5, 6))
+        org.junit.Assert.assertNotNull(listOf(p).scheduledFor(10, 2))
+        org.junit.Assert.assertNull(listOf(p).scheduledFor(10, 1))
+    }
+    @org.junit.Test fun crashesGrouped() {
+        val f = java.io.File("a")
+        val g = com.example.m3etvlauncher.core.CrashLog.group(listOf(
+            f to "time: 1\n\njava.lang.IllegalStateException: x\n at a", f to "time: 2\n\njava.lang.IllegalStateException: x\n at b",
+            f to "time: 3\n\njava.lang.NullPointerException\n at c"))
+        org.junit.Assert.assertEquals(2, g.size); org.junit.Assert.assertEquals(2, g.first().count)
+    }
+}

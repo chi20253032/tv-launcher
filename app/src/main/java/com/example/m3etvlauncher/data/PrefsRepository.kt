@@ -37,10 +37,13 @@ data class Profile(
     /** Home mode schedule: switch to this profile automatically from this hour to that hour (-1 = manual only). */
     val autoFrom: Int = -1,
     val autoTo: Int = -1,
+    /** Days the schedule applies (1 = Sunday … 7 = Saturday, as Calendar); empty = every day. */
+    val autoDays: Set<Int> = emptySet(),
 )
 
 /** The profile whose schedule covers [hour], if any. */
-fun List<Profile>.scheduledFor(hour: Int): Profile? = firstOrNull { p ->
+fun List<Profile>.scheduledFor(hour: Int, day: Int = 0): Profile? = firstOrNull { p ->
+    (day == 0 || p.autoDays.isEmpty() || day in p.autoDays) &&
     p.autoFrom in 0..23 && p.autoTo in 0..23 && p.autoFrom != p.autoTo &&
         (if (p.autoFrom < p.autoTo) hour in p.autoFrom until p.autoTo else hour >= p.autoFrom || hour < p.autoTo)
 }

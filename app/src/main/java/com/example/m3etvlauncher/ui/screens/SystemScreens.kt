@@ -294,11 +294,20 @@ fun ProfilesScreen(vm: LauncherViewModel) {
             } }
             prefs.profiles.filter { !it.kids }.forEach { p ->
                 item(key = "auto" + p.id) {
-                    val presets = listOf(-1 to -1, 6 to 18, 18 to 23, 22 to 7, 9 to 17)
+                    val presets = listOf(-1 to -1, 6 to 18, 18 to 23, 22 to 7, 9 to 17, 7 to 9, 12 to 13, 20 to 22)
                     SettingRow("「${p.name}」に自動で切り替える時間", if (p.autoFrom < 0) "手動のみ" else "${p.autoFrom}:00〜${p.autoTo}:00", Icons.Rounded.Bedtime, trailing = null) {
                         val i = presets.indexOf(p.autoFrom to p.autoTo)
                         val (f, t) = presets[(i + 1) % presets.size]
                         vm.updatePrefs { pr -> pr.copy(profiles = pr.profiles.map { if (it.id == p.id) it.copy(autoFrom = f, autoTo = t) else it }) }
+                    }
+                }
+                if (p.autoFrom >= 0) item(key = "days" + p.id) {
+                    val presets = listOf(emptySet(), setOf(2, 3, 4, 5, 6), setOf(1, 7))
+                    val names = listOf("毎日", "平日", "土日")
+                    val i = presets.indexOf(p.autoDays).coerceAtLeast(0)
+                    SettingRow("「${p.name}」に切り替える曜日", names[i], Icons.Rounded.Bedtime, trailing = null) {
+                        val next = presets[(i + 1) % presets.size]
+                        vm.updatePrefs { pr -> pr.copy(profiles = pr.profiles.map { if (it.id == p.id) it.copy(autoDays = next) else it }) }
                     }
                 }
             }

@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher.ui.phone
 
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.foundation.clickable
@@ -676,9 +677,19 @@ private object GapSlot
 @Composable
 fun AdaptiveHome(vm: LauncherViewModel) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (maxWidth >= 840.dp) Row(Modifier.fillMaxSize().testTag("two_pane")) {
-            Box(Modifier.weight(1f).fillMaxHeight()) { PhoneHome(vm) }
-            Box(Modifier.weight(1f).fillMaxHeight()) { PhoneDrawer(vm, closable = false) }
+        if (maxWidth >= 840.dp) {
+            // Drag the divider to give home or the app list more room.
+            var split by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0.5f) }
+            val total = constraints.maxWidth.toFloat()
+            Row(Modifier.fillMaxSize().testTag("two_pane")) {
+                Box(Modifier.weight(split).fillMaxHeight()) { PhoneHome(vm) }
+                Box(Modifier.fillMaxHeight().width(24.dp).testTag("pane_divider")
+                    .pointerInput(total) { detectHorizontalDragGestures { _, dx -> split = (split + dx / total).coerceIn(0.3f, 0.7f) } },
+                    contentAlignment = Alignment.Center) {
+                    Box(Modifier.width(4.dp).height(48.dp).background(MaterialTheme.colorScheme.outline, androidx.compose.foundation.shape.CircleShape))
+                }
+                Box(Modifier.weight(1f - split).fillMaxHeight()) { PhoneDrawer(vm, closable = false) }
+            }
         } else PhoneHome(vm)
     }
 }

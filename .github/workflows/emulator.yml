@@ -360,9 +360,49 @@ jobs:
       - name: Fail if tests failed
         run: test ! -f tests_failed
 
+  tablet:
+    # Tablets: the two-pane home: the phone home, drawer and motion.
+    if: always() && needs.build.result == 'success' && (needs.meta.outputs.full == 'true' || contains(inputs.only, 'TabletTest'))
+    needs: [meta, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: app/build/outputs/apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Android 34 tablet emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_tablet
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb wait-for-device; sleep 20; adb shell wm dismiss-keyguard; adb shell input keyevent 82; adb shell settings put global package_verifier_user_consent -1
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
+            adb install -r -g app/build/outputs/apk/debug/app-debug.apk || touch tests_failed
+            adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || touch tests_failed
+            adb shell cmd package set-home-activity com.example.m3etvlauncher/.MainActivity || true
+            adb shell am instrument -w -r -e class com.example.m3etvlauncher.TabletTest com.example.m3etvlauncher.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1; grep -q "^OK (" instrument.txt || touch tests_failed
+      - name: Print results
+        if: always()
+        run: |
+          grep -E "FAILURES|^OK|Tests run|INSTRUMENTATION_STATUS: stack|shortMsg" -A10 instrument.txt | head -150 || true
+      - name: Fail if tests failed
+        run: test ! -f tests_failed
+
   publish:
     # Everything green: publish the stable release without waiting for anyone.
-    needs: [meta, unit, test, heavy, legacy, phone, beta]
+    needs: [meta, unit, test, heavy, legacy, phone, tablet, beta]
     if: success() && needs.meta.outputs.version != ''
     runs-on: ubuntu-latest
     steps:
