@@ -93,10 +93,18 @@ jobs:
       - name: Publish the beta before the tests
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api -X POST repos/${{ github.repository }}/actions/workflows/release.yml/dispatches -f ref=${{ github.ref_name }} -f "inputs[version]=${{ needs.meta.outputs.version }}" -F "inputs[beta]=true"
+        run: |
+          gh api -X POST repos/${{ github.repository }}/actions/workflows/release.yml/dispatches -f ref=${{ github.ref_name }} -f "inputs[version]=${{ needs.meta.outputs.version }}" -F "inputs[beta]=true"
+          # The emulator jobs wait until the beta build holds a runner, so it never queues behind them.
+          for i in $(seq 1 60); do
+            sleep 5
+            st=$(gh api "repos/${{ github.repository }}/actions/workflows/release.yml/runs?per_page=1" --jq '.workflow_runs[0].status')
+            [ "$st" = in_progress ] || [ "$st" = completed ] && break
+          done
 
   test:
-    needs: [meta, build]
+    if: always() && needs.build.result == 'success'
+    needs: [meta, build, beta]
     env:
       FULL: ${{ needs.meta.outputs.full }}
       ONLY: ${{ inputs.only }}
@@ -207,8 +215,8 @@ jobs:
 
   heavy:
     # Reinstall/backup and the monkey stress test, each on its own emulator (they used to run one after the other).
-    needs: [meta, build]
-    if: needs.meta.outputs.full == 'true'
+    needs: [meta, build, beta]
+    if: always() && needs.build.result == 'success' && needs.meta.outputs.full == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -277,8 +285,8 @@ jobs:
 
   legacy:
     # Older Android (9 and 11) on the full validation: the screen tests must still run there.
-    if: needs.meta.outputs.full == 'true'
-    needs: [meta, build]
+    if: always() && needs.build.result == 'success' && needs.meta.outputs.full == 'true'
+    needs: [meta, build, beta]
     strategy:
       fail-fast: false
       matrix:
@@ -323,7 +331,7 @@ jobs:
   phone:
     # Phones and tablets on a recent Android: the phone home, drawer and motion.
     if: always() && needs.build.result == 'success' && (needs.meta.outputs.full == 'true' || contains(inputs.only, 'PhoneTest'))
-    needs: [meta, build]
+    needs: [meta, build, beta]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -363,7 +371,7 @@ jobs:
   tablet:
     # Tablets: the two-pane home: the phone home, drawer and motion.
     if: always() && needs.build.result == 'success' && (needs.meta.outputs.full == 'true' || contains(inputs.only, 'TabletTest'))
-    needs: [meta, build]
+    needs: [meta, build, beta]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -403,7 +411,7 @@ jobs:
   foldable:
     # Foldables, unfolded: the two-pane home: the phone home, drawer and motion.
     if: always() && needs.build.result == 'success' && (needs.meta.outputs.full == 'true' || contains(inputs.only, 'Foldable'))
-    needs: [meta, build]
+    needs: [meta, build, beta]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
