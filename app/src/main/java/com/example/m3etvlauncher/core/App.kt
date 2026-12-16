@@ -33,7 +33,7 @@ class App : Application() {
         ShizukuManager.init()
         startAutoBackup()
         CrashLog.install(this)
-        scope.launch { FullCompile.afterUpdate(this@App, prefs.current().fullCompile); FullCompile.watch(this@App) { prefs.current().fullCompile } }
+        scope.launch { FullCompile.onStart(this@App) { prefs.current().fullCompile } }
     }
 
     /** Saves a backup a few seconds after settings settle, when auto backup is on. */

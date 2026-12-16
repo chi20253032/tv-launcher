@@ -20,6 +20,7 @@ class V4Test {
         assertEquals("speed", FullCompile.parse("      arm64: [status=speed] [reason=cmdline]"))
         assertEquals("speed-profile", FullCompile.parse("x86_64: [status=speed-profile] [reason=install-dm]"))
         assertEquals(null, FullCompile.parse("nothing here"))
+        assertEquals("verify", FullCompile.parse("arm64: [status=speed] [reason=cmdline]\n  arm: [status=verify] [reason=install]"))
     }
 }
 

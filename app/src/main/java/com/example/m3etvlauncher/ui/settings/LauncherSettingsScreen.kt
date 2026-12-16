@@ -121,11 +121,23 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         header("速さと更新")
         item {
             val ctx = androidx.compose.ui.platform.LocalContext.current
-            val st by androidx.compose.runtime.produceState<String?>(com.example.m3etvlauncher.core.FullCompile.lastStatus, prefs.fullCompile) {
-                value = com.example.m3etvlauncher.core.FullCompile.ensure(ctx, prefs.fullCompile)
+            val FC = com.example.m3etvlauncher.core.FullCompile
+            val scope = androidx.compose.runtime.rememberCoroutineScope()
+            var st by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(FC.lastStatus) }
+            androidx.compose.runtime.LaunchedEffect(prefs.fullCompile) {
+                st = FC.status(ctx)
+                if (prefs.fullCompile && st != null && !FC.isFull(st)) st = FC.optimizeWithScreen(ctx)
+                else if (!prefs.fullCompile && FC.isFull(st)) st = FC.ensure(ctx, false)
             }
-            SwitchRow("アプリ全体を最適化", "全部を先に機械語にして速く動かします（Shizuku が必要）・今: " + when (st) {
-                "speed", "everything" -> "全体を最適化済み"; null -> "確認できません"; else -> "一部だけ（$st）" }, prefs.fullCompile) { v -> vm.updatePrefs { it.copy(fullCompile = v) } }
+            SwitchRow("アプリ全体を最適化", "全部を先に機械語にして速く動かします（Shizuku が必要）・今: " + when {
+                FC.isFull(st) -> "全体を最適化済み"; st == null -> "確認できません（Shizuku を確認）"
+                else -> "一部だけ（$st）" + (FC.lastError?.let { "・失敗: $it" } ?: "") }, prefs.fullCompile) { v -> vm.updatePrefs { it.copy(fullCompile = v) } }
+        }
+        item {
+            val FC = com.example.m3etvlauncher.core.FullCompile
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            val scope = androidx.compose.runtime.rememberCoroutineScope()
+            SettingRow("今すぐ最適化", "読み込み画面を出して全体を機械語にします") { scope.launch { FC.optimizeWithScreen(ctx) } }
         }
         item {
             val upd by vm.update.collectAsStateWithLifecycle()
