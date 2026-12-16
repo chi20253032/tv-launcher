@@ -131,7 +131,13 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
             val upd by vm.update.collectAsStateWithLifecycle()
             SwitchRow("新しいバージョンを確認", upd?.let { "新しいバージョン ${it.version} があります" } ?: "GitHub の最新リリースを確認します", prefs.updateCheck) { v -> vm.updatePrefs { it.copy(updateCheck = v) } }
         }
-        item { SettingRow("更新を今すぐ確認", vm.update.collectAsStateWithLifecycle().value?.let { "${it.version} を開く" } ?: "") { vm.checkUpdateNow() } }
+        item { val ctx0 = androidx.compose.ui.platform.LocalContext.current; SettingRow("更新を今すぐ確認", vm.update.collectAsStateWithLifecycle().value?.let { "${it.version} を開く" } ?: "") {
+            val act = ctx0 as? android.app.Activity
+            if (android.os.Build.VERSION.SDK_INT >= 33 && act != null &&
+                act.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                act.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 41)
+            vm.checkUpdateNow()
+        } }
         item {
             val ctx = androidx.compose.ui.platform.LocalContext.current
             var crashes by remember { mutableStateOf(com.example.m3etvlauncher.core.CrashLog.list(ctx)) }

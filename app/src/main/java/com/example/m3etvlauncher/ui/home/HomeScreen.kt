@@ -131,6 +131,19 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
     val kidsLocked by vm.kidsLocked.collectAsStateWithLifecycle()
     val tvCtx = androidx.compose.ui.platform.LocalContext.current
     var tvWidgetPicker by remember { mutableStateOf(false) }
+    var tvWidgetMenu by remember { mutableStateOf<com.example.m3etvlauncher.data.PhoneWidget?>(null) }
+    tvWidgetMenu?.let { w ->
+        fun size(r: Int) { vm.updatePrefs { pr -> pr.copy(phoneWidgets = pr.phoneWidgets.map { if (it.id == w.id) it.copy(rows = r.coerceIn(1, 4)) else it }) }; tvWidgetMenu = null }
+        androidx.compose.material3.AlertDialog(onDismissRequest = { tvWidgetMenu = null },
+            title = { Text("ウィジェット") },
+            text = { androidx.compose.foundation.layout.Column {
+                androidx.compose.material3.TextButton(onClick = { size(w.rows + 1) }) { Text("大きくする") }
+                androidx.compose.material3.TextButton(onClick = { size(w.rows - 1) }) { Text("小さくする") }
+            } },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = {
+                vm.updatePrefs { pr -> pr.copy(phoneWidgets = pr.phoneWidgets.filter { it.id != w.id }) }; tvWidgetMenu = null }) { Text("外す") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { tvWidgetMenu = null }) { Text("閉じる") } })
+    }
     if (tvWidgetPicker) {
         val list = remember { com.example.m3etvlauncher.core.Widgets.providers(tvCtx) }
         com.example.m3etvlauncher.ui.components.ChoiceDialog("ウィジェットを追加", list, null,
@@ -262,8 +275,9 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                     HomeRow.Widgets -> if (!prefs.profile.kids) row("ウィジェット", "widgets") {
                         val ws = prefs.phoneWidgets.filter { com.example.m3etvlauncher.core.Widgets.info(tvCtx, it.id) != null }
                         items(ws, key = { "w" + it.id }) { w ->
-                            androidx.compose.material3.Card(Modifier.width(420.dp), shape = MaterialTheme.shapes.extraLarge) {
-                                com.example.m3etvlauncher.ui.phone.WidgetView(w, onLongPress = { vm.updatePrefs { pr -> pr.copy(phoneWidgets = pr.phoneWidgets.filter { it.id != w.id }) } })
+                            // Long press: bigger, smaller or remove. Width follows the size.
+                            androidx.compose.material3.Card(Modifier.width((220 + 100 * w.rows).dp), shape = MaterialTheme.shapes.extraLarge) {
+                                com.example.m3etvlauncher.ui.phone.WidgetView(w, onLongPress = { tvWidgetMenu = w })
                             }
                         }
                         item(key = "w_add") {

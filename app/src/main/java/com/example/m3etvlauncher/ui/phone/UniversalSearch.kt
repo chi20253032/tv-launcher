@@ -1,5 +1,8 @@
 package com.example.m3etvlauncher.ui.phone
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
+
 import android.Manifest
 import android.app.SearchManager
 import android.content.Context
@@ -77,6 +80,12 @@ fun UniversalResults(vm: LauncherViewModel, query: String) {
         contacts.forEach { c -> ResultRow(Icons.Rounded.Person, c.name, "連絡先") {
             runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.getLookupUri(c.id, c.lookup)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         } }
+        // Titles on the watchlist, then the title search.
+        val ui by vm.ui.collectAsStateWithLifecycle()
+        ui.prefs.watchlist.filter { q.lowercase() in it.title.lowercase() }.take(3).forEach { w ->
+            ResultRow(Icons.Rounded.Language, w.title, "ウォッチリスト") { vm.go(com.example.m3etvlauncher.core.Route.Detail(w.type, w.id)) }
+        }
+        ResultRow(Icons.Rounded.Language, "「$q」の作品を探す", "映画・ドラマ", Modifier.testTag("title_search")) { vm.go(com.example.m3etvlauncher.core.Route.Search) }
         if (!granted) ResultRow(Icons.Rounded.Person, "連絡先も検索する", "許可が必要です") { ask.launch(Manifest.permission.READ_CONTACTS) }
         ResultRow(Icons.Rounded.Language, "「$q」をWebで検索", null, Modifier.testTag("web_search")) {
             val web = Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, q).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
