@@ -5,12 +5,7 @@ import kotlinx.coroutines.flow.drop
 import android.app.Application
 import android.app.usage.UsageStatsManager
 import android.content.Intent
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.m3etvlauncher.core.App
@@ -21,7 +16,6 @@ import com.example.m3etvlauncher.data.TvChannelRow
 import com.example.m3etvlauncher.data.TvProgram
 import com.example.m3etvlauncher.data.Weather
 import com.example.m3etvlauncher.shizuku.HomeApp
-import com.example.m3etvlauncher.shizuku.LauncherSwitcher
 import com.example.m3etvlauncher.shizuku.ShizukuManager
 import com.example.m3etvlauncher.shizuku.ShizukuState
 import kotlinx.coroutines.Dispatchers
@@ -56,14 +50,15 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val prefsRepo = g.prefs
 
     // ---- navigation ----
-    val stack = mutableStateListOf<Route>(Route.Home)
-    fun go(r: Route) { if (stack.lastOrNull() != r) stack.add(r) }
-    fun back(): Boolean = if (stack.size > 1) { stack.removeAt(stack.lastIndex); true } else false
-    fun home() { while (stack.size > 1) stack.removeAt(stack.lastIndex); homeFocusTick.intValue++ }
-    fun replace(r: Route) { stack.clear(); stack.add(r); if (r == Route.Home) homeFocusTick.intValue++ }
+    val nav = com.example.m3etvlauncher.core.Navigator()
+    val stack get() = nav.stack
+    fun go(r: Route) = nav.go(r)
+    fun back(): Boolean = nav.back()
+    fun home() = nav.home()
+    fun replace(r: Route) = nav.replace(r)
 
     /** Bumped whenever Home should (re)take initial focus. */
-    val homeFocusTick = androidx.compose.runtime.mutableIntStateOf(0)
+    val homeFocusTick get() = nav.homeFocusTick
 
     // ---- apps & prefs ----
     private val apps = MutableStateFlow<List<AppEntry>?>(null)
@@ -104,10 +99,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val focusedApp = _focusedApp.asStateFlow()
 
     // ---- launcher switching ----
-    private val _homes = MutableStateFlow<List<HomeApp>>(emptyList())
-    val homes = _homes.asStateFlow()
-    private val _homesEnabled = MutableStateFlow<Map<String, Boolean>>(emptyMap())
-    val homesEnabled = _homesEnabled.asStateFlow()
+    private val switcher = com.example.m3etvlauncher.core.HomeSwitchModel(app, viewModelScope, prefsRepo)
+    val homes = switcher.homes
+    val homesEnabled = switcher.enabled
     private val _log = MutableStateFlow<String?>(null)
     val log = _log.asStateFlow()
     private val _busy = MutableStateFlow(false)
@@ -202,11 +196,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         _channels.value = runCatching { g.tv.channels() }.getOrDefault(emptyList())
     }
 
-    fun refreshHomes() = viewModelScope.launch(Dispatchers.Default) {
-        val list = LauncherSwitcher.findOtherHomes(getApplication())
-        _homes.value = list
-        _homesEnabled.value = list.associate { it.packageName to LauncherSwitcher.isEnabled(getApplication(), it.packageName) }
-    }
+    fun refreshHomes() = switcher.refresh()
 
     fun launch(pkg: String) {
         if (kidsLocked.value) return
@@ -297,32 +287,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- shell-backed actions ----
-    fun takeOver(targets: Set<String>) = runShell {
-        val sb = StringBuilder()
-        val r = LauncherSwitcher.setAsDefaultHome(getApplication())
-        sb.appendLine("デフォルトのホームに設定: ${if (r.ok) "OK" else "失敗 ${r.err}"}")
-        val disabled = ui.value.prefs.disabledLaunchers.toMutableSet()
-        for (pkg in targets) {
-            val d = LauncherSwitcher.disable(pkg)
-            sb.appendLine("$pkg を無効化: ${if (d.ok) "OK" else "失敗 ${d.err.ifBlank { d.out }}"}")
-            if (d.ok) disabled += pkg
-        }
-        prefsRepo.update { it.copy(disabledLaunchers = disabled) }
-        sb.toString()
-    }
+    fun takeOver(targets: Set<String>) = runShell { switcher.takeOver(targets, ui.value.prefs.disabledLaunchers) }
 
-    fun restore() = runShell {
-        val sb = StringBuilder()
-        val all = ui.value.prefs.disabledLaunchers + _homesEnabled.value.filterValues { !it }.keys
-        val remaining = all.toMutableSet()
-        for (pkg in all) {
-            val r = LauncherSwitcher.enable(pkg)
-            sb.appendLine("$pkg を有効化: ${if (r.ok) "OK" else "失敗 ${r.err}"}")
-            if (r.ok) remaining -= pkg
-        }
-        prefsRepo.update { it.copy(disabledLaunchers = remaining) }
-        sb.toString()
-    }
+    fun restore() = runShell { switcher.restore(ui.value.prefs.disabledLaunchers) }
 
     fun shell(cmd: String, label: String = cmd) = runShell {
         val r = ShizukuManager.exec(cmd)
