@@ -55,7 +55,8 @@ class AppRepository(private val context: Context) {
                 AppEntry(
                     packageName = ai.packageName,
                     label = ri.loadLabel(pm).toString(),
-                    banner = banner?.toImage(320, 180),
+                    // With an icon pack the pack's icons are shown, also where the TV home would show the banner.
+                    banner = if (iconPack.isBlank()) banner?.toImage(320, 180) else null,
                     icon = run {
                         val packed = pack?.icon(android.content.ComponentName(ai.packageName, ai.name))
                         when {
@@ -67,7 +68,7 @@ class AppRepository(private val context: Context) {
                     },
                     isTvApp = ai.packageName in tvPkgs,
                     fg = runCatching { adaptive?.foreground?.toImage(64, 64) }.getOrNull(),
-                    mono = if (themed && android.os.Build.VERSION.SDK_INT >= 33)
+                    mono = if (themed && iconPack.isBlank() && android.os.Build.VERSION.SDK_INT >= 33)
                         runCatching { adaptive?.monochrome?.toImage(192, 192) }.getOrNull() else null,
                 )
             } }
