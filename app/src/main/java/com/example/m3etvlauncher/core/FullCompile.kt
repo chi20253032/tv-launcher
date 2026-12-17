@@ -66,12 +66,42 @@ object FullCompile {
         val st = status(ctx) ?: return@withLock null
         val pkg = ctx.packageName
         val r = when {
-            enabled && !isFull(st) -> ShizukuManager.tryExec("cmd package compile -m speed -f $pkg")
+            enabled && !isFull(st) -> compileAsNonHome(ctx)
             !enabled && isFull(st) -> ShizukuManager.tryExec("cmd package compile -m speed-profile -f $pkg")
             else -> null
         }
         lastError = r?.let { if (it.ok && "Failure" !in it.out) null else (it.err.ifBlank { it.out }).take(200) }
         status(ctx)
+    }
+
+    /**
+     * Android caps the home app at a partial compile (it compiles launchers like the system UI), so for the
+     * compile another home activity is set for a moment and this one is set back right after.
+     */
+    private suspend fun compileAsNonHome(ctx: Context): com.example.m3etvlauncher.shizuku.ShellResult? {
+        val pkg = ctx.packageName
+        val sp = ctx.getSharedPreferences("full_compile", Context.MODE_PRIVATE)
+        val other = ShizukuManager.tryExec("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
+            ?.out?.lines()?.map { it.trim() }?.filter { "/" in it && !it.startsWith(pkg) }
+            ?.sortedBy { if ("FallbackHome" in it) 1 else 0 }?.firstOrNull()
+        if (other == null) return ShizukuManager.tryExec("cmd package compile -m speed -f $pkg")
+        sp.edit().putBoolean("restoreHome", true).commit()
+        return try {
+            ShizukuManager.tryExec("cmd package set-home-activity --user 0 $other")
+            ShizukuManager.tryExec("cmd package compile -m speed -f $pkg")
+        } finally {
+            com.example.m3etvlauncher.shizuku.LauncherSwitcher.setAsDefaultHome(ctx)
+            sp.edit().remove("restoreHome").commit()
+        }
+    }
+
+    /** If the app died while another home was set for the compile, set this one back. */
+    private suspend fun restoreHomeIfNeeded(ctx: Context) {
+        val sp = ctx.getSharedPreferences("full_compile", Context.MODE_PRIVATE)
+        if (sp.getBoolean("restoreHome", false)) {
+            com.example.m3etvlauncher.shizuku.LauncherSwitcher.setAsDefaultHome(ctx)
+            sp.edit().remove("restoreHome").commit()
+        }
     }
 
     private fun underTest() = runCatching { Class.forName("androidx.test.runner.AndroidJUnitRunner") }.isSuccess
@@ -80,6 +110,7 @@ object FullCompile {
     suspend fun onStart(ctx: Context, enabled: suspend () -> Boolean) {
         if (underTest()) return
         ShizukuManager.state.first { it == ShizukuState.Ready }
+        restoreHomeIfNeeded(ctx)
         if (!enabled()) { ensure(ctx, false); return }
         // Tried already for this install and it didn't take: don't loop; the settings screen says why.
         if (ctx.getSharedPreferences("full_compile", Context.MODE_PRIVATE).getString("tried", null) == installId(ctx)) return

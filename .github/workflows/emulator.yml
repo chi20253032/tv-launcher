@@ -535,10 +535,8 @@ jobs:
             adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME || true
             adb shell cmd package set-home-activity com.google.android.tvlauncher/.MainActivity || true
             adb shell cmd package compile -m speed -f com.example.m3etvlauncher; adb shell pm art dump com.example.m3etvlauncher | grep status || true
-            adb shell pm disable-user --user 0 com.google.android.tvlauncher || true
-            echo ===DISABLED STOCK, OURS HOME===; adb shell cmd package set-home-activity com.example.m3etvlauncher/.MainActivity || true
-            adb shell cmd package compile -m speed -f com.example.m3etvlauncher; adb shell pm art dump com.example.m3etvlauncher | grep status || true
-            adb shell cmd package set-home-activity com.example.m3etvlauncher/.MainActivity || true
+            echo ===BACK TO OURS===; adb shell cmd role add-role-holder --user 0 android.app.role.HOME com.example.m3etvlauncher; adb shell cmd package set-home-activity --user 0 com.example.m3etvlauncher/.MainActivity
+            adb shell input keyevent 3; sleep 10; adb shell pidof com.example.m3etvlauncher || true
             adb shell pm art dump com.example.m3etvlauncher | grep status || true
             echo ===DUMPSYS AFTER===; adb shell dumpsys package com.example.m3etvlauncher | grep -n -i -B3 "status=" || true
 
