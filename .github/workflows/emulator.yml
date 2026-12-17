@@ -533,8 +533,10 @@ jobs:
             adb shell cmd package compile -m speed -f com.example.m3etvlauncher; adb shell pm art dump com.example.m3etvlauncher | grep status || true
             echo ===OTHER HOME===; adb shell cmd package compile -m verify -f com.example.m3etvlauncher >/dev/null
             adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME || true
-            O=$(adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tr -d '\r' | grep / | grep -v m3etvlauncher | head -1 | xargs); echo "other=$O"
-            adb shell cmd package set-home-activity "$O" || true
+            adb shell cmd package set-home-activity com.google.android.tvlauncher/.MainActivity || true
+            adb shell cmd package compile -m speed -f com.example.m3etvlauncher; adb shell pm art dump com.example.m3etvlauncher | grep status || true
+            adb shell pm disable-user --user 0 com.google.android.tvlauncher || true
+            echo ===DISABLED STOCK, OURS HOME===; adb shell cmd package set-home-activity com.example.m3etvlauncher/.MainActivity || true
             adb shell cmd package compile -m speed -f com.example.m3etvlauncher; adb shell pm art dump com.example.m3etvlauncher | grep status || true
             adb shell cmd package set-home-activity com.example.m3etvlauncher/.MainActivity || true
             adb shell pm art dump com.example.m3etvlauncher | grep status || true
