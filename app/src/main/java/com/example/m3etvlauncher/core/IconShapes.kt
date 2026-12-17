@@ -1,0 +1,106 @@
+package com.example.m3etvlauncher.core
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.Drawable
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialShapes
+import androidx.graphics.shapes.RoundedPolygon
+import androidx.graphics.shapes.toPath
+
+/**
+ * The built-in icon pack: every app icon redrawn in one M3E shape. Adaptive icons fill the shape with their own
+ * layers; old square icons sit on a soft tone of their own colour.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+object IconShapes {
+    const val PREFIX = "builtin:"
+
+    /** id -> (label, shape). */
+    val all: List<Triple<String, String, RoundedPolygon>> by lazy {
+        listOf(
+            Triple("circle", "M3E 円", MaterialShapes.Circle),
+            Triple("squircle", "M3E 角丸四角", MaterialShapes.Square),
+            Triple("cookie", "M3E クッキー", MaterialShapes.Cookie9Sided),
+            Triple("cookie4", "M3E クッキー（4）", MaterialShapes.Cookie4Sided),
+            Triple("clover", "M3E クローバー", MaterialShapes.Clover4Leaf),
+            Triple("sunny", "M3E サニー", MaterialShapes.Sunny),
+            Triple("pill", "M3E ピル", MaterialShapes.Pill),
+            Triple("gem", "M3E ジェム", MaterialShapes.Gem),
+            Triple("arch", "M3E アーチ", MaterialShapes.Arch),
+            Triple("flower", "M3E フラワー", MaterialShapes.Flower),
+        )
+    }
+
+    /** Entries for the icon pack list: "builtin:<id>" -> label. */
+    fun entries(): List<Pair<String, String>> = all.map { PREFIX + it.first to it.second }
+    fun label(id: String): String? = all.firstOrNull { PREFIX + it.first == id }?.second
+
+    fun shapeOf(id: String): RoundedPolygon? = all.firstOrNull { PREFIX + it.first == id }?.third
+
+    private val pathCache = HashMap<Pair<String, Int>, Path>()
+    private fun path(id: String, poly: RoundedPolygon, size: Int): Path = synchronized(pathCache) {
+        pathCache.getOrPut(id to size) {
+            poly.normalized().toPath().apply { transform(Matrix().apply { setScale(size.toFloat(), size.toFloat()) }) }
+        }
+    }
+
+    /** Draws [icon] inside the shape [id] at [size] px. */
+    fun render(id: String, icon: Drawable, size: Int = 192): Bitmap? {
+        val poly = shapeOf(id) ?: return null
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        c.save()
+        c.clipPath(path(id, poly, size))
+        if (icon is AdaptiveIconDrawable) {
+            // Layers are 108dp with the middle 72dp shown: draw them 1.5x so the shape crops the same part.
+            val pad = size / 4
+            icon.background?.let { it.setBounds(-pad, -pad, size + pad, size + pad); it.draw(c) }
+            icon.foreground?.let { it.setBounds(-pad, -pad, size + pad, size + pad); it.draw(c) }
+        } else {
+            c.drawColor(softTone(icon))
+            val inset = (size * 0.18f).toInt()
+            icon.setBounds(inset, inset, size - inset, size - inset); icon.draw(c)
+        }
+        c.restore()
+        return out
+    }
+
+    /** A light tone of the icon's average colour, for the space around an old square icon. */
+    private fun softTone(icon: Drawable): Int {
+        val b = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+        icon.setBounds(0, 0, 8, 8); icon.draw(Canvas(b))
+        var r = 0; var g = 0; var bl = 0; var n = 0
+        for (x in 0 until 8) for (y in 0 until 8) { val p = b.getPixel(x, y); if (Color.alpha(p) > 128) { r += Color.red(p); g += Color.green(p); bl += Color.blue(p); n++ } }
+        if (n == 0) return Color.rgb(236, 236, 240)
+        val hsv = FloatArray(3); Color.RGBToHSV(r / n, g / n, bl / n, hsv)
+        hsv[1] = (hsv[1] * 0.35f).coerceAtMost(0.3f); hsv[2] = 0.95f
+        return Color.HSVToColor(hsv)
+    }
+
+    /** Icon pack "masking" for apps a pack doesn't cover: back image, scaled icon, mask cut out, front image. */
+    fun compose(icon: Drawable, back: Drawable?, mask: Drawable?, upon: Drawable?, scale: Float, size: Int = 192): Bitmap {
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        back?.let { it.setBounds(0, 0, size, size); it.draw(c) }
+        val s = (size * scale).toInt().coerceIn(1, size); val o = (size - s) / 2
+        val layer = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val lc = Canvas(layer)
+        icon.setBounds(o, o, o + s, o + s); icon.draw(lc)
+        mask?.let {
+            val mb = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            it.setBounds(0, 0, size, size); it.draw(Canvas(mb))
+            lc.drawBitmap(mb, 0f, 0f, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_OUT) })
+        }
+        c.drawBitmap(layer, 0f, 0f, null)
+        upon?.let { it.setBounds(0, 0, size, size); it.draw(c) }
+        return out
+    }
+}

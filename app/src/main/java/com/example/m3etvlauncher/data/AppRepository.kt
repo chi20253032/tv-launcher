@@ -34,7 +34,8 @@ class AppRepository(private val context: Context) {
     private val pm = context.packageManager
 
     suspend fun loadApps(iconPack: String = "", themed: Boolean = true): List<AppEntry> = withContext(Dispatchers.IO) { kotlinx.coroutines.coroutineScope {
-        val pack = iconPack.takeIf { it.isNotBlank() }?.let { com.example.m3etvlauncher.core.IconPacks.load(context, it) }
+        val builtin = iconPack.takeIf { it.startsWith(com.example.m3etvlauncher.core.IconShapes.PREFIX) }
+        val pack = iconPack.takeIf { it.isNotBlank() && builtin == null }?.let { com.example.m3etvlauncher.core.IconPacks.load(context, it) }
         val leanback = pm.queryIntentActivities(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER), 0
         )
@@ -55,7 +56,15 @@ class AppRepository(private val context: Context) {
                     packageName = ai.packageName,
                     label = ri.loadLabel(pm).toString(),
                     banner = banner?.toImage(320, 180),
-                    icon = (pack?.icon(android.content.ComponentName(ai.packageName, ai.name)) ?: raw).toImage(192, 192),
+                    icon = run {
+                        val packed = pack?.icon(android.content.ComponentName(ai.packageName, ai.name))
+                        when {
+                            packed != null -> packed.toImage(192, 192)
+                            builtin != null -> com.example.m3etvlauncher.core.IconShapes.render(builtin, raw)?.asImageBitmap() ?: raw.toImage(192, 192)
+                            pack != null -> pack.fallback(raw)?.asImageBitmap() ?: raw.toImage(192, 192)
+                            else -> raw.toImage(192, 192)
+                        }
+                    },
                     isTvApp = ai.packageName in tvPkgs,
                     fg = runCatching { adaptive?.foreground?.toImage(64, 64) }.getOrNull(),
                     mono = if (themed && android.os.Build.VERSION.SDK_INT >= 33)

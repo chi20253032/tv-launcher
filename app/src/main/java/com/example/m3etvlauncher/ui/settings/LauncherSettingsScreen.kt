@@ -312,7 +312,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         { v -> vm.updatePrefs { it.copy(tintScope = v) } }, { tintDialog = false })
     if (iconPackDialog) {
         val ctx = androidx.compose.ui.platform.LocalContext.current
-        val packs = remember { listOf("" to "なし（アプリのアイコン）") + com.example.m3etvlauncher.core.IconPacks.list(ctx) }
+        val packs = remember { listOf("" to "なし（アプリのアイコン）") + com.example.m3etvlauncher.core.IconShapes.entries() + com.example.m3etvlauncher.core.IconPacks.list(ctx) }
         ChoiceDialog("アイコンパック", packs, packs.firstOrNull { it.first == prefs.iconPack }, { it.second },
             { pk -> vm.updatePrefs { it.copy(iconPack = pk.first) } }, { iconPackDialog = false })
     }
@@ -372,6 +372,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
 @androidx.compose.runtime.Composable
 private fun IconPackLabel(pkg: String): String {
     if (pkg.isBlank()) return "なし"
+    com.example.m3etvlauncher.core.IconShapes.label(pkg)?.let { return "$it（内蔵）" }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     return androidx.compose.runtime.remember(pkg) {
         runCatching { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
