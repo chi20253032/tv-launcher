@@ -529,9 +529,14 @@ jobs:
             echo ===ART BEFORE===; adb shell pm art dump com.example.m3etvlauncher || true
             echo ===COMPILE===; adb shell cmd package compile -m speed -f com.example.m3etvlauncher || true
             echo ===ART AFTER===; adb shell pm art dump com.example.m3etvlauncher || true
-            echo ===ART OPTIMIZE===; adb shell pm art optimize-package -m speed -f com.example.m3etvlauncher || true
-            adb shell pm art dump com.example.m3etvlauncher | grep status || true
-            echo ===EVERYTHING===; adb shell cmd package compile -m everything -f com.example.m3etvlauncher || true
+            echo ===SETPROP===; adb shell setprop dalvik.vm.systemuicompilerfilter speed; adb shell getprop dalvik.vm.systemuicompilerfilter
+            adb shell cmd package compile -m speed -f com.example.m3etvlauncher; adb shell pm art dump com.example.m3etvlauncher | grep status || true
+            echo ===OTHER HOME===; adb shell cmd package compile -m verify -f com.example.m3etvlauncher >/dev/null
+            adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME || true
+            O=$(adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tr -d '\r' | grep / | grep -v m3etvlauncher | head -1 | xargs); echo "other=$O"
+            adb shell cmd package set-home-activity "$O" || true
+            adb shell cmd package compile -m speed -f com.example.m3etvlauncher; adb shell pm art dump com.example.m3etvlauncher | grep status || true
+            adb shell cmd package set-home-activity com.example.m3etvlauncher/.MainActivity || true
             adb shell pm art dump com.example.m3etvlauncher | grep status || true
             echo ===DUMPSYS AFTER===; adb shell dumpsys package com.example.m3etvlauncher | grep -n -i -B3 "status=" || true
 
