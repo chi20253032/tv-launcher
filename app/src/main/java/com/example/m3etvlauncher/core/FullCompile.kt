@@ -30,11 +30,28 @@ object FullCompile {
     private val FULL = setOf("speed", "everything")
     private val ORDER = listOf("everything", "speed", "speed-profile", "space-profile", "space", "verify", "quicken", "extract", "assume-verified", "run-from-apk", "error")
 
+    /** The status lines that were read, for the settings screen. */
+    @Volatile var lastRaw: String? = null
+
     /** ART compile status of this app (e.g. "speed", "speed-profile", "verify"), or null if it can't be read. */
     suspend fun status(ctx: Context): String? {
-        val out = ShizukuManager.tryExec("dumpsys package dexopt ${ctx.packageName}")?.out?.takeIf { "status=" in it }
-            ?: ShizukuManager.tryExec("dumpsys package ${ctx.packageName}")?.out ?: return null
-        return parse(out).also { lastStatus = it }
+        val pkg = ctx.packageName
+        // Android 14+: ART's own dump, for this package only.
+        val art = ShizukuManager.tryExec("pm art dump $pkg")?.out?.takeIf { "status=" in it }
+        val text = art ?: section(ShizukuManager.tryExec("dumpsys package dexopt")?.out.orEmpty(), pkg)
+            ?: section(ShizukuManager.tryExec("dumpsys package $pkg")?.out.orEmpty(), pkg) ?: return null
+        lastRaw = text.lines().filter { "status=" in it }.joinToString("\n") { it.trim() }.take(300)
+        return parse(text).also { lastStatus = it }
+    }
+
+    /** The lines that belong to [pkg] in a dump that lists many packages: its "[pkg]" line and what is indented under it. */
+    fun section(dump: String, pkg: String): String? {
+        val lines = dump.lines()
+        val i = lines.indexOfFirst { it.trim() == "[$pkg]" }
+        if (i < 0) return null
+        val indent = lines[i].takeWhile { it == ' ' }.length
+        val body = lines.drop(i + 1).takeWhile { it.isBlank() || it.takeWhile { c -> c == ' ' }.length > indent }
+        return body.joinToString("\n").takeIf { "status=" in it }
     }
 
     /** The weakest status listed (every ABI and file must be full for the app to count as full). */
@@ -64,8 +81,14 @@ object FullCompile {
         if (underTest()) return
         ShizukuManager.state.first { it == ShizukuState.Ready }
         if (!enabled()) { ensure(ctx, false); return }
+        // Tried already for this install and it didn't take: don't loop; the settings screen says why.
+        if (ctx.getSharedPreferences("full_compile", Context.MODE_PRIVATE).getString("tried", null) == installId(ctx)) return
         if (!isFull(status(ctx))) optimizeWithScreen(ctx)
     }
+
+    private fun installId(ctx: Context) = runCatching {
+        ctx.packageManager.getPackageInfo(ctx.packageName, 0).let { "${it.longVersionCode}:${it.lastUpdateTime}" }
+    }.getOrDefault("")
 
     /**
      * Compiles with the loading screen up. ART gives no progress, so the percentage follows the time the last
@@ -84,7 +107,8 @@ object FullCompile {
             val st = withTimeoutOrNull(10 * 60_000L) { ensure(ctx, true) }
             ticker.cancel(); st
         }
-        sp.edit().putLong("ms", System.currentTimeMillis() - t0).apply()
+        sp.edit().putLong("ms", System.currentTimeMillis() - t0).putString("tried", installId(ctx)).apply()
+        if (done != null && !isFull(done) && lastError == null) lastError = "命令は成功しましたが状態が変わりません（${lastRaw ?: done}）"
         progress.value = 1f
         delay(400)
         if (isFull(done)) {

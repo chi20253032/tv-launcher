@@ -59,3 +59,11 @@ class V41Test {
         org.junit.Assert.assertEquals(2, g.size); org.junit.Assert.assertEquals(2, g.first().count)
     }
 }
+
+class FullCompileSectionTest {
+    @org.junit.Test fun onlyOwnPackage() {
+        val dump = "Dexopt state:\n  [com.other]\n    path: /a\n      arm64: [status=verify]\n  [com.example.m3etvlauncher]\n    path: /b\n      arm64: [status=speed] [reason=cmdline]\n  [com.third]\n      arm64: [status=quicken]\n"
+        val sec = com.example.m3etvlauncher.core.FullCompile.section(dump, "com.example.m3etvlauncher")!!
+        org.junit.Assert.assertEquals("speed", com.example.m3etvlauncher.core.FullCompile.parse(sec))
+    }
+}

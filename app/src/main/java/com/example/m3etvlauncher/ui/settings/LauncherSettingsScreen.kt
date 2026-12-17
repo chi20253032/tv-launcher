@@ -126,8 +126,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
             var st by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(FC.lastStatus) }
             androidx.compose.runtime.LaunchedEffect(prefs.fullCompile) {
                 st = FC.status(ctx)
-                if (prefs.fullCompile && st != null && !FC.isFull(st)) st = FC.optimizeWithScreen(ctx)
-                else if (!prefs.fullCompile && FC.isFull(st)) st = FC.ensure(ctx, false)
+                if (!prefs.fullCompile && FC.isFull(st)) st = FC.ensure(ctx, false)
             }
             SwitchRow("アプリ全体を最適化", "全部を先に機械語にして速く動かします（Shizuku が必要）・今: " + when {
                 FC.isFull(st) -> "全体を最適化済み"; st == null -> "確認できません（Shizuku を確認）"
