@@ -508,6 +508,10 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: Latest release APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download -R ${{ github.repository }} -p '*.apk' -O rel.apk
       - name: Check
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -517,7 +521,7 @@ jobs:
           profile: tv_1080p
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
-            adb install -r -g app/build/outputs/apk/debug/app-debug.apk
+            adb install -r -g rel.apk
             echo ===ART BEFORE===; adb shell pm art dump com.example.m3etvlauncher || true
             echo ===COMPILE===; adb shell cmd package compile -m speed -f com.example.m3etvlauncher || true
             echo ===ART AFTER===; adb shell pm art dump com.example.m3etvlauncher || true
