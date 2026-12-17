@@ -89,8 +89,13 @@ jobs:
           BETA_NOTE=""
           [ -n "$PRERELEASE" ] && BETA_NOTE="**ベータ版**：テストが終わる前の版です。Obtainium では「プレリリースを含める」をオンにすると届きます。"$'\n\n'
           NOTES="${BETA_NOTE}署名証明書 SHA-256: \`$CERT\`（端末の 設定 → デバイス情報 で表示される値と一致すれば上書き更新できます）"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" m3e-tv-launcher-*.apk --clobber
-          else
-            gh release create "$TAG" m3e-tv-launcher-*.apk --target "$GITHUB_SHA" --generate-notes --notes "$NOTES" --title "$TAG" $PRERELEASE
-          fi
+          # GitHub sometimes answers 403 for a moment: try a few times.
+          for i in 1 2 3 4 5; do
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release upload "$TAG" m3e-tv-launcher-*.apk --clobber && break
+            else
+              gh release create "$TAG" m3e-tv-launcher-*.apk --target "$GITHUB_SHA" --generate-notes --notes "$NOTES" --title "$TAG" $PRERELEASE && break
+            fi
+            [ $i = 5 ] && exit 1
+            sleep $((i * 20))
+          done
