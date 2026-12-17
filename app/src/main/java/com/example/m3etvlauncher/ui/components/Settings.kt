@@ -50,6 +50,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -88,7 +89,7 @@ fun SettingsPage(
                 }
                 subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp)) }
                 LazyColumn(
-                    Modifier.weight(1f).fillMaxWidth().focusRequester(firstFocus),
+                    Modifier.weight(1f).fillMaxWidth().focusRequester(firstFocus).focusRestorer(),
                     contentPadding = PaddingValues(vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     content = content,
@@ -106,7 +107,7 @@ fun SettingsPage(
             }
             Spacer(Modifier.width(48.dp))
             LazyColumn(
-                Modifier.weight(1f).widthIn(max = 900.dp).focusRequester(firstFocus),
+                Modifier.weight(1f).widthIn(max = 900.dp).focusRequester(firstFocus).focusRestorer(),
                 contentPadding = PaddingValues(vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 content = content,

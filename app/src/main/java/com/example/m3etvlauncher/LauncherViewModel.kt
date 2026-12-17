@@ -102,10 +102,11 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     private val switcher = com.example.m3etvlauncher.core.HomeSwitchModel(app, viewModelScope, prefsRepo)
     val homes = switcher.homes
     val homesEnabled = switcher.enabled
-    private val _log = MutableStateFlow<String?>(null)
-    val log = _log.asStateFlow()
-    private val _busy = MutableStateFlow(false)
-    val busy = _busy.asStateFlow()
+    /** Shell-backed actions and their log line live in their own model. */
+    private val shellModel = com.example.m3etvlauncher.core.ShellModel(viewModelScope) { refreshHomes() }
+    val log = shellModel.log
+    val busy = shellModel.busy
+    private val _log get() = shellModel.logState
 
     // ---- kids daily limit ----
     private val kids = com.example.m3etvlauncher.core.KidsLimitModel(app, viewModelScope, prefsRepo) { enforceKidsLimit(it) }
@@ -274,20 +275,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     fun restore() = runShell { switcher.restore(ui.value.prefs.disabledLaunchers) }
 
-    fun shell(cmd: String, label: String = cmd) = runShell {
-        val r = ShizukuManager.exec(cmd)
-        "$label: ${if (r.ok) "OK" else "失敗 ${r.err.ifBlank { r.out }}"}"
-    }
+    fun shell(cmd: String, label: String = cmd) = shellModel.shell(cmd, label)
 
     /** Open the device's own launcher as an app; the default home stays ours. */
     fun openStockLauncher(h: HomeApp) = runShell { com.example.m3etvlauncher.core.StockLauncher.open(getApplication(), h.packageName, h.label) }
 
-    fun runShell(block: suspend () -> String) = viewModelScope.launch {
-        _busy.value = true
-        _log.value = runCatching { block() }.getOrElse { "エラー: ${it.message}" }
-        refreshHomes()
-        _busy.value = false
-    }
+    fun runShell(block: suspend () -> String) = shellModel.run(block)
 
-    fun clearLog() { _log.value = null }
+    fun clearLog() = shellModel.clear()
 }

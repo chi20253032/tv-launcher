@@ -40,6 +40,7 @@ class App : Application() {
     @OptIn(kotlinx.coroutines.FlowPreview::class)
     private fun startAutoBackup() {
         scope.launch {
+            kotlinx.coroutines.delay(5_000)   // not during start-up
             prefs.prefs
                 .map { it.copy(history = emptyList()) }
                 .distinctUntilChanged()
