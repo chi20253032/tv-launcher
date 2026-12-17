@@ -34,4 +34,12 @@ object CrashLog {
         .sortedByDescending { it.count }
 
     fun clear(ctx: Context) { dir(ctx).listFiles()?.forEach { it.delete() } }
+
+    /** Everything to paste into a bug report: app and device first, then each kind of error with its count. */
+    fun report(ctx: android.content.Context): String {
+        val v = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull()
+        val head = "M3E TV Launcher $v / Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT}) / ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}" +
+            "\n最適化: ${FullCompile.lastStatus ?: "不明"}"
+        return head + "\n\n" + grouped(ctx).joinToString("\n\n---\n\n") { "【${it.count} 回】\n" + it.latest.readText() }
+    }
 }

@@ -159,9 +159,10 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
                 title = { androidx.compose.material3.Text("エラーの記録") },
                 text = { androidx.compose.foundation.lazy.LazyColumn { items(groups.size) { i -> androidx.compose.material3.Text("【${groups[i].count} 回】\n" + groups[i].latest.readText().take(1500), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 12.dp)) } } },
                 confirmButton = { androidx.compose.material3.TextButton(onClick = {
-                    val text = crashes.joinToString("\n\n---\n\n") { it.readText() }
+                    val text = com.example.m3etvlauncher.core.CrashLog.report(ctx)
+                    ctx.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("エラーの記録", text))
                     runCatching { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text), "エラーの記録を共有").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                }) { androidx.compose.material3.Text("共有") } },
+                }) { androidx.compose.material3.Text("コピー・共有") } },
                 dismissButton = { androidx.compose.material3.TextButton(onClick = { com.example.m3etvlauncher.core.CrashLog.clear(ctx); crashes = emptyList(); show = false }) { androidx.compose.material3.Text("消す") } })
         }
         header("標準ランチャーの置き換え")

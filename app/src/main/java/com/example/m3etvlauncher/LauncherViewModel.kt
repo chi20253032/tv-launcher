@@ -225,29 +225,12 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun editProfile(f: (com.example.m3etvlauncher.data.Profile) -> com.example.m3etvlauncher.data.Profile) =
         updatePrefs { p -> p.copy(profiles = p.profiles.map { if (it.id == p.profile.id) f(it) else it }) }
-    /** Phone dock contents (keeps at most five). */
-    fun editPhoneDock(f: (List<String>) -> List<String>) = updatePrefs { p -> p.copy(phoneDock = f(p.phoneDock).distinct().take(5)) }
-    /** Drag on the phone home: move [pkg] to [to] among [visible]; the dock is frozen so it doesn't shift. */
-    fun reorderHome(visible: List<String>, pkg: String, to: Int, dock: List<String>) = updatePrefs { p ->
-        val l = visible.toMutableList(); l.remove(pkg); l.add(to.coerceIn(0, l.size), pkg)
-        val fav = l + p.profile.favorites.filter { it !in l }
-        p.copy(phoneDock = p.phoneDock.ifEmpty { dock }, profiles = p.profiles.map { if (it.id == p.profile.id) it.copy(favorites = fav) else it })
-    }
-    /** Phone home layout: apps and empty places ("_gap") in order. Trailing empty places are dropped unless [keepGaps]. */
-    fun setHomeSlots(tokens: List<String>, dock: List<String>, keepGaps: Boolean = false) = updatePrefs { p ->
-        var t = tokens
-        if (!keepGaps) t = t.dropLastWhile { it.startsWith(com.example.m3etvlauncher.ui.phone.GAP) }
-        val fav = t + p.profile.favorites.filter { it !in t && !it.startsWith(com.example.m3etvlauncher.ui.phone.GAP) }
-        p.copy(phoneDock = p.phoneDock.ifEmpty { dock }, profiles = p.profiles.map { if (it.id == p.profile.id) it.copy(favorites = fav) else it })
-    }
-    /** Drop one app onto another: they become a new folder (or join the folder the target is already in). */
-    fun mergeIntoFolder(target: String, dragged: String, dock: List<String>) = updatePrefs { p ->
-        val prof = p.profile
-        val folders = prof.folders + com.example.m3etvlauncher.data.AppFolder(name = "フォルダ", apps = listOf(target, dragged))
-        val visible = ui.value.let { u -> (u.favorites.ifEmpty { u.otherApps + u.tvApps }).map { it.packageName } }
-        val fav = (prof.favorites.ifEmpty { visible }) - target - dragged
-        p.copy(phoneDock = p.phoneDock.ifEmpty { dock }, profiles = p.profiles.map { if (it.id == prof.id) it.copy(folders = folders, favorites = fav) else it })
-    }
+    /** Phone home layout edits live in their own model. */
+    val layout = com.example.m3etvlauncher.core.HomeLayoutModel(viewModelScope, prefsRepo) { ui.value }
+    fun editPhoneDock(f: (List<String>) -> List<String>) = layout.editPhoneDock(f)
+    fun reorderHome(visible: List<String>, pkg: String, to: Int, dock: List<String>) = layout.reorderHome(visible, pkg, to, dock)
+    fun setHomeSlots(tokens: List<String>, dock: List<String>, keepGaps: Boolean = false) = layout.setHomeSlots(tokens, dock, keepGaps)
+    fun mergeIntoFolder(target: String, dragged: String, dock: List<String>) = layout.mergeIntoFolder(target, dragged, dock)
     /** Save a backup right away (layout, folders, dock and settings). */
     fun backupNow() = runShell {
         val p = prefsRepo.prefs.first()
