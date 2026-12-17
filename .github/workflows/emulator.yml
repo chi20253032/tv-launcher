@@ -522,9 +522,17 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             adb install -r -g rel.apk
+            adb shell cmd package set-home-activity com.example.m3etvlauncher/.MainActivity || true
+            adb shell input keyevent 3; sleep 8
+            echo ===PROPS===; adb shell getprop | grep -iE "low_ram|dex2oat|pm.dexopt|compilerfilter" || true
+            echo ===HOME RUNNING===; adb shell pidof com.example.m3etvlauncher || true
             echo ===ART BEFORE===; adb shell pm art dump com.example.m3etvlauncher || true
             echo ===COMPILE===; adb shell cmd package compile -m speed -f com.example.m3etvlauncher || true
             echo ===ART AFTER===; adb shell pm art dump com.example.m3etvlauncher || true
+            echo ===ART OPTIMIZE===; adb shell pm art optimize-package -m speed -f com.example.m3etvlauncher || true
+            adb shell pm art dump com.example.m3etvlauncher | grep status || true
+            echo ===EVERYTHING===; adb shell cmd package compile -m everything -f com.example.m3etvlauncher || true
+            adb shell pm art dump com.example.m3etvlauncher | grep status || true
             echo ===DUMPSYS AFTER===; adb shell dumpsys package com.example.m3etvlauncher | grep -n -i -B3 "status=" || true
 
   publish:
