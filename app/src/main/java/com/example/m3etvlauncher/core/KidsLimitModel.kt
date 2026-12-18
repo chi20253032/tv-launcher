@@ -27,7 +27,7 @@ class KidsLimitModel(private val app: Application, scope: CoroutineScope, prefs:
 
     /** Locked when the daily limit is used up or during bedtime. */
     val locked: StateFlow<Boolean> = combine(_usedMin, prefs.prefs, hour) { used, p, h ->
-        p.profile.kids && ((p.profile.dailyLimitMin > 0 && used >= p.profile.dailyLimitMin) || p.inBedtime(h))
+        p.profile.kids && ((p.profile.limitToday() > 0 && used >= p.profile.limitToday()) || p.inBedtime(h))
     }.stateIn(scope, SharingStarted.Eagerly, false)
 
     init {
@@ -43,7 +43,7 @@ class KidsLimitModel(private val app: Application, scope: CoroutineScope, prefs:
                     val over = appsOverLimit(p.appLimits, today)
                     (over - _blocked.value).forEach { ShizukuManager.tryExec("am force-stop $it") }
                     _blocked.value = over
-                    val overTotal = p.dailyLimitMin > 0 && _usedMin.value >= p.dailyLimitMin
+                    val overTotal = p.limitToday() > 0 && _usedMin.value >= p.limitToday()
                     if (overTotal && !enforced) enforce(p.allowed)
                     enforced = overTotal   // resets after midnight when usage drops back
                     delay(60_000)

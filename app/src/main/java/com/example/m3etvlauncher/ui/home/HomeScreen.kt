@@ -515,10 +515,25 @@ private fun KidsLockedScreen(vm: LauncherViewModel) {
     ) {
         Text("🌙", style = MaterialTheme.typography.displayLarge)
         Text("今日はここまで", style = MaterialTheme.typography.displaySmall)
-        Text("${ui.prefs.profile.name} の今日の利用時間（${ui.prefs.profile.dailyLimitMin} 分）が終わりました。",
+        Text("${ui.prefs.profile.name} の今日の利用時間（${ui.prefs.profile.limitToday()} 分）が終わりました。",
             style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         androidx.compose.material3.Button(onClick = { vm.go(Route.Profiles) }, modifier = Modifier.focusRequester(focus)) {
             Text("プロフィールを切り替える（PIN）")
+        }
+        if (ui.prefs.profile.dailyLimitMin > 0) {
+            var ask by remember { mutableStateOf(false) }
+            var wrong by remember { mutableStateOf(false) }
+            androidx.compose.material3.FilledTonalButton(onClick = { ask = true }) { Text("ごほうび：あと 15 分（大人の PIN）") }
+            if (wrong) Text(if (ui.prefs.pin.isBlank()) "先に設定で大人の PIN を決めてください" else "PIN が違います", color = MaterialTheme.colorScheme.error)
+            if (ask) com.example.m3etvlauncher.ui.components.TextInputDialog("大人の PIN", label = "PIN", password = true, number = true,
+                onConfirm = { pin ->
+                    ask = false
+                    if (ui.prefs.pin.isNotBlank() && pin == ui.prefs.pin) {
+                        wrong = false
+                        val id = ui.prefs.profile.id
+                        vm.updatePrefs { p -> p.copy(profiles = p.profiles.map { if (it.id == id) it.withBonus(15) else it }) }
+                    } else wrong = true
+                }, onDismiss = { ask = false })
         }
     }
     LaunchedEffect(Unit) { focus.requestWhenReady() }

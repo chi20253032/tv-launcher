@@ -90,3 +90,12 @@ class VoiceDeviceTest {
         org.junit.Assert.assertEquals(v.Command.Open("com.google.android.youtube"), v.parse("YouTubeを開いて", apps))
     }
 }
+
+class KidsBonusTest {
+    @org.junit.Test fun bonus() {
+        val p = com.example.m3etvlauncher.data.Profile(name = "k", kids = true, dailyLimitMin = 60)
+        org.junit.Assert.assertEquals(60, p.limitToday())
+        org.junit.Assert.assertEquals(90, p.withBonus(15).withBonus(15).limitToday())
+        org.junit.Assert.assertEquals(60, p.copy(bonusDay = 1, bonusMin = 30).limitToday())
+    }
+}

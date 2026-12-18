@@ -39,7 +39,23 @@ data class Profile(
     val autoTo: Int = -1,
     /** Days the schedule applies (1 = Sunday … 7 = Saturday, as Calendar); empty = every day. */
     val autoDays: Set<Int> = emptySet(),
-)
+    /** Kids: extra minutes granted for one day (the day is yyyy*1000 + day of year). */
+    val bonusDay: Int = 0,
+    val bonusMin: Int = 0,
+) {
+    /** Today's limit with any extra time granted today (0 = unlimited). */
+    fun limitToday(): Int {
+        if (dailyLimitMin <= 0) return 0
+        val c = java.util.Calendar.getInstance()
+        val today = c.get(java.util.Calendar.YEAR) * 1000 + c.get(java.util.Calendar.DAY_OF_YEAR)
+        return dailyLimitMin + if (bonusDay == today) bonusMin else 0
+    }
+    fun withBonus(min: Int): Profile {
+        val c = java.util.Calendar.getInstance()
+        val today = c.get(java.util.Calendar.YEAR) * 1000 + c.get(java.util.Calendar.DAY_OF_YEAR)
+        return copy(bonusDay = today, bonusMin = (if (bonusDay == today) bonusMin else 0) + min)
+    }
+}
 
 /** The profile whose schedule covers [hour], if any. */
 fun List<Profile>.scheduledFor(hour: Int, day: Int = 0): Profile? = firstOrNull { p ->
