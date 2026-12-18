@@ -55,7 +55,7 @@
             android:excludeFromRecents="true"
             android:resumeWhilePausing="true"
             android:screenOrientation="unspecified"
-            android:windowSoftInputMode="adjustResize"
+            android:windowSoftInputMode="adjustNothing|stateHidden"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode|density"
             tools:ignore="DiscouragedApi,LockedOrientationActivity">
             <intent-filter>

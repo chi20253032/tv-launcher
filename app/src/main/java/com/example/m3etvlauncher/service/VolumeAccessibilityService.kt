@@ -1,5 +1,12 @@
 package com.example.m3etvlauncher.service
 
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.background
 import android.accessibilityservice.AccessibilityService
 import android.graphics.PixelFormat
 import android.media.AudioManager
@@ -61,7 +68,7 @@ class VolumeAccessibilityService : AccessibilityService() {
             setContent {
                 LauncherTheme(ThemeSeed.Dynamic) {
                     AnimatedVisibility(visible, enter = fadeIn() + slideInHorizontally { it }, exit = fadeOut() + slideOutHorizontally { it }) {
-                        VolumePill(level, max, muted)
+                        if (phone) PhoneVolume(level, max, muted) { v -> setLevel(v) } else VolumePill(level, max, muted)
                     }
                 }
             }
@@ -69,11 +76,36 @@ class VolumeAccessibilityService : AccessibilityService() {
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,
+            // On a phone the slider can be dragged, so it takes touches; on a TV nothing is touched.
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or (if (phone) WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL else WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE),
             PixelFormat.TRANSLUCENT,
-        ).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+        ).apply {
+            // Phones: up by the volume keys on the right edge, like the system panel. TVs: centred on the right.
+            gravity = if (phone) Gravity.END or Gravity.TOP else Gravity.END or Gravity.CENTER_VERTICAL
+            if (phone) y = (resources.displayMetrics.heightPixels * 0.18f).toInt()
+        }
         runCatching { wm.addView(cv, lp) }
         view = cv
+    }
+
+    private val phone by lazy { !packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) }
+    private var stream = AudioManager.STREAM_MUSIC
+
+    /** On a phone with nothing playing the keys change the ringer, as the system does; otherwise media. */
+    private fun stream(): Int {
+        val am = getSystemService(AudioManager::class.java)
+        return if (phone && !am.isMusicActive && am.mode == AudioManager.MODE_NORMAL) AudioManager.STREAM_RING else AudioManager.STREAM_MUSIC
+    }
+
+    private fun read(am: AudioManager) {
+        level = am.getStreamVolume(stream); max = am.getStreamMaxVolume(stream); muted = am.isStreamMute(stream)
+    }
+
+    private fun setLevel(v: Int) {
+        val am = getSystemService(AudioManager::class.java)
+        runCatching { am.setStreamVolume(stream, v.coerceIn(0, max), 0) }
+        read(am)
+        handler.removeCallbacks(hide); handler.postDelayed(hide, 2000)
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
@@ -85,10 +117,9 @@ class VolumeAccessibilityService : AccessibilityService() {
         }
         if (event.action == KeyEvent.ACTION_DOWN) {
             val am = getSystemService(AudioManager::class.java)
-            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, dir, 0)
-            level = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-            max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-            muted = am.isStreamMute(AudioManager.STREAM_MUSIC)
+            stream = stream()
+            am.adjustStreamVolume(stream, dir, 0)
+            read(am)
             visible = true
             handler.removeCallbacks(hide); handler.postDelayed(hide, 2000)
         }
@@ -128,3 +159,28 @@ private fun VolumePill(level: Int, max: Int, muted: Boolean) {
         }
     }
 }
+
+/** Phone volume: a tall narrow slider by the volume keys; drag or tap it to set the level. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@androidx.compose.runtime.Composable
+private fun PhoneVolume(level: Int, max: Int, muted: Boolean, onSet: (Int) -> Unit) {
+    val frac = if (muted || max == 0) 0f else level / max.toFloat()
+    Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 6.dp, shadowElevation = 4.dp, modifier = Modifier.padding(end = 12.dp)) {
+        Column(Modifier.padding(8.dp).width(48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.width(44.dp).height(180.dp)
+                .roundClip()) {
+                val h = constraints.maxHeight.toFloat()
+                fun at(y: Float) = onSet(kotlin.math.round((1f - (y / h).coerceIn(0f, 1f)) * max).toInt())
+                androidx.compose.foundation.layout.Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .pointerInput(max) { detectTapGestures { at(it.y) } }
+                    .pointerInput(max) { detectVerticalDragGestures { ch, _ -> ch.consume(); at(ch.position.y) } })
+                androidx.compose.foundation.layout.Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(frac)
+                    .background(MaterialTheme.colorScheme.primary))
+            }
+            Icon(if (muted || level == 0) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp, null, Modifier.padding(bottom = 4.dp))
+        }
+    }
+}
+
+private fun Modifier.roundClip() = this.then(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp)))
