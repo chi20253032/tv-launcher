@@ -142,6 +142,18 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        // Calendar icons of the built-in pack show the date: draw them again after midnight.
+        viewModelScope.launch {
+            while (true) {
+                val c = java.util.Calendar.getInstance()
+                val next = (c.clone() as java.util.Calendar).apply { add(java.util.Calendar.DAY_OF_YEAR, 1); set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 5) }
+                delay(next.timeInMillis - c.timeInMillis)
+                if (prefsRepo.current().iconPack.startsWith(com.example.m3etvlauncher.core.IconShapes.PREFIX)) reload()
+            }
+        }
+    }
+
+    init {
         // A different icon pack reloads the app list with its icons.
         viewModelScope.launch {
             prefsRepo.prefs.map { listOf(it.iconPack, it.themedIcons, it.appIcons, it.iconStyle, it.customSeed, it.tvPackIcons) }.distinctUntilChanged().drop(1).collect { reload() }

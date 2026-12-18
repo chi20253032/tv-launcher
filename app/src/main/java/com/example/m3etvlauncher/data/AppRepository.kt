@@ -88,12 +88,19 @@ class AppRepository(private val context: Context) {
             .sortedBy { it.label.lowercase() }
     } }
 
+    private val calendars by lazy {
+        runCatching { pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR), 0).map { it.activityInfo.packageName }.toSet() }.getOrDefault(emptySet()) +
+            setOf("com.google.android.calendar", "com.samsung.android.calendar", "com.android.calendar")
+    }
+    private fun isCalendar(pkg: String) = pkg in calendars
+
     /** Built-in shaped icons are kept on disk, so later starts don't draw them again. */
     private fun cachedShape(ai: android.content.pm.ActivityInfo, shape: String, cfg: IconConfig, raw: Drawable): Bitmap? {
         val ver = runCatching { pm.getPackageInfo(ai.packageName, 0).let { "${it.longVersionCode}-${it.lastUpdateTime}" } }.getOrDefault("0")
         val key = "${ai.packageName}_${ai.name.hashCode()}_${ver}_${shape.removePrefix(com.example.m3etvlauncher.core.IconShapes.PREFIX)}_${cfg.style}_${if (cfg.style == "theme") cfg.themeColor else 0}".replace(Regex("[^A-Za-z0-9._-]"), "_")
         val dir = java.io.File(context.cacheDir, "icons").apply { mkdirs() }
         val f = java.io.File(dir, "$key.png")
+        if (isCalendar(ai.packageName)) return com.example.m3etvlauncher.core.IconShapes.renderCalendar(shape, raw, style = cfg.style, themeColor = cfg.themeColor)
         if (f.exists()) runCatching { android.graphics.BitmapFactory.decodeFile(f.path) }.getOrNull()?.let { return it }
         val b = com.example.m3etvlauncher.core.IconShapes.render(shape, raw, style = cfg.style, themeColor = cfg.themeColor) ?: return null
         runCatching { f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }

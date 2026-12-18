@@ -96,6 +96,33 @@ object IconShapes {
         return out
     }
 
+    /** Calendar apps in the built-in pack: today's date in the shape, in the app's own colour. */
+    fun renderCalendar(id: String, icon: Drawable, size: Int = 192, style: String = "app", themeColor: Int = 0xFF6750A4.toInt()): Bitmap? {
+        val poly = shapeOf(id) ?: return null
+        val tone = if (style == "theme") themeColor else if (style == "mono") Color.rgb(48, 46, 52) else averageColor(icon)
+        val hsv = FloatArray(3); Color.colorToHSV(tone, hsv)
+        val bg = Color.HSVToColor(floatArrayOf(hsv[0], (hsv[1] * 0.3f).coerceAtMost(0.28f), 0.96f))
+        val fg = Color.HSVToColor(floatArrayOf(hsv[0], hsv[1].coerceAtLeast(0.45f), 0.38f))
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        c.clipPath(path(id, poly, size)); c.drawColor(bg)
+        val cal = java.util.Calendar.getInstance()
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fg; textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD) }
+        p.textSize = size * 0.14f
+        c.drawText(java.text.SimpleDateFormat("E", java.util.Locale.JAPAN).format(cal.time), size / 2f, size * 0.36f, p)
+        p.textSize = size * 0.42f
+        c.drawText(cal.get(java.util.Calendar.DAY_OF_MONTH).toString(), size / 2f, size * 0.74f, p)
+        return out
+    }
+
+    private fun averageColor(icon: Drawable): Int {
+        val b = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
+        icon.setBounds(0, 0, 8, 8); icon.draw(Canvas(b))
+        var r = 0; var g = 0; var bl = 0; var n = 0
+        for (x in 0 until 8) for (y in 0 until 8) { val px = b.getPixel(x, y); if (Color.alpha(px) > 128) { r += Color.red(px); g += Color.green(px); bl += Color.blue(px); n++ } }
+        return if (n == 0) Color.rgb(66, 133, 244) else Color.rgb(r / n, g / n, bl / n)
+    }
+
     /** A light tone of the icon's average colour, for the space around an old square icon. */
     private fun softTone(icon: Drawable): Int {
         val b = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
