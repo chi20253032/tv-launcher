@@ -67,3 +67,14 @@ class FullCompileSectionTest {
         org.junit.Assert.assertEquals("speed", com.example.m3etvlauncher.core.FullCompile.parse(sec))
     }
 }
+
+class UnitsTest {
+    @org.junit.Test fun converts() {
+        val u = com.example.m3etvlauncher.core.Units
+        org.junit.Assert.assertEquals("10 km = 6.2137 mi", u.convert("10 km mi"))
+        org.junit.Assert.assertEquals("100 f = 37.7778 c", u.convert("100 f c"))
+        org.junit.Assert.assertEquals("5 インチ = 12.7 cm", u.convert("5インチ cm"))
+        org.junit.Assert.assertNull(u.convert("10 km kg"))
+        org.junit.Assert.assertNull(u.convert("hello"))
+    }
+}

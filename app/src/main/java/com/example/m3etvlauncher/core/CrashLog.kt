@@ -42,4 +42,14 @@ object CrashLog {
             "\n最適化: ${FullCompile.lastStatus ?: "不明"}"
         return head + "\n\n" + grouped(ctx).joinToString("\n\n---\n\n") { "【${it.count} 回】\n" + it.latest.readText() }
     }
+
+    /** The newest crash since the user last looked, for the prompt at the next start. */
+    fun unseen(ctx: Context): File? {
+        val newest = list(ctx).firstOrNull() ?: return null
+        val seen = ctx.getSharedPreferences("crash_log", Context.MODE_PRIVATE).getString("seen", "") ?: ""
+        return newest.takeIf { it.name > seen }
+    }
+    fun markSeen(ctx: Context) {
+        list(ctx).firstOrNull()?.let { ctx.getSharedPreferences("crash_log", Context.MODE_PRIVATE).edit().putString("seen", it.name).apply() }
+    }
 }
