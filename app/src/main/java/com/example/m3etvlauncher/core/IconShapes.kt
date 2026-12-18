@@ -128,7 +128,7 @@ object IconShapes {
         c.clipPath(path(id, poly, size)); c.drawColor(bg)
         val cal = java.util.Calendar.getInstance()
         val cx = size / 2f; val r = size * 0.34f
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fg; strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE }
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fg; strokeCap = Paint.Cap.ROUND; this.style = Paint.Style.STROKE }
         for (i in 0 until 12) {
             val a = Math.toRadians(i * 30.0)
             p.strokeWidth = size * 0.02f
