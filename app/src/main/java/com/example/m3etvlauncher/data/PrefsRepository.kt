@@ -39,6 +39,8 @@ data class Profile(
     val autoTo: Int = -1,
     /** Days the schedule applies (1 = Sunday … 7 = Saturday, as Calendar); empty = every day. */
     val autoDays: Set<Int> = emptySet(),
+    /** TV home rows the user made: a name and apps (an empty row is not shown). */
+    val customRows: List<AppFolder> = emptyList(),
     /** Kids: extra minutes granted for one day (the day is yyyy*1000 + day of year). */
     val bonusDay: Int = 0,
     val bonusMin: Int = 0,
@@ -114,6 +116,8 @@ fun moveInOrder(visible: List<String>, pkg: String, delta: Int): List<String> {
 enum class HomeRow(val label: String) {
     WatchNext("続きを見る"), Favorites("お気に入り"), Folders("フォルダ"), Recent("最近使ったアプリ"), Trending("話題の作品"),
     Channels("アプリのチャンネル"), TvApps("TV アプリ"), OtherApps("その他のアプリ"), Widgets("ウィジェット"),
+    /** The user's own rows (each a name and apps), in their order. */
+    Custom("自分で作った行"),
 }
 
 @Serializable

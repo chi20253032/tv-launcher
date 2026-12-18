@@ -285,6 +285,15 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                             androidx.compose.material3.FilledTonalButton(onClick = { tvWidgetPicker = true }, modifier = Modifier.testTag("tv_widget_add")) { Text("ウィジェットを追加") }
                         }
                     }
+                    HomeRow.Custom -> prefs.profile.customRows.forEach { cr ->
+                        val list = cr.apps.mapNotNull { pk -> ui.all.firstOrNull { it.packageName == pk } }
+                            .filter { !prefs.profile.kids || it.packageName in prefs.profile.allowed }
+                        if (list.isNotEmpty()) row(cr.name, "c" + cr.id) {
+                            items(list, key = { "c${cr.id}_" + it.packageName }) { app ->
+                                IconCard(app, { vm.launch(app.packageName) }, { menuFor = app }) { vm.onAppFocused(app) }
+                            }
+                        }
+                    }
                     HomeRow.OtherApps -> if (ui.otherApps.isNotEmpty()) row("その他のアプリ", "other") {
                         items(ui.otherApps, key = { "o" + it.packageName }) { app ->
                             val mod = if (firstPkg == "o" + app.packageName) Modifier.focusRequester(firstFocus) else Modifier
@@ -345,7 +354,27 @@ fun AppMenu(vm: LauncherViewModel, app: AppEntry, isFav: Boolean, kids: Boolean,
     var newFolder by remember { mutableStateOf(false) }
     var colorPick by remember { mutableStateOf(false) }
     var iconPick by remember { mutableStateOf(false) }
+    var rowPick by remember { mutableStateOf(false) }
+    var newRow by remember { mutableStateOf(false) }
     val ui by vm.ui.collectAsStateWithLifecycle()
+    fun editRows(f: (List<com.example.m3etvlauncher.data.AppFolder>) -> List<com.example.m3etvlauncher.data.AppFolder>) {
+        val id = ui.prefs.profile.id
+        vm.updatePrefs { p -> p.copy(profiles = p.profiles.map { if (it.id == id) it.copy(customRows = f(it.customRows)) else it }) }
+    }
+    if (rowPick) {
+        val rows = ui.prefs.profile.customRows
+        com.example.m3etvlauncher.ui.components.ChoiceDialog("自分の行に追加", rows.map { it.id } + "", null,
+            { id -> rows.firstOrNull { it.id == id }?.name ?: "＋ 新しい行" },
+            onSelect = { id -> if (id.isEmpty()) newRow = true else { editRows { l -> l.map { if (it.id == id && app.packageName !in it.apps) it.copy(apps = it.apps + app.packageName) else it } }; onDismiss() } },
+            onDismiss = { rowPick = false })
+        if (!newRow) return
+    }
+    if (newRow) {
+        com.example.m3etvlauncher.ui.components.TextInputDialog("新しい行", label = "行の名前",
+            onConfirm = { name -> editRows { it + com.example.m3etvlauncher.data.AppFolder(name = name.ifBlank { "自分の行" }, apps = listOf(app.packageName)) }; onDismiss() },
+            onDismiss = onDismiss)
+        return
+    }
     if (iconPick) {
         val actx = androidx.compose.ui.platform.LocalContext.current
         val opts = listOf("" to "全体の設定に合わせる", "original" to "元のアイコン", "photo" to "写真・画像から選ぶ…") + com.example.m3etvlauncher.core.IconShapes.entries()
@@ -412,6 +441,11 @@ fun AppMenu(vm: LauncherViewModel, app: AppEntry, isFav: Boolean, kids: Boolean,
                 else add(MenuAction("フォルダに追加…", Icons.Rounded.Apps, keepOpen = true) { folderPick = true })
                 add(MenuAction("このアプリの色…", Icons.Rounded.Palette, keepOpen = true) { colorPick = true })
                 add(MenuAction("アイコンを変更…", Icons.Rounded.Apps, keepOpen = true) { iconPick = true })
+                if (!phone) {
+                    add(MenuAction("自分の行に追加…", Icons.Rounded.Apps, keepOpen = true) { rowPick = true })
+                    if (ui.prefs.profile.customRows.any { app.packageName in it.apps })
+                        add(MenuAction("自分の行から外す", Icons.Rounded.Delete) { editRows { l -> l.map { it.copy(apps = it.apps - app.packageName) }.filter { it.apps.isNotEmpty() } } })
+                }
                 add(MenuAction("非表示", Icons.Rounded.VisibilityOff) { vm.toggleHidden(app.packageName) })
                 add(MenuAction("強制停止", Icons.Rounded.StopCircle) { vm.shell("am force-stop ${app.packageName}", "強制停止") })
                 add(MenuAction("キャッシュ削除", Icons.Rounded.CleaningServices) { vm.shell("pm clear --cache-only ${app.packageName} 2>/dev/null || pm trim-caches 999G", "キャッシュ削除") })
@@ -424,7 +458,7 @@ fun AppMenu(vm: LauncherViewModel, app: AppEntry, isFav: Boolean, kids: Boolean,
 }
 
 /** Long-press menu entries the user can turn off (matched by part of the label). */
-val MENU_ITEMS = listOf("お気に入り", "移動", "ドック", "フォルダ", "このアプリの色", "アイコンを変更", "非表示", "強制停止", "キャッシュ削除", "凍結", "アプリ情報", "アンインストール")
+val MENU_ITEMS = listOf("お気に入り", "移動", "ドック", "フォルダ", "このアプリの色", "アイコンを変更", "自分の行", "非表示", "強制停止", "キャッシュ削除", "凍結", "アプリ情報", "アンインストール")
 
 @Composable
 private fun TopBar(vm: LauncherViewModel, onVoice: () -> Unit) {
