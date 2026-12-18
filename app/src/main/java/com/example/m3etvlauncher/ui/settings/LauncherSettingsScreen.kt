@@ -203,6 +203,16 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
             }
         }
         item { SettingRow("アイコンパック", IconPackLabel(prefs.iconPack)) { iconPackDialog = true } }
+        if (prefs.iconPack.startsWith(com.example.m3etvlauncher.core.IconShapes.PREFIX)) item {
+            var open by remember { mutableStateOf(false) }
+            val S = com.example.m3etvlauncher.core.IconShapes.STYLES
+            SettingRow("アイコンの色", S.firstOrNull { it.first == prefs.iconStyle }?.second ?: "アプリの色") { open = true }
+            if (open) ChoiceDialog("アイコンの色", S, S.firstOrNull { it.first == prefs.iconStyle }, { it.second },
+                { v -> vm.updatePrefs { it.copy(iconStyle = v.first) } }, { open = false })
+        }
+        if (prefs.iconPack.isNotBlank()) item {
+            SwitchRow("テレビでもパックのアイコン", if (prefs.tvPackIcons) "バナーの代わりにパックのアイコンを表示" else "バナーのあるアプリはバナーを表示", prefs.tvPackIcons) { v -> vm.updatePrefs { it.copy(tvPackIcons = v) } }
+        }
         item { SettingRow("画面の種類", prefs.uiMode.label + " ・ テレビ用とスマホ用のホームを切り替えます") { uiModeDialog = true } }
         if (!isPhone) item { SettingRow("背景", prefs.backgroundMode.label + if (prefs.backgroundMode == com.example.m3etvlauncher.data.BackgroundMode.Image) "（${prefs.backgroundUrl.ifBlank { "未設定" }}）" else "") { bgDialog = true } }
         if (!isPhone && prefs.backgroundMode == com.example.m3etvlauncher.data.BackgroundMode.Generated) {

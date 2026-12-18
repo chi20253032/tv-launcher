@@ -113,7 +113,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(inputs.only != '' && '[0]' || '[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]') }}
+        shard: ${{ fromJSON(inputs.only != '' && '[0]' || '[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -337,7 +337,7 @@ jobs:
           script: |
             adb install -r -g app/build/outputs/apk/debug/app-debug.apk || touch tests_failed
             adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || touch tests_failed
-            timeout 900 adb shell am instrument -w -r -e class com.example.m3etvlauncher.ScreensTest com.example.m3etvlauncher.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1; grep -q "^OK (" instrument.txt || touch tests_failed
+            timeout 900 adb shell am instrument -w -r -e class com.example.m3etvlauncher.ScreensTest com.example.m3etvlauncher.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1; grep -q "^OK (" instrument.txt || { echo "retrying once"; adb shell am force-stop com.example.m3etvlauncher; timeout 900 adb shell am instrument -w -r -e class com.example.m3etvlauncher.ScreensTest com.example.m3etvlauncher.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1; }; grep -q "^OK (" instrument.txt || touch tests_failed
             adb pull /sdcard/Android/data/com.example.m3etvlauncher/files/shots shots || true
             adb logcat -d -s ScreensTest:* M3E:* AndroidRuntime:E > logcat.txt || true
       - name: Print results

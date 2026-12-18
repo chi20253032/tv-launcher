@@ -341,7 +341,15 @@ fun AppMenu(vm: LauncherViewModel, app: AppEntry, isFav: Boolean, kids: Boolean,
     var folderPick by remember { mutableStateOf(false) }
     var newFolder by remember { mutableStateOf(false) }
     var colorPick by remember { mutableStateOf(false) }
+    var iconPick by remember { mutableStateOf(false) }
     val ui by vm.ui.collectAsStateWithLifecycle()
+    if (iconPick) {
+        val opts = listOf("" to "全体の設定に合わせる", "original" to "元のアイコン") + com.example.m3etvlauncher.core.IconShapes.entries()
+        com.example.m3etvlauncher.ui.components.ChoiceDialog("${app.label} のアイコン", opts, opts.firstOrNull { it.first == (ui.prefs.appIcons[app.packageName] ?: "") }, { it.second },
+            onSelect = { (id, _) -> vm.updatePrefs { p -> p.copy(appIcons = if (id.isEmpty()) p.appIcons - app.packageName else p.appIcons + (app.packageName to id)) }; onDismiss() },
+            onDismiss = onDismiss)
+        return
+    }
     if (colorPick) {
         val found = remember(app.packageName) { appSeedCandidates(app) }
         val opts = listOf<Pair<String, Int?>>("自動" to null) + found.mapIndexed { i, c -> "アプリの色 ${i + 1}" to c } +
@@ -395,6 +403,7 @@ fun AppMenu(vm: LauncherViewModel, app: AppEntry, isFav: Boolean, kids: Boolean,
                 if (folderId != null) add(MenuAction("フォルダから外す", Icons.Rounded.Delete) { vm.removeFromFolder(folderId, app.packageName) })
                 else add(MenuAction("フォルダに追加…", Icons.Rounded.Apps, keepOpen = true) { folderPick = true })
                 add(MenuAction("このアプリの色…", Icons.Rounded.Palette, keepOpen = true) { colorPick = true })
+                add(MenuAction("アイコンを変更…", Icons.Rounded.Apps, keepOpen = true) { iconPick = true })
                 add(MenuAction("非表示", Icons.Rounded.VisibilityOff) { vm.toggleHidden(app.packageName) })
                 add(MenuAction("強制停止", Icons.Rounded.StopCircle) { vm.shell("am force-stop ${app.packageName}", "強制停止") })
                 add(MenuAction("キャッシュ削除", Icons.Rounded.CleaningServices) { vm.shell("pm clear --cache-only ${app.packageName} 2>/dev/null || pm trim-caches 999G", "キャッシュ削除") })
@@ -407,7 +416,7 @@ fun AppMenu(vm: LauncherViewModel, app: AppEntry, isFav: Boolean, kids: Boolean,
 }
 
 /** Long-press menu entries the user can turn off (matched by part of the label). */
-val MENU_ITEMS = listOf("お気に入り", "移動", "ドック", "フォルダ", "このアプリの色", "非表示", "強制停止", "キャッシュ削除", "凍結", "アプリ情報", "アンインストール")
+val MENU_ITEMS = listOf("お気に入り", "移動", "ドック", "フォルダ", "このアプリの色", "アイコンを変更", "非表示", "強制停止", "キャッシュ削除", "凍結", "アプリ情報", "アンインストール")
 
 @Composable
 private fun TopBar(vm: LauncherViewModel, onVoice: () -> Unit) {

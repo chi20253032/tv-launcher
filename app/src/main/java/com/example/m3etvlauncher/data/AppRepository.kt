@@ -33,7 +33,16 @@ data class AppEntry(
 class AppRepository(private val context: Context) {
     private val pm = context.packageManager
 
-    suspend fun loadApps(iconPack: String = "", themed: Boolean = true): List<AppEntry> = withContext(Dispatchers.IO) { kotlinx.coroutines.coroutineScope {
+    /** What decides how icons are drawn. */
+    data class IconConfig(
+        val iconPack: String = "", val themed: Boolean = true, val appIcons: Map<String, String> = emptyMap(),
+        val style: String = "app", val themeColor: Int = 0xFF6750A4.toInt(), val tvPackIcons: Boolean = true,
+    )
+
+    suspend fun loadApps(iconPack: String = "", themed: Boolean = true): List<AppEntry> = loadApps(IconConfig(iconPack, themed))
+
+    suspend fun loadApps(cfg: IconConfig): List<AppEntry> = withContext(Dispatchers.IO) { kotlinx.coroutines.coroutineScope {
+        val iconPack = cfg.iconPack; val themed = cfg.themed
         val builtin = iconPack.takeIf { it.startsWith(com.example.m3etvlauncher.core.IconShapes.PREFIX) }
         val pack = iconPack.takeIf { it.isNotBlank() && builtin == null }?.let { com.example.m3etvlauncher.core.IconPacks.load(context, it) }
         val leanback = pm.queryIntentActivities(
@@ -56,12 +65,15 @@ class AppRepository(private val context: Context) {
                     packageName = ai.packageName,
                     label = ri.loadLabel(pm).toString(),
                     // With an icon pack the pack's icons are shown, also where the TV home would show the banner.
-                    banner = if (iconPack.isBlank()) banner?.toImage(320, 180) else null,
+                    banner = if (iconPack.isBlank() || !cfg.tvPackIcons) banner?.toImage(320, 180) else null,
                     icon = run {
-                        val packed = pack?.icon(android.content.ComponentName(ai.packageName, ai.name))
+                        val own = cfg.appIcons[ai.packageName]
+                        val shape = own?.takeIf { it.startsWith(com.example.m3etvlauncher.core.IconShapes.PREFIX) } ?: builtin
+                        val packed = if (own != null) null else pack?.icon(android.content.ComponentName(ai.packageName, ai.name))
                         when {
+                            own == "original" -> raw.toImage(192, 192)
                             packed != null -> packed.toImage(192, 192)
-                            builtin != null -> com.example.m3etvlauncher.core.IconShapes.render(builtin, raw)?.asImageBitmap() ?: raw.toImage(192, 192)
+                            shape != null -> cachedShape(ai, shape, cfg, raw)?.asImageBitmap() ?: raw.toImage(192, 192)
                             pack != null -> pack.fallback(raw)?.asImageBitmap() ?: raw.toImage(192, 192)
                             else -> raw.toImage(192, 192)
                         }
@@ -75,6 +87,18 @@ class AppRepository(private val context: Context) {
             .awaitAll()
             .sortedBy { it.label.lowercase() }
     } }
+
+    /** Built-in shaped icons are kept on disk, so later starts don't draw them again. */
+    private fun cachedShape(ai: android.content.pm.ActivityInfo, shape: String, cfg: IconConfig, raw: Drawable): Bitmap? {
+        val ver = runCatching { pm.getPackageInfo(ai.packageName, 0).let { "${it.longVersionCode}-${it.lastUpdateTime}" } }.getOrDefault("0")
+        val key = "${ai.packageName}_${ai.name.hashCode()}_${ver}_${shape.removePrefix(com.example.m3etvlauncher.core.IconShapes.PREFIX)}_${cfg.style}_${if (cfg.style == "theme") cfg.themeColor else 0}".replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val dir = java.io.File(context.cacheDir, "icons").apply { mkdirs() }
+        val f = java.io.File(dir, "$key.png")
+        if (f.exists()) runCatching { android.graphics.BitmapFactory.decodeFile(f.path) }.getOrNull()?.let { return it }
+        val b = com.example.m3etvlauncher.core.IconShapes.render(shape, raw, style = cfg.style, themeColor = cfg.themeColor) ?: return null
+        runCatching { f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+        return b
+    }
 
     fun launchIntent(pkg: String): Intent? =
         pm.getLeanbackLaunchIntentForPackage(pkg) ?: pm.getLaunchIntentForPackage(pkg)

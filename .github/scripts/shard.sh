@@ -9,7 +9,7 @@ adb install -r -g app/build/outputs/apk/debug/app-debug.apk || touch tests_faile
 adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || touch tests_failed
 # BugHunt runs in the heavy job, split over its own emulators.
 EXTRA="-e notClass $PKG.BugHuntTest"
-SHARDS="-e numShards 16 -e shardIndex $S"
+SHARDS="-e numShards 10 -e shardIndex $S"
 # ONLY=<TestClass>: run just that class (one emulator), no perf record.
 [ -n "$ONLY" ] && { EXTRA="-e class $PKG.$ONLY"; SHARDS=""; }
 # With ONLY set, record the screen so the motion can be watched.

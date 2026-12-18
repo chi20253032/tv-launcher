@@ -41,6 +41,7 @@ object IconShapes {
 
     /** Entries for the icon pack list: "builtin:<id>" -> label. */
     fun entries(): List<Pair<String, String>> = all.map { PREFIX + it.first to it.second }
+    val STYLES = listOf("app" to "アプリの色", "theme" to "テーマの色", "mono" to "モノクロ")
     fun label(id: String): String? = all.firstOrNull { PREFIX + it.first == id }?.second
 
     fun shapeOf(id: String): RoundedPolygon? = all.firstOrNull { PREFIX + it.first == id }?.third
@@ -53,7 +54,8 @@ object IconShapes {
     }
 
     /** Draws [icon] inside the shape [id] at [size] px. */
-    fun render(id: String, icon: Drawable, size: Int = 192): Bitmap? {
+    fun render(id: String, icon: Drawable, size: Int = 192, style: String = "app", themeColor: Int = 0xFF6750A4.toInt()): Bitmap? {
+        if (style != "app") return renderTinted(id, icon, size, style, themeColor)
         val poly = shapeOf(id) ?: return null
         val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
@@ -70,6 +72,27 @@ object IconShapes {
             icon.setBounds(inset, inset, size - inset, size - inset); icon.draw(c)
         }
         c.restore()
+        return out
+    }
+
+    /** "mono" and "theme": one light tone behind, one dark tone for the logo (the monochrome layer where there is one). */
+    private fun renderTinted(id: String, icon: Drawable, size: Int, style: String, themeColor: Int): Bitmap? {
+        val poly = shapeOf(id) ?: return null
+        val hsv = FloatArray(3); Color.colorToHSV(themeColor, hsv)
+        val bg = if (style == "mono") Color.rgb(232, 230, 234) else Color.HSVToColor(floatArrayOf(hsv[0], (hsv[1] * 0.3f).coerceAtMost(0.28f), 0.95f))
+        val fg = if (style == "mono") Color.rgb(48, 46, 52) else Color.HSVToColor(floatArrayOf(hsv[0], hsv[1].coerceAtLeast(0.5f), 0.35f))
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        c.clipPath(path(id, poly, size))
+        c.drawColor(bg)
+        val mono = if (android.os.Build.VERSION.SDK_INT >= 33) (icon as? AdaptiveIconDrawable)?.monochrome else null
+        val logo = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val lc = Canvas(logo)
+        if (mono != null) { val pad = size / 4; mono.setBounds(-pad, -pad, size + pad, size + pad); mono.draw(lc) }
+        else if (icon is AdaptiveIconDrawable && icon.foreground != null) { val pad = size / 4; icon.foreground.setBounds(-pad, -pad, size + pad, size + pad); icon.foreground.draw(lc) }
+        else { val inset = (size * 0.2f).toInt(); icon.setBounds(inset, inset, size - inset, size - inset); icon.draw(lc) }
+        // Keep the logo's shape, paint it in one colour.
+        c.drawBitmap(logo.extractAlpha(), 0f, 0f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fg })
         return out
     }
 

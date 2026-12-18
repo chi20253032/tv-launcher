@@ -215,6 +215,12 @@ data class Prefs(
     val phoneWidgets: List<PhoneWidget> = emptyList(),
     val iconPack: String = "",
     val themedIcons: Boolean = false,
+    /** Per-app icon: package -> "builtin:<shape>" or "original" (overrides the icon pack for that app). */
+    val appIcons: Map<String, String> = emptyMap(),
+    /** Colour of the built-in icon pack: "app" (the app's own), "theme" (the launcher's colour), "mono". */
+    val iconStyle: String = "app",
+    /** TV home with an icon pack: true shows the pack's icons in place of banners. */
+    val tvPackIcons: Boolean = true,
     /** Phone home gestures ("swipe_up", "swipe_down", "double_tap") -> action; missing keys use the defaults. */
     val phoneGestures: Map<String, KeyBinding> = emptyMap(),
     /** Apps in the phone dock, in order; empty = the first five home apps. */
