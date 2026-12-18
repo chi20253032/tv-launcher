@@ -200,7 +200,7 @@ class MainActivity : ComponentActivity() {
                 val hdmi by com.example.m3etvlauncher.core.HdmiWatcher.prompt.collectAsStateWithLifecycle()
                 hdmi?.takeIf { ui.prefs.hdmiPrompt }?.let { h ->
                     val close = { com.example.m3etvlauncher.core.HdmiWatcher.prompt.value = null }
-                    androidx.compose.material3.AlertDialog(onDismissRequest = close,
+                    com.example.m3etvlauncher.ui.components.M3EDialog(onDismissRequest = close,
                         title = { androidx.compose.material3.Text("${ui.prefs.inputNames[h.id] ?: h.label} がつながりました") },
                         text = { androidx.compose.material3.Text("この入力に切り替えますか？") },
                         confirmButton = { androidx.compose.material3.TextButton(onClick = { close(); vm.go(Route.LiveTv(h.id, true)) }) { androidx.compose.material3.Text("切り替える") } },

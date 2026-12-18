@@ -19,7 +19,7 @@ fun CrashPrompt() {
     var show by remember { mutableStateOf(!underTest && CrashLog.unseen(ctx) != null) }
     if (!show) return
     fun close() { CrashLog.markSeen(ctx); show = false }
-    AlertDialog(
+    com.example.m3etvlauncher.ui.components.M3EDialog(
         onDismissRequest = { close() },
         title = { Text("前回エラーで止まりました") },
         text = { Text("エラーの記録を共有しますか？ 共有しない限り、記録は端末の外に出ません。") },

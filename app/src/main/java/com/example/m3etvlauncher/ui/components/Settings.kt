@@ -203,7 +203,7 @@ fun SliderRow(title: String, value: Float, range: ClosedFloatingPointRange<Float
 @Composable
 fun <T> ChoiceDialog(title: String, options: List<T>, selected: T?, label: (T) -> String, onSelect: (T) -> Unit, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
-    AlertDialog(
+    com.example.m3etvlauncher.ui.components.M3EDialog(
         modifier = Modifier.swallowHeldCenter(),
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -232,7 +232,7 @@ fun TextInputDialog(
 ) {
     var text by remember { mutableStateOf(initial) }
     val focus = remember { FocusRequester() }
-    AlertDialog(
+    com.example.m3etvlauncher.ui.components.M3EDialog(
         modifier = Modifier.swallowHeldCenter(),
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -254,7 +254,7 @@ fun TextInputDialog(
 
 @Composable
 fun ConfirmDialog(title: String, text: String, confirm: String = "実行", onConfirm: () -> Unit, onDismiss: () -> Unit) =
-    AlertDialog(
+    com.example.m3etvlauncher.ui.components.M3EDialog(
         modifier = Modifier.swallowHeldCenter(),
         onDismissRequest = onDismiss,
         title = { Text(title) },

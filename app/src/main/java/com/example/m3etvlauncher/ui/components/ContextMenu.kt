@@ -28,7 +28,7 @@ data class MenuAction(val label: String, val icon: ImageVector, val keepOpen: Bo
 @Composable
 fun ContextMenuDialog(title: String, actions: List<MenuAction>, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
-    AlertDialog(
+    com.example.m3etvlauncher.ui.components.M3EDialog(
         modifier = Modifier.swallowHeldCenter(),
         onDismissRequest = onDismiss,
         title = { Text(title) },

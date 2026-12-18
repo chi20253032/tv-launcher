@@ -363,7 +363,7 @@ fun ProfilesScreen(vm: LauncherViewModel) {
 private fun AllowedAppsDialog(vm: LauncherViewModel, p: Profile, onDismiss: () -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val current = ui.prefs.profiles.firstOrNull { it.id == p.id } ?: return
-    androidx.compose.material3.AlertDialog(
+    com.example.m3etvlauncher.ui.components.M3EDialog(
         onDismissRequest = onDismiss,
         title = { Text("「${p.name}」で使えるアプリ") },
         text = {

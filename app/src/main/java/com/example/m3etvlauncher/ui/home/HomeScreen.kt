@@ -135,7 +135,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
     var tvWidgetMenu by remember { mutableStateOf<com.example.m3etvlauncher.data.PhoneWidget?>(null) }
     tvWidgetMenu?.let { w ->
         fun size(r: Int) { vm.updatePrefs { pr -> pr.copy(phoneWidgets = pr.phoneWidgets.map { if (it.id == w.id) it.copy(rows = r.coerceIn(1, 4)) else it }) }; tvWidgetMenu = null }
-        androidx.compose.material3.AlertDialog(onDismissRequest = { tvWidgetMenu = null },
+        com.example.m3etvlauncher.ui.components.M3EDialog(onDismissRequest = { tvWidgetMenu = null },
             title = { Text("ウィジェット") },
             text = { androidx.compose.foundation.layout.Column {
                 androidx.compose.material3.TextButton(onClick = { size(w.rows + 1) }) { Text("大きくする") }

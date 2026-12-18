@@ -155,7 +155,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
             var show by remember { mutableStateOf(false) }
             val groups = remember(crashes) { com.example.m3etvlauncher.core.CrashLog.grouped(ctx) }
             SettingRow("エラーの記録", if (crashes.isEmpty()) "記録はありません" else "${groups.size} 種類・${crashes.size} 件（端末の中だけに保存）") { if (crashes.isNotEmpty()) show = true }
-            if (show) androidx.compose.material3.AlertDialog(onDismissRequest = { show = false },
+            if (show) com.example.m3etvlauncher.ui.components.M3EDialog(onDismissRequest = { show = false },
                 title = { androidx.compose.material3.Text("エラーの記録") },
                 text = { androidx.compose.foundation.lazy.LazyColumn { items(groups.size) { i -> androidx.compose.material3.Text("【${groups[i].count} 回】\n" + groups[i].latest.readText().take(1500), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 12.dp)) } } },
                 confirmButton = { androidx.compose.material3.TextButton(onClick = {
@@ -343,7 +343,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         ChoiceDialog("アイコンパック", packs, packs.firstOrNull { it.first == prefs.iconPack }, { it.second },
             { pk -> vm.updatePrefs { it.copy(iconPack = pk.first) } }, { iconPackDialog = false })
     }
-    if (menuItemsDialog) androidx.compose.material3.AlertDialog(onDismissRequest = { menuItemsDialog = false },
+    if (menuItemsDialog) com.example.m3etvlauncher.ui.components.M3EDialog(onDismissRequest = { menuItemsDialog = false },
         title = { androidx.compose.material3.Text("長押しメニューに出す項目") },
         text = {
             androidx.compose.foundation.lazy.LazyColumn {

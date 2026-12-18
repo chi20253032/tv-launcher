@@ -41,7 +41,8 @@ class AppRepository(private val context: Context) {
 
     suspend fun loadApps(iconPack: String = "", themed: Boolean = true): List<AppEntry> = loadApps(IconConfig(iconPack, themed))
 
-    suspend fun loadApps(cfg: IconConfig): List<AppEntry> = withContext(Dispatchers.IO) { kotlinx.coroutines.coroutineScope {
+    /** [only]: load just these packages (the ones on screen first), or all apps when null. */
+    suspend fun loadApps(cfg: IconConfig, only: Set<String>? = null): List<AppEntry> = withContext(Dispatchers.IO) { kotlinx.coroutines.coroutineScope {
         val iconPack = cfg.iconPack; val themed = cfg.themed
         val builtin = iconPack.takeIf { it.startsWith(com.example.m3etvlauncher.core.IconShapes.PREFIX) }
         val pack = iconPack.takeIf { it.isNotBlank() && builtin == null }?.let { com.example.m3etvlauncher.core.IconPacks.load(context, it) }
@@ -55,7 +56,7 @@ class AppRepository(private val context: Context) {
         // Apps load in parallel (icons are the slow part), and each icon is loaded once.
         (leanback + normal)
             .distinctBy { it.activityInfo.packageName }
-            .filter { it.activityInfo.packageName != context.packageName }
+            .filter { it.activityInfo.packageName != context.packageName && (only == null || it.activityInfo.packageName in only) }
             .map { ri -> async {
                 val ai = ri.activityInfo
                 val raw = ri.loadIcon(pm)

@@ -42,7 +42,7 @@ val PRESET_COLORS = listOf(
 @Composable
 fun ColorPickerDialog(title: String, options: List<Pair<String, Int?>>, selected: Int?, dark: Boolean, onSelect: (Int?) -> Unit, onDismiss: () -> Unit) {
     val first = remember { FocusRequester() }
-    AlertDialog(
+    com.example.m3etvlauncher.ui.components.M3EDialog(
         modifier = Modifier.swallowHeldCenter(),
         onDismissRequest = onDismiss,
         title = { Text(title) },

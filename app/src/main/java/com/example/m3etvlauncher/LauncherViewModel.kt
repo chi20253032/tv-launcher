@@ -202,7 +202,16 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         val ctx = getApplication<Application>()
         // Cold start: draw the saved list right away; the real one replaces it when ready.
         if (apps.value == null) com.example.m3etvlauncher.data.AppSnapshot.load(ctx)?.let { if (apps.value == null) apps.value = it }
-        apps.value = prefsRepo.current().let { g.apps.loadApps(com.example.m3etvlauncher.data.AppRepository.IconConfig(it.iconPack, it.themedIcons, it.appIcons, it.iconStyle, it.customSeed, it.tvPackIcons)) }
+        val pr = prefsRepo.current()
+        val cfg = com.example.m3etvlauncher.data.AppRepository.IconConfig(pr.iconPack, pr.themedIcons, pr.appIcons, pr.iconStyle, pr.customSeed, pr.tvPackIcons)
+        // Visible first: the apps on the home screen get their fresh icons before the rest of the list is loaded.
+        val onScreen = (pr.profile.favorites + pr.phoneDock + _recentApps.value.map { it.packageName }).toSet()
+        val shown = apps.value
+        if (shown != null && onScreen.isNotEmpty()) {
+            val first = g.apps.loadApps(cfg, onScreen).associateBy { it.packageName }
+            apps.value = shown.map { first[it.packageName] ?: it } + first.values.filter { f -> shown.none { it.packageName == f.packageName } }
+        }
+        apps.value = g.apps.loadApps(cfg)
         apps.value?.let { list -> launch(Dispatchers.IO) { kotlinx.coroutines.delay(3000); com.example.m3etvlauncher.data.AppSnapshot.save(ctx, list) } }
         // Colors are worked out after the first screen is up, off the main thread.
         apps.value?.let { list -> launch(Dispatchers.Default) { kotlinx.coroutines.delay(1500); com.example.m3etvlauncher.ui.home.prewarmColors(list) } }
