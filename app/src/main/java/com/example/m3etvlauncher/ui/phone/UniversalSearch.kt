@@ -72,10 +72,9 @@ fun canSearchFiles(ctx: Context) = MEDIA_PERMS.any { ContextCompat.checkSelfPerm
 fun searchFiles(ctx: Context, q: String, limit: Int = 5): List<FoundFile> = runCatching {
     if (q.length < 2 || !canSearchFiles(ctx)) return emptyList()
     val base = android.provider.MediaStore.Files.getContentUri("external")
-    val F = android.provider.MediaStore.Files.FileColumns
     val out = mutableListOf<FoundFile>()
-    ctx.contentResolver.query(base, arrayOf(F._ID, F.DISPLAY_NAME, F.MIME_TYPE, F.RELATIVE_PATH),
-        "${F.DISPLAY_NAME} LIKE ?", arrayOf("%$q%"), "${F.DATE_MODIFIED} DESC")?.use { c ->
+    ctx.contentResolver.query(base, arrayOf("_id", "_display_name", "mime_type", "relative_path"),
+        "_display_name LIKE ?", arrayOf("%$q%"), "date_modified DESC")?.use { c ->
         while (c.moveToNext() && out.size < limit) out += FoundFile(android.content.ContentUris.withAppendedId(base, c.getLong(0)),
             c.getString(1) ?: "", c.getString(2) ?: "*/*", c.getString(3)?.trimEnd('/') ?: "")
     }
