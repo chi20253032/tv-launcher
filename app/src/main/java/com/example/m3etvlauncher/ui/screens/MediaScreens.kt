@@ -127,6 +127,12 @@ fun SearchScreen(vm: LauncherViewModel, initialQuery: String, onVoice: () -> Uni
                     }
                 }
             }
+            val answer = com.example.m3etvlauncher.core.Units.convert(q) ?: com.example.m3etvlauncher.core.Calc.eval(q)?.let { "$q = $it" }
+            if (answer != null) item(key = "answer") {
+                androidx.compose.material3.Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.secondaryContainer) {
+                    Text(answer, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 28.dp, vertical = 20.dp).testTag("tv_answer"))
+                }
+            }
             if (apps.isNotEmpty()) item {
                 Text("アプリ", style = MaterialTheme.typography.titleLarge)
                 LazyRow(contentPadding = PaddingValues(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
