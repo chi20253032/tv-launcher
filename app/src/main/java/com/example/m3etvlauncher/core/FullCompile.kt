@@ -84,7 +84,8 @@ object FullCompile {
         val other = ShizukuManager.tryExec("cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.HOME")
             ?.out?.lines()?.map { it.trim() }?.filter { "/" in it && !it.startsWith(pkg) }
             ?.sortedBy { if ("FallbackHome" in it) 1 else 0 }?.firstOrNull()
-        if (other == null) return ShizukuManager.tryExec("cmd package compile -m speed -f $pkg")
+        // Only the current home app is capped. When the user hasn't made us home, compile directly and never touch their home.
+        if (other == null || !isHome(ctx)) return ShizukuManager.tryExec("cmd package compile -m speed -f $pkg")
         sp.edit().putBoolean("restoreHome", true).commit()
         // One shell line: compiling with -f stops our process, so putting the home back must not depend on us still running.
         val me = "$pkg/${com.example.m3etvlauncher.MainActivity::class.java.name}"
@@ -95,18 +96,9 @@ object FullCompile {
         return r
     }
 
-    /**
-     * Once the user has picked us as home, stay home: an update (or the system) can hand the home
-     * role back to another launcher, so put it back when that happened.
-     */
-    private suspend fun keepHome(ctx: Context) {
-        val sp = ctx.getSharedPreferences("full_compile", Context.MODE_PRIVATE)
-        val cur = ctx.packageManager.resolveActivity(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME), android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
-        when {
-            cur == ctx.packageName -> sp.edit().putBoolean("wasHome", true).apply()
-            sp.getBoolean("wasHome", false) && sp.getBoolean("keepHome", true) -> com.example.m3etvlauncher.shizuku.LauncherSwitcher.setAsDefaultHome(ctx)
-        }
-    }
+    private fun isHome(ctx: Context) = ctx.packageManager.resolveActivity(
+        android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME),
+        android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == ctx.packageName
 
     private suspend fun restoreHomeIfNeeded(ctx: Context) {
         val sp = ctx.getSharedPreferences("full_compile", Context.MODE_PRIVATE)
@@ -123,7 +115,6 @@ object FullCompile {
         if (underTest()) return
         ShizukuManager.state.first { it == ShizukuState.Ready }
         restoreHomeIfNeeded(ctx)
-        keepHome(ctx)
         if (!enabled()) { ensure(ctx, false); return }
         // Tried already for this install and it didn't take: don't loop; the settings screen says why.
         if (ctx.getSharedPreferences("full_compile", Context.MODE_PRIVATE).getString("tried", null) == installId(ctx)) return
