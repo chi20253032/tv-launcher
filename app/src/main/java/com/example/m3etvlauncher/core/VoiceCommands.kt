@@ -6,6 +6,29 @@ object VoiceCommands {
         data class Open(val pkg: String) : Command
         data class SearchIn(val pkg: String, val query: String) : Command
         data class Search(val query: String) : Command
+        /** Volume as a share of the maximum (0..100), or a step up/down. */
+        data class Volume(val percent: Int? = null, val step: Int = 0) : Command
+        data class Mute(val on: Boolean) : Command
+        /** A device switch through Shizuku. */
+        data class Shell(val cmd: String, val label: String) : Command
+    }
+
+    private val volume = Regex("^(音量|ボリューム)\\s*(を)?\\s*(\\d{1,3})\\s*(%|パーセント)?\\s*(に)?\\s*(して|する)?(ください)?[。.!！]?$")
+    private fun device(t: String): Command? {
+        volume.matchEntire(t)?.let { m -> return Command.Volume(percent = m.groupValues[3].toInt().coerceIn(0, 100)) }
+        val n = t.replace(" ", "").replace("　", "")
+        return when {
+            Regex("(音量|ボリューム)を?(上げ|あげ|大きく)").containsMatchIn(n) -> Command.Volume(step = 1)
+            Regex("(音量|ボリューム)を?(下げ|さげ|小さく)").containsMatchIn(n) -> Command.Volume(step = -1)
+            Regex("ミュート(解除|を解除|をやめ)|消音(解除|を解除)").containsMatchIn(n) -> Command.Mute(false)
+            Regex("ミュート|消音|音を消").containsMatchIn(n) -> Command.Mute(true)
+            Regex("(wi-?fi|ワイファイ)を?(オフ|切|消|止)", RegexOption.IGNORE_CASE).containsMatchIn(n) -> Command.Shell("svc wifi disable", "Wi-Fi オフ")
+            Regex("(wi-?fi|ワイファイ)を?(オン|つけ|入れ|付け)", RegexOption.IGNORE_CASE).containsMatchIn(n) -> Command.Shell("svc wifi enable", "Wi-Fi オン")
+            Regex("(bluetooth|ブルートゥース)を?(オフ|切|消|止)", RegexOption.IGNORE_CASE).containsMatchIn(n) -> Command.Shell("svc bluetooth disable", "Bluetooth オフ")
+            Regex("(bluetooth|ブルートゥース)を?(オン|つけ|入れ|付け)", RegexOption.IGNORE_CASE).containsMatchIn(n) -> Command.Shell("svc bluetooth enable", "Bluetooth オン")
+            Regex("(画面|テレビ)を?(消して|オフ|切って)|おやすみ").containsMatchIn(n) -> Command.Shell("input keyevent 223", "画面オフ")
+            else -> null
+        }
     }
 
     private val open = Regex("^(.+?)\\s*(を|)\\s*(開いて|ひらいて|開く|起動して|起動|つけて|見せて|再生)\\s*(ください)?[。.!！]?$")
@@ -23,6 +46,7 @@ object VoiceCommands {
 
     fun parse(text: String, apps: List<Pair<String, String>>): Command {
         val t = text.trim()
+        device(t)?.let { return it }
         searchIn.matchEntire(t)?.let { m -> findApp(m.groupValues[1], apps)?.let { return Command.SearchIn(it, m.groupValues[2].trim()) } }
         open.matchEntire(t)?.let { m -> findApp(m.groupValues[1], apps)?.let { return Command.Open(it) } }
         return Command.Search(t)

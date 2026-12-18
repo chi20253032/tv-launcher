@@ -111,6 +111,15 @@ class MainActivity : ComponentActivity() {
                     if (runCatching { startActivity(i) }.isFailure) { voiceQuery = c.query; vm.go(Route.Search) }
                 }
                 is com.example.m3etvlauncher.core.VoiceCommands.Command.Search -> { voiceQuery = c.query; vm.go(Route.Search) }
+                is com.example.m3etvlauncher.core.VoiceCommands.Command.Volume -> {
+                    val am = getSystemService(android.media.AudioManager::class.java)
+                    val s = android.media.AudioManager.STREAM_MUSIC
+                    if (c.percent != null) am.setStreamVolume(s, (am.getStreamMaxVolume(s) * c.percent + 50) / 100, android.media.AudioManager.FLAG_SHOW_UI)
+                    else am.adjustStreamVolume(s, if (c.step > 0) android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI)
+                }
+                is com.example.m3etvlauncher.core.VoiceCommands.Command.Mute -> getSystemService(android.media.AudioManager::class.java)
+                    .adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, if (c.on) android.media.AudioManager.ADJUST_MUTE else android.media.AudioManager.ADJUST_UNMUTE, android.media.AudioManager.FLAG_SHOW_UI)
+                is com.example.m3etvlauncher.core.VoiceCommands.Command.Shell -> vm.shell(c.cmd, c.label)
             }
         }
     }

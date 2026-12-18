@@ -78,3 +78,15 @@ class UnitsTest {
         org.junit.Assert.assertNull(u.convert("hello"))
     }
 }
+
+class VoiceDeviceTest {
+    @org.junit.Test fun device() {
+        val v = com.example.m3etvlauncher.core.VoiceCommands
+        val apps = listOf("com.google.android.youtube" to "YouTube")
+        org.junit.Assert.assertEquals(v.Command.Volume(percent = 20), v.parse("音量を20にして", apps))
+        org.junit.Assert.assertEquals(v.Command.Volume(step = 1), v.parse("音量を上げて", apps))
+        org.junit.Assert.assertEquals(v.Command.Mute(true), v.parse("ミュートして", apps))
+        org.junit.Assert.assertEquals("svc wifi disable", (v.parse("Wi-Fiを切って", apps) as v.Command.Shell).cmd)
+        org.junit.Assert.assertEquals(v.Command.Open("com.google.android.youtube"), v.parse("YouTubeを開いて", apps))
+    }
+}
