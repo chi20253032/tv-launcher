@@ -202,6 +202,23 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
                 item(key = "g_$k") { SettingRow(name, prefs.gesture(k).action.label + if (k == "double_tap") " ・ 画面オフは Shizuku が必要です" else "") { gestureDialog = k } }
             }
         }
+        item {
+            val tctx = androidx.compose.ui.platform.LocalContext.current
+            SettingRow("テーマをコピー・共有", "色・背景・内蔵アイコンを文字にして、別の端末に貼り付けられます") {
+                val text = "M3E-THEME " + com.example.m3etvlauncher.core.ThemeShare.export(prefs)
+                tctx.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("M3E テーマ", text))
+                runCatching { tctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text), "テーマを共有").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+        }
+        item {
+            val tctx = androidx.compose.ui.platform.LocalContext.current
+            var msg by remember { mutableStateOf<String?>(null) }
+            SettingRow("テーマを貼り付け", msg ?: "コピーしたテーマ（M3E-THEME …）を読み込みます") {
+                val clip = tctx.getSystemService(android.content.ClipboardManager::class.java)?.primaryClip?.getItemAt(0)?.coerceToText(tctx)?.toString().orEmpty()
+                val next = com.example.m3etvlauncher.core.ThemeShare.apply(prefs, clip)
+                if (next == null) msg = "クリップボードにテーマがありません" else { vm.updatePrefs { next }; msg = "テーマを読み込みました" }
+            }
+        }
         item { SettingRow("アイコンパック", IconPackLabel(prefs.iconPack)) { iconPackDialog = true } }
         if (prefs.iconPack.startsWith(com.example.m3etvlauncher.core.IconShapes.PREFIX)) item {
             var open by remember { mutableStateOf(false) }

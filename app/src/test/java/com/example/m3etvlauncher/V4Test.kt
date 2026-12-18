@@ -99,3 +99,15 @@ class KidsBonusTest {
         org.junit.Assert.assertEquals(60, p.copy(bonusDay = 1, bonusMin = 30).limitToday())
     }
 }
+
+class ThemeShareTest {
+    @org.junit.Test fun roundTrip() {
+        val T = com.example.m3etvlauncher.core.ThemeShare
+        val p = com.example.m3etvlauncher.data.Prefs(customSeed = 0x112233, iconPack = "builtin:cookie", iconStyle = "mono", appIcons = mapOf("a" to "builtin:gem", "b" to "file:1"))
+        val back = T.apply(com.example.m3etvlauncher.data.Prefs(), "M3E-THEME " + T.export(p))!!
+        org.junit.Assert.assertEquals(0x112233, back.customSeed)
+        org.junit.Assert.assertEquals("builtin:cookie", back.iconPack)
+        org.junit.Assert.assertEquals(mapOf("a" to "builtin:gem"), back.appIcons)
+        org.junit.Assert.assertNull(T.apply(com.example.m3etvlauncher.data.Prefs(), "hello"))
+    }
+}
