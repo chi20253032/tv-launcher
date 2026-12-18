@@ -68,7 +68,7 @@ class VolumeAccessibilityService : AccessibilityService() {
             setContent {
                 LauncherTheme(ThemeSeed.Dynamic) {
                     AnimatedVisibility(visible, enter = fadeIn() + slideInHorizontally { it }, exit = fadeOut() + slideOutHorizontally { it }) {
-                        if (phone) PhoneVolume(level, max, muted) { v -> setLevel(v) } else VolumePill(level, max, muted)
+                        if (phone) PhoneVolume(level, max, muted) { v -> applyLevel(v) } else VolumePill(level, max, muted)
                     }
                 }
             }
@@ -101,7 +101,7 @@ class VolumeAccessibilityService : AccessibilityService() {
         level = am.getStreamVolume(stream); max = am.getStreamMaxVolume(stream); muted = am.isStreamMute(stream)
     }
 
-    private fun setLevel(v: Int) {
+    private fun applyLevel(v: Int) {
         val am = getSystemService(AudioManager::class.java)
         runCatching { am.setStreamVolume(stream, v.coerceIn(0, max), 0) }
         read(am)
