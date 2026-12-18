@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher.ui.phone
 
+import com.example.m3etvlauncher.data.stacks
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
@@ -255,7 +256,7 @@ fun PhoneHome(vm: LauncherViewModel) {
                 val rows = (maxHeight / 100.dp).toInt().coerceAtLeast(1)
                 // Widgets sit at the top of the first page; the apps fill what is left, then the next pages.
                 val widgets = p.phoneWidgets.filter { com.example.m3etvlauncher.core.Widgets.info(ctx, it.id) != null }
-                val widgetRows = widgets.sumOf { it.rows }.coerceAtMost(rows)
+                val widgetRows = widgets.stacks().sumOf { g -> g.maxOf { it.rows } }.coerceAtMost(rows)
                 val folders = if (p.profile.kids) emptyList() else p.profile.folders
                 val folderRows = if (folders.isEmpty()) 0 else ((folders.size + cols - 1) / cols)
                 val firstCap = cols * (rows - widgetRows - folderRows).coerceAtLeast(0)
@@ -269,7 +270,8 @@ fun PhoneHome(vm: LauncherViewModel) {
                 Column(Modifier.fillMaxSize()) {
                     HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().testTag("phone_pages")) { page ->
                         Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
-                            if (page == 0) widgets.forEach { w ->
+                            if (page == 0) widgets.stacks().forEach { group ->
+                              if (group.size == 1) group.forEach { w ->
                                 Box {
                                     WidgetView(w, onLongPress = { widgetMenu = w })
                                     // While editing: drag the handle to make the widget taller or shorter (by rows).
@@ -286,6 +288,19 @@ fun PhoneHome(vm: LauncherViewModel) {
                                             })
                                     }
                                 }
+                              } else {
+                                // A stack: swipe sideways between its widgets; the dots show which one is up.
+                                val sp = androidx.compose.foundation.pager.rememberPagerState { group.size }
+                                Box(Modifier.testTag("widget_stack")) {
+                                    HorizontalPager(sp, Modifier.fillMaxWidth().height((group.maxOf { it.rows } * 100).dp), verticalAlignment = Alignment.Top) { i ->
+                                        WidgetView(group[i], onLongPress = { widgetMenu = group[i] })
+                                    }
+                                    Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        repeat(group.size) { i -> Box(Modifier.size(6.dp).clip(CircleShape).background(
+                                            if (i == sp.currentPage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f))) }
+                                    }
+                                }
+                              }
                             }
                             if (page == 0) folders.chunked(cols).forEach { line ->
                                 Row(Modifier.fillMaxWidth().height(100.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -451,6 +466,11 @@ fun PhoneHome(vm: LauncherViewModel) {
             actions = listOf(
                 com.example.m3etvlauncher.ui.components.MenuAction("大きくする（${w.rows} 段 → ${(w.rows + 1).coerceAtMost(5)} 段）", Icons.Rounded.Apps) { setRows(w.rows + 1) },
                 com.example.m3etvlauncher.ui.components.MenuAction("小さくする（${w.rows} 段 → ${(w.rows - 1).coerceAtLeast(1)} 段）", Icons.Rounded.Apps) { setRows(w.rows - 1) },
+                if (w.stacked) com.example.m3etvlauncher.ui.components.MenuAction("スタックから出す", Icons.Rounded.Apps) {
+                    vm.updatePrefs { pr -> pr.copy(phoneWidgets = pr.phoneWidgets.map { if (it.id == w.id) it.copy(stacked = false) else it }) }
+                } else com.example.m3etvlauncher.ui.components.MenuAction("上のウィジェットと重ねる（スタック）", Icons.Rounded.Apps) {
+                    vm.updatePrefs { pr -> pr.copy(phoneWidgets = pr.phoneWidgets.map { if (it.id == w.id) it.copy(stacked = true) else it }) }
+                },
                 com.example.m3etvlauncher.ui.components.MenuAction("上へ移動", Icons.Rounded.Apps) { move(-1) },
                 com.example.m3etvlauncher.ui.components.MenuAction("下へ移動", Icons.Rounded.Apps) { move(1) },
                 com.example.m3etvlauncher.ui.components.MenuAction("外す", Icons.Rounded.Apps) {

@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher
 
+import com.example.m3etvlauncher.data.stacks
 import com.example.m3etvlauncher.core.FullCompile
 import com.example.m3etvlauncher.data.scheduledFor
 import com.example.m3etvlauncher.core.UpdateCheck
@@ -109,5 +110,13 @@ class ThemeShareTest {
         org.junit.Assert.assertEquals("builtin:cookie", back.iconPack)
         org.junit.Assert.assertEquals(mapOf("a" to "builtin:gem"), back.appIcons)
         org.junit.Assert.assertNull(T.apply(com.example.m3etvlauncher.data.Prefs(), "hello"))
+    }
+}
+
+class WidgetStackTest {
+    @org.junit.Test fun groups() {
+        val l = listOf(com.example.m3etvlauncher.data.PhoneWidget(1), com.example.m3etvlauncher.data.PhoneWidget(2, stacked = true), com.example.m3etvlauncher.data.PhoneWidget(3))
+        val g = l.stacks()
+        org.junit.Assert.assertEquals(listOf(listOf(1, 2), listOf(3)), g.map { s -> s.map { it.id } })
     }
 }

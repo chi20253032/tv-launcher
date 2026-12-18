@@ -131,7 +131,13 @@ enum class BackdropStyle(val label: String) { Mesh("メッシュ"), Gradient("�
 
 /** A widget on the phone home: its host id and height in rows (~100dp each). */
 @Serializable
-data class PhoneWidget(val id: Int, val rows: Int = 2)
+/** [stacked]: shown in one swipeable stack together with the widget before it. */
+data class PhoneWidget(val id: Int, val rows: Int = 2, val stacked: Boolean = false)
+
+/** Widgets grouped into stacks, in order: a widget marked stacked joins the group before it. */
+fun List<PhoneWidget>.stacks(): List<List<PhoneWidget>> = fold(mutableListOf<MutableList<PhoneWidget>>()) { acc, w ->
+    if (w.stacked && acc.isNotEmpty()) acc.last() += w else acc += mutableListOf(w); acc
+}
 
 @Serializable
 data class WatchItem(val id: Int, val type: String, val title: String, val poster: String?)

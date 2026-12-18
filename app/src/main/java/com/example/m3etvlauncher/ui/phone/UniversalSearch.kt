@@ -60,6 +60,28 @@ fun searchContacts(ctx: Context, q: String, limit: Int = 4): List<Contact> = run
     out
 }.getOrDefault(emptyList())
 
+data class FoundFile(val uri: Uri, val name: String, val mime: String, val folder: String)
+
+private val MEDIA_PERMS = if (android.os.Build.VERSION.SDK_INT >= 33)
+    arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_AUDIO)
+else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+
+fun canSearchFiles(ctx: Context) = MEDIA_PERMS.any { ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED }
+
+/** Photos, videos, music and downloads whose file name contains [q], newest first. */
+fun searchFiles(ctx: Context, q: String, limit: Int = 5): List<FoundFile> = runCatching {
+    if (q.length < 2 || !canSearchFiles(ctx)) return emptyList()
+    val base = android.provider.MediaStore.Files.getContentUri("external")
+    val F = android.provider.MediaStore.Files.FileColumns
+    val out = mutableListOf<FoundFile>()
+    ctx.contentResolver.query(base, arrayOf(F._ID, F.DISPLAY_NAME, F.MIME_TYPE, F.RELATIVE_PATH),
+        "${F.DISPLAY_NAME} LIKE ?", arrayOf("%$q%"), "${F.DATE_MODIFIED} DESC")?.use { c ->
+        while (c.moveToNext() && out.size < limit) out += FoundFile(android.content.ContentUris.withAppendedId(base, c.getLong(0)),
+            c.getString(1) ?: "", c.getString(2) ?: "*/*", c.getString(3)?.trimEnd('/') ?: "")
+    }
+    out
+}.getOrDefault(emptyList())
+
 /** Everything the drawer can find besides apps: a calculation, settings, contacts and a web search. */
 @Composable
 fun UniversalResults(vm: LauncherViewModel, query: String) {
@@ -71,6 +93,9 @@ fun UniversalResults(vm: LauncherViewModel, query: String) {
     val calc = remember(q) { Calc.eval(q) }
     val conv = remember(q) { com.example.m3etvlauncher.core.Units.convert(q) }
     val settings = remember(q) { SETTINGS_INDEX.filter { com.example.m3etvlauncher.ui.settings.forDevice(true, it) && q.lowercase() in it.first.lowercase() }.distinctBy { it.first }.take(3) }
+    var filesOk by remember { mutableStateOf(canSearchFiles(ctx)) }
+    val askFiles = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { filesOk = canSearchFiles(ctx) }
+    val files by produceState(emptyList<FoundFile>(), q, filesOk) { value = withContext(Dispatchers.IO) { searchFiles(ctx, q) } }
     val contacts by produceState(emptyList<Contact>(), q, granted) { value = withContext(Dispatchers.IO) { searchContacts(ctx, q) } }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("universal_results")) {
         conv?.let { r -> ResultRow(Icons.Rounded.Calculate, r, "単位の変換", Modifier.testTag("unit_result")) {
@@ -84,12 +109,17 @@ fun UniversalResults(vm: LauncherViewModel, query: String) {
         contacts.forEach { c -> ResultRow(Icons.Rounded.Person, c.name, "連絡先") {
             runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.getLookupUri(c.id, c.lookup)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         } }
+        files.forEach { f -> ResultRow(Icons.Rounded.Language, f.name, "ファイル・" + f.folder.ifBlank { "端末" }, Modifier.testTag("file_result")) {
+            runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(f.uri, f.mime).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
+                .onFailure { android.widget.Toast.makeText(ctx, "開けるアプリがありません", android.widget.Toast.LENGTH_SHORT).show() }
+        } }
         // Titles on the watchlist, then the title search.
         val ui by vm.ui.collectAsStateWithLifecycle()
         ui.prefs.watchlist.filter { q.lowercase() in it.title.lowercase() }.take(3).forEach { w ->
             ResultRow(Icons.Rounded.Language, w.title, "ウォッチリスト") { vm.go(com.example.m3etvlauncher.core.Route.Detail(w.type, w.id)) }
         }
         ResultRow(Icons.Rounded.Language, "「$q」の作品を探す", "映画・ドラマ", Modifier.testTag("title_search")) { vm.go(com.example.m3etvlauncher.core.Route.Search) }
+        if (!filesOk) ResultRow(Icons.Rounded.Language, "ファイルも検索する", "写真・動画・音楽の許可が必要です") { askFiles.launch(MEDIA_PERMS) }
         if (!granted) ResultRow(Icons.Rounded.Person, "連絡先も検索する", "許可が必要です") { ask.launch(Manifest.permission.READ_CONTACTS) }
         ResultRow(Icons.Rounded.Language, "「$q」をWebで検索", null, Modifier.testTag("web_search")) {
             val web = Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, q).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
