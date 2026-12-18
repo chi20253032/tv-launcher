@@ -115,6 +115,33 @@ object IconShapes {
         return out
     }
 
+    /** Clock apps in the built-in pack: an analogue face with the current time. */
+    fun renderClock(id: String, icon: Drawable, size: Int = 192, style: String = "app", themeColor: Int = 0xFF6750A4.toInt()): Bitmap? {
+        val poly = shapeOf(id) ?: return null
+        val tone = if (style == "theme") themeColor else if (style == "mono") Color.rgb(48, 46, 52) else averageColor(icon)
+        val hsv = FloatArray(3); Color.colorToHSV(tone, hsv)
+        val bg = Color.HSVToColor(floatArrayOf(hsv[0], (hsv[1] * 0.3f).coerceAtMost(0.28f), 0.96f))
+        val fg = Color.HSVToColor(floatArrayOf(hsv[0], hsv[1].coerceAtLeast(0.45f), 0.38f))
+        val accent = Color.HSVToColor(floatArrayOf(hsv[0], hsv[1].coerceAtLeast(0.6f), 0.7f))
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val c = Canvas(out)
+        c.clipPath(path(id, poly, size)); c.drawColor(bg)
+        val cal = java.util.Calendar.getInstance()
+        val cx = size / 2f; val r = size * 0.34f
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fg; strokeCap = Paint.Cap.ROUND; style = Paint.Style.STROKE }
+        for (i in 0 until 12) {
+            val a = Math.toRadians(i * 30.0)
+            p.strokeWidth = size * 0.02f
+            c.drawLine(cx + (r * 0.88f * Math.sin(a)).toFloat(), cx - (r * 0.88f * Math.cos(a)).toFloat(), cx + (r * Math.sin(a)).toFloat(), cx - (r * Math.cos(a)).toFloat(), p)
+        }
+        val m = cal.get(java.util.Calendar.MINUTE); val h = cal.get(java.util.Calendar.HOUR) + m / 60f
+        fun hand(angle: Double, len: Float, w: Float, col: Int) { p.color = col; p.strokeWidth = w; c.drawLine(cx, cx, cx + (len * Math.sin(angle)).toFloat(), cx - (len * Math.cos(angle)).toFloat(), p) }
+        hand(Math.toRadians(h * 30.0), r * 0.55f, size * 0.05f, fg)
+        hand(Math.toRadians(m * 6.0), r * 0.8f, size * 0.035f, accent)
+        p.style = Paint.Style.FILL; p.color = accent; c.drawCircle(cx, cx, size * 0.035f, p)
+        return out
+    }
+
     private fun averageColor(icon: Drawable): Int {
         val b = Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888)
         icon.setBounds(0, 0, 8, 8); icon.draw(Canvas(b))

@@ -347,9 +347,14 @@ fun AppMenu(vm: LauncherViewModel, app: AppEntry, isFav: Boolean, kids: Boolean,
     var iconPick by remember { mutableStateOf(false) }
     val ui by vm.ui.collectAsStateWithLifecycle()
     if (iconPick) {
-        val opts = listOf("" to "全体の設定に合わせる", "original" to "元のアイコン") + com.example.m3etvlauncher.core.IconShapes.entries()
+        val actx = androidx.compose.ui.platform.LocalContext.current
+        val opts = listOf("" to "全体の設定に合わせる", "original" to "元のアイコン", "photo" to "写真・画像から選ぶ…") + com.example.m3etvlauncher.core.IconShapes.entries()
         com.example.m3etvlauncher.ui.components.ChoiceDialog("${app.label} のアイコン", opts, opts.firstOrNull { it.first == (ui.prefs.appIcons[app.packageName] ?: "") }, { it.second },
-            onSelect = { (id, _) -> vm.updatePrefs { p -> p.copy(appIcons = if (id.isEmpty()) p.appIcons - app.packageName else p.appIcons + (app.packageName to id)) }; onDismiss() },
+            onSelect = { (id, _) ->
+                if (id == "photo") { if ((actx as? com.example.m3etvlauncher.MainActivity)?.pickIcon(app.packageName) != true) vm.runShell { "画像を選ぶアプリがありません" } }
+                else vm.updatePrefs { p -> p.copy(appIcons = if (id.isEmpty()) p.appIcons - app.packageName else p.appIcons + (app.packageName to id)) }
+                onDismiss()
+            },
             onDismiss = onDismiss)
         return
     }

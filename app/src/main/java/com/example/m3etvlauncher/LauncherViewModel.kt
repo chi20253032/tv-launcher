@@ -142,6 +142,17 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     init {
+        // Clock icons of the built-in pack show the time: redraw just those each minute.
+        viewModelScope.launch(Dispatchers.Default) {
+            while (true) {
+                delay(60_000 - System.currentTimeMillis() % 60_000 + 200)
+                val p = prefsRepo.current()
+                val cfg = com.example.m3etvlauncher.data.AppRepository.IconConfig(p.iconPack, p.themedIcons, p.appIcons, p.iconStyle, p.customSeed, p.tvPackIcons)
+                val list = apps.value ?: continue
+                if (list.none { g.apps.isClock(it.packageName) }) continue
+                apps.value = list.map { a -> g.apps.clockIcon(a.packageName, cfg)?.let { a.copy(icon = it) } ?: a }
+            }
+        }
         // Calendar icons of the built-in pack show the date: draw them again after midnight.
         viewModelScope.launch {
             while (true) {

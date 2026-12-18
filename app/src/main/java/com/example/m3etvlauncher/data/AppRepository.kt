@@ -72,6 +72,11 @@ class AppRepository(private val context: Context) {
                         val packed = if (own != null) null else pack?.icon(android.content.ComponentName(ai.packageName, ai.name))
                         when {
                             own == "original" -> raw.toImage(192, 192)
+                            own?.startsWith("file:") == true -> runCatching {
+                                val f = java.io.File(context.filesDir, "custom_icons/${ai.packageName}.png")
+                                val pic = android.graphics.drawable.BitmapDrawable(context.resources, android.graphics.BitmapFactory.decodeFile(f.path))
+                                com.example.m3etvlauncher.core.IconShapes.render(builtin ?: (com.example.m3etvlauncher.core.IconShapes.PREFIX + "circle"), pic)!!.asImageBitmap()
+                            }.getOrElse { raw.toImage(192, 192) }
                             packed != null -> packed.toImage(192, 192)
                             shape != null -> cachedShape(ai, shape, cfg, raw)?.asImageBitmap() ?: raw.toImage(192, 192)
                             pack != null -> pack.fallback(raw)?.asImageBitmap() ?: raw.toImage(192, 192)
@@ -93,6 +98,21 @@ class AppRepository(private val context: Context) {
             setOf("com.google.android.calendar", "com.samsung.android.calendar", "com.android.calendar")
     }
     private fun isCalendar(pkg: String) = pkg in calendars
+    private val clocks by lazy {
+        runCatching { pm.queryIntentActivities(Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS), 0).map { it.activityInfo.packageName }.toSet() }.getOrDefault(emptySet()) +
+            setOf("com.google.android.deskclock", "com.android.deskclock", "com.sec.android.app.clockpackage")
+    }
+    fun isClock(pkg: String) = pkg in clocks
+
+    /** The clock icon of the built-in pack at the current minute, or null when [pkg] isn't a clock or no shape applies. */
+    fun clockIcon(pkg: String, cfg: IconConfig): ImageBitmap? {
+        if (!isClock(pkg)) return null
+        val own = cfg.appIcons[pkg]
+        if (own != null && !own.startsWith(com.example.m3etvlauncher.core.IconShapes.PREFIX)) return null
+        val shape = own ?: cfg.iconPack.takeIf { it.startsWith(com.example.m3etvlauncher.core.IconShapes.PREFIX) } ?: return null
+        val raw = runCatching { pm.getApplicationIcon(pkg) }.getOrNull() ?: return null
+        return com.example.m3etvlauncher.core.IconShapes.renderClock(shape, raw, style = cfg.style, themeColor = cfg.themeColor)?.asImageBitmap()
+    }
 
     /** Built-in shaped icons are kept on disk, so later starts don't draw them again. */
     private fun cachedShape(ai: android.content.pm.ActivityInfo, shape: String, cfg: IconConfig, raw: Drawable): Bitmap? {
@@ -100,6 +120,7 @@ class AppRepository(private val context: Context) {
         val key = "${ai.packageName}_${ai.name.hashCode()}_${ver}_${shape.removePrefix(com.example.m3etvlauncher.core.IconShapes.PREFIX)}_${cfg.style}_${if (cfg.style == "theme") cfg.themeColor else 0}".replace(Regex("[^A-Za-z0-9._-]"), "_")
         val dir = java.io.File(context.cacheDir, "icons").apply { mkdirs() }
         val f = java.io.File(dir, "$key.png")
+        if (isClock(ai.packageName)) return com.example.m3etvlauncher.core.IconShapes.renderClock(shape, raw, style = cfg.style, themeColor = cfg.themeColor)
         if (isCalendar(ai.packageName)) return com.example.m3etvlauncher.core.IconShapes.renderCalendar(shape, raw, style = cfg.style, themeColor = cfg.themeColor)
         if (f.exists()) runCatching { android.graphics.BitmapFactory.decodeFile(f.path) }.getOrNull()?.let { return it }
         val b = com.example.m3etvlauncher.core.IconShapes.render(shape, raw, style = cfg.style, themeColor = cfg.themeColor) ?: return null

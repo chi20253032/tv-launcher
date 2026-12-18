@@ -2,6 +2,7 @@ package com.example.m3etvlauncher
 
 import com.example.m3etvlauncher.data.atHour
 import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognizerIntent
@@ -72,6 +73,25 @@ class MainActivity : ComponentActivity() {
         if (r.resultCode == RESULT_OK) saveWidget(id, info) else com.example.m3etvlauncher.core.Widgets.delete(this, id)
         pendingWidget = null
     }
+
+    private var iconFor: String? = null
+    private val pickIconImage = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        val pkg = iconFor ?: return@registerForActivityResult
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val ok = runCatching {
+                val src = contentResolver.openInputStream(uri)!!.use { android.graphics.BitmapFactory.decodeStream(it) }
+                val side = minOf(src.width, src.height)
+                val sq = android.graphics.Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side)
+                val out = android.graphics.Bitmap.createScaledBitmap(sq, 192, 192, true)
+                val dir = java.io.File(filesDir, "custom_icons").apply { mkdirs() }
+                java.io.File(dir, "$pkg.png").outputStream().use { out.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            }.isSuccess
+            if (ok) vm.updatePrefs { p -> p.copy(appIcons = p.appIcons + (pkg to "file:${System.currentTimeMillis()}")) }
+        }
+    }
+    /** Choose a picture as [pkg]'s icon (cropped to a square, drawn in the icon shape). */
+    fun pickIcon(pkg: String): Boolean { iconFor = pkg; return runCatching { pickIconImage.launch("image/*") }.isSuccess }
 
     fun addWidget(info: android.appwidget.AppWidgetProviderInfo) {
         val w = com.example.m3etvlauncher.core.Widgets
