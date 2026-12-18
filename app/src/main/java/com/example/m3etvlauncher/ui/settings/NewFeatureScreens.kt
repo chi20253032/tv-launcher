@@ -1,5 +1,8 @@
 package com.example.m3etvlauncher.ui.settings
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -76,6 +79,7 @@ fun UsageScreen(vm: LauncherViewModel) {
         if (usage?.isEmpty() == true) item {
             SettingRow("権限を付与", "ランチャー設定 → 権限をまとめて付与") { vm.go(Route.LauncherSettings) }
         }
+        item(key = "week") { WeekChart() }
         if (list.isNotEmpty()) header("アプリ別")
         list.forEach { (pkg, min) ->
             val app = byPkg[pkg]
@@ -87,6 +91,27 @@ fun UsageScreen(vm: LauncherViewModel) {
     }
 }
 
+
+/** Bars for the last 7 days of screen time. */
+@Composable
+private fun WeekChart() {
+    val ctx = LocalContext.current
+    val week by produceState<List<Pair<String, Long>>?>(null) { value = Usage.weekMinutes(ctx) }
+    val w = week ?: return
+    val max = (w.maxOfOrNull { it.second } ?: 0L).coerceAtLeast(1L)
+    androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+        androidx.compose.material3.Text("この 1 週間（平均 ${Usage.format(w.sumOf { it.second } / w.size)}）", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+        androidx.compose.foundation.layout.Row(Modifier.padding(top = 12.dp).height(140.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
+            w.forEachIndexed { i, (label, min) ->
+                androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                    androidx.compose.foundation.layout.Box(Modifier.size(width = 36.dp, height = (100f * min / max).coerceAtLeast(4f).dp)
+                        .background(if (i == w.lastIndex) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.secondaryContainer, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)))
+                    androidx.compose.material3.Text(label, style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
+    }
+}
 
 /** Shizuku diagnostics: server state, what each integration needs, and every command run. */
 @Composable
