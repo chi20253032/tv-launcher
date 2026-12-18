@@ -1,5 +1,6 @@
 package com.example.m3etvlauncher.ui.home
 
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.material.icons.rounded.Palette
 import kotlinx.coroutines.launch
 import com.example.m3etvlauncher.ui.components.requestWhenReady
@@ -329,6 +330,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.row(
             modifier = Modifier.padding(start = 56.dp, bottom = 8.dp),
         )
         LazyRow(
+            // Moving up or down into a row comes back to the card last focused in it.
+            modifier = Modifier.focusRestorer(),
             contentPadding = PaddingValues(horizontal = 56.dp, vertical = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(24.dp),
             content = content,
