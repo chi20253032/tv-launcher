@@ -38,4 +38,5 @@ sealed interface Route {
     data object Buttons : Route
     data object QrBackup : Route
     data object SettingsSearch : Route
+    data object Remote : Route
 }

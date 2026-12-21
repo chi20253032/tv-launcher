@@ -116,7 +116,7 @@ class MainActivity : ComponentActivity() {
         vm.updatePrefs { it.copy(phoneWidgets = it.phoneWidgets + com.example.m3etvlauncher.data.PhoneWidget(id, rows)) }
     }
 
-    override fun onStart() { super.onStart(); com.example.m3etvlauncher.core.FullCompile.visible.value = true; com.example.m3etvlauncher.core.Widgets.start(this); com.example.m3etvlauncher.core.HdmiWatcher.start(this) }
+    override fun onStart() { super.onStart(); com.example.m3etvlauncher.core.FullCompile.visible.value = true; com.example.m3etvlauncher.service.RemoteService.sync(this); com.example.m3etvlauncher.core.Widgets.start(this); com.example.m3etvlauncher.core.HdmiWatcher.start(this) }
     override fun onStop() { super.onStop(); com.example.m3etvlauncher.core.FullCompile.visible.value = false; com.example.m3etvlauncher.core.Widgets.stop(this); com.example.m3etvlauncher.core.HdmiWatcher.stop(this) }
 
     private val voice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -266,6 +266,7 @@ class MainActivity : ComponentActivity() {
                         is Route.Folder -> com.example.m3etvlauncher.ui.settings.FolderScreen(vm, r.id)
                         Route.Buttons -> com.example.m3etvlauncher.ui.settings.ButtonsScreen(vm)
                         Route.QrBackup -> com.example.m3etvlauncher.ui.settings.QrBackupScreen(vm)
+                        Route.Remote -> com.example.m3etvlauncher.ui.settings.RemoteScreen(vm)
                         Route.SettingsSearch -> com.example.m3etvlauncher.ui.settings.SettingsSearchScreen(vm)
                     }
                     } } },

@@ -15,4 +15,10 @@ interface IShellService {
 
     /** Starts the screensaver now through IDreamManager. Returns error message or empty. */
     String startDream() = 4;
+
+    /** Presses a key. Returns false when the direct way is not available. */
+    boolean injectKey(int code) = 5;
+
+    /** Types text the virtual keyboard can make (ASCII). Returns false when it can't. */
+    boolean injectText(String text) = 6;
 }

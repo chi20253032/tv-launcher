@@ -16,6 +16,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Phonelink
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Warning
@@ -49,6 +50,7 @@ fun SettingsRootScreen(vm: LauncherViewModel) {
         }
         item { SettingRow("ランチャー設定", "テーマ・標準ランチャー・天気・TMDB・スクリーンセーバー", Icons.Rounded.Dashboard) { vm.go(Route.LauncherSettings) } }
         item { SettingRow("ホームの並び", "行の並べ替えと表示・非表示", Icons.Rounded.ViewAgenda) { vm.go(Route.HomeLayout) } }
+        item { SettingRow("スマホリモコン", "同じ Wi-Fi のスマホからテレビを操作し、文字を打つ", Icons.Rounded.Phonelink) { vm.go(Route.Remote) } }
         item { SettingRow("プロフィール", icon = Icons.Rounded.Person) { vm.go(Route.Profiles) } }
         item { SettingRow("今日の利用時間", icon = Icons.Rounded.HourglassBottom) { vm.go(Route.Usage) } }
         item { SettingRow("変更履歴（元に戻す）", "ここで変えたシステム設定を戻せます", Icons.Rounded.History) { vm.go(Route.History) } }

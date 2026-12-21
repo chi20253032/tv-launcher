@@ -57,7 +57,7 @@ class LauncherIme : InputMethodService() {
 
     override fun onCreate() {
         super.onCreate()
-        owners.create(); owners.resume()
+        owners.create(); owners.resume(); current = this
         scope.launch(Dispatchers.IO) { ImeDictionary.load(this@LauncherIme) }
     }
 
@@ -280,7 +280,17 @@ class LauncherIme : InputMethodService() {
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
         if (handles(keyCode)) true else super.onKeyUp(keyCode, event)
 
-    override fun onDestroy() { scope.cancel(); owners.destroy(); super.onDestroy() }
+    /** Text from the phone remote. False when no text field is open with this keyboard. */
+    fun typeFromRemote(text: String): Boolean {
+        if (!visible) return false
+        val ic = currentInputConnection ?: return false
+        finishTyping()
+        return ic.commitText(text, 1)
+    }
+
+    companion object { @Volatile var current: LauncherIme? = null; private set }
+
+    override fun onDestroy() { if (current === this) current = null; scope.cancel(); owners.destroy(); super.onDestroy() }
 }
 
 enum class KbMode(val label: String) { Abc("ABC"), Kana("かな"), Num("123") }

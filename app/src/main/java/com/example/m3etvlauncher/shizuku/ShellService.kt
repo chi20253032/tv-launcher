@@ -50,6 +50,24 @@ class ShellService : IShellService.Stub() {
         ""
     }.getOrElse { it.cause?.message ?: it.message ?: it.toString() }
 
+    private val inject: (android.view.InputEvent) -> Boolean by lazy {
+        val cls = runCatching { Class.forName("android.hardware.input.InputManagerGlobal") }.getOrElse { Class.forName("android.hardware.input.InputManager") }
+        val im = cls.getMethod("getInstance").invoke(null)!!
+        val m = cls.getMethod("injectInputEvent", android.view.InputEvent::class.java, Int::class.javaPrimitiveType);
+        { e -> m.invoke(im, e, 0) == true }
+    }
+
+    override fun injectKey(code: Int): Boolean = runCatching {
+        val t = android.os.SystemClock.uptimeMillis()
+        fun ev(action: Int) = android.view.KeyEvent(t, android.os.SystemClock.uptimeMillis(), action, code, 0, 0, android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, android.view.InputDevice.SOURCE_KEYBOARD)
+        inject(ev(android.view.KeyEvent.ACTION_DOWN)) && inject(ev(android.view.KeyEvent.ACTION_UP))
+    }.getOrDefault(false)
+
+    override fun injectText(text: String): Boolean = runCatching {
+        val events = android.view.KeyCharacterMap.load(android.view.KeyCharacterMap.VIRTUAL_KEYBOARD).getEvents(text.toCharArray()) ?: return false
+        events.all { inject(android.view.KeyEvent.changeTimeRepeat(it, android.os.SystemClock.uptimeMillis(), 0)) }
+    }.getOrDefault(false)
+
     override fun setTimeZone(id: String): String = runCatching {
         val sm = Class.forName("android.os.ServiceManager")
         val binder = sm.getMethod("getService", String::class.java).invoke(null, "alarm") as IBinder

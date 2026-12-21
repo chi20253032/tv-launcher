@@ -121,6 +121,10 @@ object ShizukuManager {
     suspend fun setTimeZone(id: String): String = guarded { obtain().setTimeZone(id) }
     suspend fun startDream(): String = guarded { obtain().startDream() }
 
+    /** Neither is written to the command log: they carry what the user types. */
+    suspend fun injectKey(code: Int): Boolean = withContext(Dispatchers.IO) { runCatching { obtain().injectKey(code) }.getOrDefault(false) }
+    suspend fun injectText(text: String): Boolean = withContext(Dispatchers.IO) { runCatching { obtain().injectText(text) }.getOrDefault(false) }
+
     /** Runs a binder call; returns an error message instead of throwing. */
     private suspend fun guarded(block: suspend () -> String): String = withContext(Dispatchers.IO) {
         if (state.value != ShizukuState.Ready) return@withContext "Shizuku が使えません"
