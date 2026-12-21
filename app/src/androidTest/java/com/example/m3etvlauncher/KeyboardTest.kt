@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -65,5 +66,25 @@ class KeyboardTest {
             val keys = rule.onAllNodes(SemanticsMatcher("key") { n -> n.config.getOrNull(SemanticsProperties.TestTag)?.let { it.startsWith("key_") || it.startsWith("flick_") } == true })
             repeat(keys.fetchSemanticsNodes().size) { i -> keys[i].getUnclippedBoundsInRoot().let { assertTrue("$m key $i cut off: $it", it.left >= win.left && it.right <= win.right && it.width >= 22.dp) } }
         }
+    }
+
+    /** The volume panel is a slim slider on a phone, and touching it sets the level. */
+    @Test fun volumePanelFitsAPhone() {
+        val set = mutableListOf<Int>()
+        rule.setContent { Box(Modifier.requiredWidth(320.dp).testTag("window")) { com.example.m3etvlauncher.service.PhoneVolume(5, 10, false) { set += it } } }
+        assertTrue(rule.onNodeWithTag("volume").getUnclippedBoundsInRoot().width <= 96.dp)
+        rule.onNodeWithTag("volume_slider").performTouchInput { down(Offset(width / 2f, 1f)); up() }
+        rule.onNodeWithTag("volume_slider").performTouchInput { down(Offset(width / 2f, height - 1f)); up() }
+        rule.waitForIdle()
+        assertEquals(listOf(10, 0), set)
+    }
+
+    /** Every button of the phone remote sends its own key. */
+    @Test fun remoteButtonsSendTheirKeys() {
+        val keys = mutableListOf<com.example.m3etvlauncher.core.remote.RemoteKey>()
+        rule.setContent { com.example.m3etvlauncher.ui.settings.Remote(com.example.m3etvlauncher.core.remote.Peer("t", "リビング", ""), null, {}, {}, { keys += it }, {}, {}) }
+        for (d in listOf("上", "下", "左", "右", "決定")) rule.onNode(androidx.compose.ui.test.hasContentDescription(d)).performScrollTo().performTouchInput { down(center); up() }
+        rule.waitForIdle()
+        assertEquals(listOf("Up", "Down", "Left", "Right", "Ok"), keys.map { it.name })
     }
 }

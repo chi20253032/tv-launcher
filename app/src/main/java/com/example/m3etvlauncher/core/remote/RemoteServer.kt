@@ -32,6 +32,8 @@ class RemoteServer(private val ctx: Context) : RemoteProtocol.Host {
         /** True while the pairing screen is open; phones can't ask at any other time. */
         val pairingOpen = MutableStateFlow(false)
         val asking = MutableStateFlow<Asking?>(null)
+        /** Where it listens now, 0 when off. */
+        @Volatile var port = 0; private set
         val connected = MutableStateFlow<Set<String>>(emptySet())
     }
 
@@ -43,7 +45,7 @@ class RemoteServer(private val ctx: Context) : RemoteProtocol.Host {
 
     fun start() {
         if (socket != null) return
-        val s = ServerSocket(0); socket = s
+        val s = ServerSocket(0); socket = s; Companion.port = s.localPort
         thread(name = "remote", isDaemon = true) {
             while (!s.isClosed) {
                 val c = runCatching { s.accept() }.getOrNull() ?: break
@@ -53,7 +55,7 @@ class RemoteServer(private val ctx: Context) : RemoteProtocol.Host {
                 thread(isDaemon = true) { try { runCatching { RemoteProtocol.serve(c, this) } } finally { slots.release() } }
             }
         }
-        val info = NsdServiceInfo().apply { serviceName = name.take(40); serviceType = TYPE; port = s.localPort; setAttribute("id", this@RemoteServer.id) }
+        val info = NsdServiceInfo().apply { serviceName = name.take(40); serviceType = TYPE; this.port = s.localPort; setAttribute("id", this@RemoteServer.id) }
         val l = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(i: NsdServiceInfo) = Unit
             override fun onRegistrationFailed(i: NsdServiceInfo, e: Int) = Unit
@@ -65,7 +67,7 @@ class RemoteServer(private val ctx: Context) : RemoteProtocol.Host {
 
     fun stop() {
         listener?.let { runCatching { nsd?.unregisterService(it) } }; listener = null
-        runCatching { socket?.close() }; socket = null
+        runCatching { socket?.close() }; socket = null; Companion.port = 0
         connected.value = emptySet()
     }
 

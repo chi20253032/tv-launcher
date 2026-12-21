@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.m3etvlauncher.data.ThemeSeed
 import com.example.m3etvlauncher.ui.theme.LauncherTheme
@@ -163,16 +164,16 @@ private fun VolumePill(level: Int, max: Int, muted: Boolean) {
 /** Phone volume: a tall narrow slider by the volume keys; drag or tap it to set the level. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @androidx.compose.runtime.Composable
-private fun PhoneVolume(level: Int, max: Int, muted: Boolean, onSet: (Int) -> Unit) {
+internal fun PhoneVolume(level: Int, max: Int, muted: Boolean, onSet: (Int) -> Unit) {
     val frac = if (muted || max == 0) 0f else level / max.toFloat()
     Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 6.dp, shadowElevation = 4.dp, modifier = Modifier.padding(end = 12.dp)) {
+        tonalElevation = 6.dp, shadowElevation = 4.dp, modifier = Modifier.padding(end = 12.dp).testTag("volume")) {
         Column(Modifier.padding(8.dp).width(48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.width(44.dp).height(180.dp)
                 .roundClip()) {
                 val h = constraints.maxHeight.toFloat()
                 fun at(y: Float) = onSet(kotlin.math.round((1f - (y / h).coerceIn(0f, 1f)) * max).toInt())
-                androidx.compose.foundation.layout.Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                androidx.compose.foundation.layout.Box(Modifier.matchParentSize().testTag("volume_slider").background(MaterialTheme.colorScheme.surfaceContainerHighest)
                     .pointerInput(max) { detectTapGestures { at(it.y) } }
                     .pointerInput(max) { detectVerticalDragGestures { ch, _ -> ch.consume(); at(ch.position.y) } })
                 androidx.compose.foundation.layout.Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(frac)
