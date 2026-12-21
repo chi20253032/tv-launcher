@@ -56,12 +56,14 @@ fun MediaCard(
     width: Dp = 280.dp,
     height: Dp = 158.dp,
     onLongClick: (() -> Unit)? = null,
+    onFocused: () -> Unit = {},
 ) {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val p by animateFocus(focused)
     val colors = MaterialTheme.colorScheme
     var playing by remember { mutableStateOf(false) }
+    LaunchedEffect(focused) { if (focused) onFocused() }
     LaunchedEffect(focused, previewVideo) {
         playing = false
         if (focused && previewVideo != null) { delay(1500); playing = true }

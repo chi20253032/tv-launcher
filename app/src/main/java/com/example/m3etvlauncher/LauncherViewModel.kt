@@ -115,6 +115,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     /** Recently used apps for the Home row. */
     private val _recentApps = MutableStateFlow<List<AppEntry>>(emptyList())
     val recentApps = _recentApps.asStateFlow()
+    /** Apps usually opened around this hour; empty until there is enough to go on. */
+    private val _suggested = MutableStateFlow<List<AppEntry>>(emptyList())
+    val suggested = _suggested.asStateFlow()
     val kidsUsedMin = kids.usedMin
     /** Kids profiles lock when the daily limit is used up or during bedtime. */
     val kidsLocked: StateFlow<Boolean> = kids.locked
@@ -221,6 +224,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     fun refreshRecents() = viewModelScope.launch {
         val p = ui.value.prefs.profile
         _recentApps.value = recents().filter { it.packageName !in p.hidden && (!p.kids || it.packageName in p.allowed) && it.packageName != getApplication<Application>().packageName }.take(12)
+        val byPkg = ui.value.all.associateBy { it.packageName }
+        _suggested.value = withContext(Dispatchers.IO) { com.example.m3etvlauncher.core.LaunchStats.suggest(getApplication(), 12) }.mapNotNull { byPkg[it] }
+            .filter { it.packageName !in p.hidden && (!p.kids || it.packageName in p.allowed) }.take(8).let { if (it.size < 3) emptyList() else it }
     }
 
     fun refreshTvContent() = viewModelScope.launch {

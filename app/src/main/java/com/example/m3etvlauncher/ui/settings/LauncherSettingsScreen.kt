@@ -240,6 +240,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         if (!isPhone) item { SettingRow("カードの大きさ", prefs.cardSize.label + " ・ 小さくすると 1 列に多く並びます") { cardDialog = true } }
         item { SwitchRow("通知をアプリごとにまとめる", checked = prefs.groupNotifications) { v -> vm.updatePrefs { it.copy(groupNotifications = v) } } }
         if (!isPhone) item { SettingRow("リモコンのボタン", "色ボタン・数字ボタンの割り当て") { vm.go(com.example.m3etvlauncher.core.Route.Buttons) } }
+        if (!isPhone) item { SwitchRow("選んだものを上に大きく表示", "ホームの上に、選んだ作品やアプリの名前・説明・画像を出します", checked = prefs.heroPanel) { v -> vm.updatePrefs { it.copy(heroPanel = v) } } }
         if (!isPhone) item { SwitchRow("フォーカス時に動画プレビュー", checked = prefs.previewVideos) { v -> vm.updatePrefs { it.copy(previewVideos = v) } } }
 
         header("省エネモード")

@@ -36,6 +36,9 @@ object IconShapes {
             Triple("gem", "M3E ジェム", MaterialShapes.Gem),
             Triple("arch", "M3E アーチ", MaterialShapes.Arch),
             Triple("flower", "M3E フラワー", MaterialShapes.Flower),
+            Triple("burst", "M3E バースト（6.0 記念）", MaterialShapes.SoftBurst),
+            Triple("heart", "M3E ハート（6.0 記念）", MaterialShapes.Heart),
+            Triple("ghost", "M3E ゴースト（6.0 記念）", MaterialShapes.Ghostish),
         )
     }
 

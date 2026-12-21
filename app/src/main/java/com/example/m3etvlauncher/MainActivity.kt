@@ -116,8 +116,8 @@ class MainActivity : ComponentActivity() {
         vm.updatePrefs { it.copy(phoneWidgets = it.phoneWidgets + com.example.m3etvlauncher.data.PhoneWidget(id, rows)) }
     }
 
-    override fun onStart() { super.onStart(); com.example.m3etvlauncher.core.Widgets.start(this); com.example.m3etvlauncher.core.HdmiWatcher.start(this) }
-    override fun onStop() { super.onStop(); com.example.m3etvlauncher.core.Widgets.stop(this); com.example.m3etvlauncher.core.HdmiWatcher.stop(this) }
+    override fun onStart() { super.onStart(); com.example.m3etvlauncher.core.FullCompile.visible.value = true; com.example.m3etvlauncher.core.Widgets.start(this); com.example.m3etvlauncher.core.HdmiWatcher.start(this) }
+    override fun onStop() { super.onStop(); com.example.m3etvlauncher.core.FullCompile.visible.value = false; com.example.m3etvlauncher.core.Widgets.stop(this); com.example.m3etvlauncher.core.HdmiWatcher.stop(this) }
 
     private val voice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val text = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
@@ -184,6 +184,7 @@ class MainActivity : ComponentActivity() {
               val phone = com.example.m3etvlauncher.core.DeviceKind.isPhoneUi(this@MainActivity, ui.prefs.uiMode)
               com.example.m3etvlauncher.ui.components.OptimizingOverlay()
               com.example.m3etvlauncher.ui.components.CrashPrompt()
+              if (!ui.loading) com.example.m3etvlauncher.ui.components.WhatsNew(vm, ui.prefs.onboardingDone)
               // Phones show the system wallpaper behind the home screen.
               val showWall = phone && ui.prefs.phoneShowWallpaper && route == Route.Home
               LaunchedEffect(showWall) {

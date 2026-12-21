@@ -16,7 +16,7 @@ private val Context.dataStore by preferencesDataStore("launcher_prefs")
 enum class ThemeSeed(val argb: Long, val label: String) {
     Banner(0, "フォーカス中のアプリ"), Dynamic(0, "システム"), Violet(0xFF6750A4, "バイオレット"),
     Ocean(0xFF006A6A, "オーシャン"), Sunset(0xFFB3261E, "サンセット"), Forest(0xFF386A20, "フォレスト"),
-    Custom(0, "好きな色"), Wallpaper(0, "壁紙の色"),
+    Custom(0, "好きな色"), Wallpaper(0, "壁紙の色"), Aurora(0xFF00A38D, "オーロラ（6.0 記念）"),
 }
 
 @Serializable
@@ -114,7 +114,9 @@ fun moveInOrder(visible: List<String>, pkg: String, delta: Int): List<String> {
 
 /** Home rows in display order; users can reorder and hide them. */
 enum class HomeRow(val label: String) {
-    WatchNext("続きを見る"), Favorites("お気に入り"), Folders("フォルダ"), Recent("最近使ったアプリ"), Trending("話題の作品"),
+    WatchNext("続きを見る"), Favorites("お気に入り"),
+    /** Apps usually opened around this time of day. */
+    Suggested("この時間によく使うアプリ"), Folders("フォルダ"), Recent("最近使ったアプリ"), Trending("話題の作品"),
     Channels("アプリのチャンネル"), TvApps("TV アプリ"), OtherApps("その他のアプリ"), Widgets("ウィジェット"),
     /** The user's own rows (each a name and apps), in their order. */
     Custom("自分で作った行"),
@@ -190,6 +192,8 @@ data class Prefs(
     val screensaverLocalPhotos: Boolean = true,
     val volumeOverlay: Boolean = false,
     val previewVideos: Boolean = true,
+    /** TV home: what is focused, large above the rows. */
+    val heroPanel: Boolean = true,
     val homeRows: List<RowSetting> = HomeRow.entries.map { RowSetting(it) },
     val backgroundMode: BackgroundMode = BackgroundMode.Generated,
     val backdropStyle: BackdropStyle = BackdropStyle.Mesh,

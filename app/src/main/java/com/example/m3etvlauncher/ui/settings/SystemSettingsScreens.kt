@@ -360,7 +360,7 @@ fun KeyboardScreen(vm: LauncherViewModel) {
     val current = rememberSetting("secure", "default_input_method", "キーボード")
     val enabled = remember(current.value.value) { imm.enabledInputMethodList }
     SettingsPage("キーボード", onBack = { vm.back() }, subtitle = "現在: ${enabled.firstOrNull { it.id == current.value.value }?.loadLabel(ctx.packageManager) ?: current.value.value ?: "不明"}") {
-        item { SettingRow("M3E キーボードを使う", "英数・ひらがな・記号のリモコン用キーボード", Icons.Rounded.Keyboard, trailing = null) {
+        item { SettingRow("M3E キーボードを使う", "漢字変換つき。テレビはリモコン、スマホはフリック入力", Icons.Rounded.Keyboard, trailing = null) {
             vm.runShell {
                 when (val err = Privileges.enableKeyboard(ctx)) {
                     null -> { current.value.value = Privileges.imeId(ctx); "M3E キーボードに切り替えました" }
@@ -373,11 +373,16 @@ fun KeyboardScreen(vm: LauncherViewModel) {
                 .onFailure { imm.showInputMethodPicker() }
         } }
         item { SettingRow("キーボードを選ぶ", "有効なキーボードから切り替え", Icons.Rounded.Keyboard) { imm.showInputMethodPicker() } }
+        item { SettingRow("変換の学習を消す", "選んだ漢字の記録を消します。記録は端末の外に出ません", Icons.Rounded.Keyboard, trailing = null) {
+            vm.runShell { com.example.m3etvlauncher.core.ImeDictionary.forget(ctx); "変換の学習を消しました" }
+        } }
         header("有効なキーボード")
         enabled.forEach { im ->
             item(key = im.id) {
                 SettingRow(im.loadLabel(ctx.packageManager).toString(), im.id,
                     trailing = if (im.id == current.value.value) ({ androidx.compose.material3.Icon(Icons.Rounded.CheckCircle, null) }) else null) {
+                    // Choosing another keyboard also stops "keep our keyboard" from switching back.
+                    ctx.getSharedPreferences("keep", android.content.Context.MODE_PRIVATE).edit().putBoolean("keyboard", im.packageName == ctx.packageName).apply()
                     vm.shell("ime set ${im.id}", "キーボード切替"); current.value.value = im.id
                 }
             }

@@ -94,8 +94,9 @@ object Privileges {
      */
     suspend fun startScreensaver(ctx: Context): String {
         val tried = mutableListOf<String>()
-        if (ShizukuManager.ready) {
-            enableScreensaver(ctx)
+        // Starting it once must not change which screensaver the TV uses: another one stays the default, and ours shows in the app.
+        val ours = runCatching { android.provider.Settings.Secure.getString(ctx.contentResolver, "screensaver_components") }.getOrNull().orEmpty().contains(ctx.packageName)
+        if (ShizukuManager.ready && ours) {
             val r = ShizukuManager.tryExec("cmd dreams start-dreaming")
             kotlinx.coroutines.delay(1500)
             if (dreaming()) return "スクリーンセーバーを開始しました"
@@ -104,7 +105,7 @@ object Privileges {
             kotlinx.coroutines.delay(1500)
             if (dreaming()) return "スクリーンセーバーを開始しました"
             tried += "IDreamManager: ${e.ifBlank { "開始されませんでした" }.take(80)}"
-        } else tried += "Shizuku 未接続"
+        } else tried += if (ours) "Shizuku 未接続" else "テレビの既定は別のスクリーンセーバーです"
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
             ctx.startActivity(android.content.Intent(ctx, com.example.m3etvlauncher.ui.screensaver.ScreensaverActivity::class.java)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))

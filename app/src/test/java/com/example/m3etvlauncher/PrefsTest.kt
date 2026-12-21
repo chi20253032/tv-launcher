@@ -134,7 +134,7 @@ class PrefsTest {
     @Test fun newRowsAreInsertedInTheirDefaultPlace() {
         val saved = listOf(H.TvApps, H.Favorites, H.WatchNext, H.Trending, H.Channels, H.OtherApps).map { com.example.m3etvlauncher.data.RowSetting(it) }
         val rows = Prefs(homeRows = saved).rows.map { it.row }
-        assertEquals(listOf(H.TvApps, H.Favorites, H.Folders, H.Recent, H.WatchNext, H.Trending, H.Channels, H.OtherApps, H.Widgets, H.Custom), rows)
+        assertEquals(listOf(H.TvApps, H.Favorites, H.Suggested, H.Folders, H.Recent, H.WatchNext, H.Trending, H.Channels, H.OtherApps, H.Widgets, H.Custom), rows)
         assertEquals(H.entries.toList(), Prefs().rows.map { it.row })
     }
 

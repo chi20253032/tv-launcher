@@ -113,6 +113,10 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
     var menuFor by remember { mutableStateOf<AppEntry?>(null) }
     var homeHasFocus by remember { mutableStateOf(false) }
     var folderFocused by remember { mutableStateOf(false) }
+    // What the panel above the rows shows: a programme or title, else the focused app.
+    var media by remember { mutableStateOf<Hero?>(null) }
+    fun onApp(a: AppEntry) { media = null; vm.onAppFocused(a) }
+    val suggested by vm.suggested.collectAsStateWithLifecycle()
     // Becomes true once a card has had focus; before that, focus on the top bar is Compose's default, not the user's choice.
     var cardFocusedOnce by remember { mutableStateOf(false) }
     LaunchedEffect(focused, folderFocused) { if (focused != null || folderFocused) cardFocusedOnce = true }
@@ -123,6 +127,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
         when (rs.row) {
             HomeRow.Favorites -> ui.favorites.firstOrNull()?.let { "f" + it.packageName }
             HomeRow.Recent -> recent.firstOrNull()?.let { "r" + it.packageName }
+            HomeRow.Suggested -> suggested.firstOrNull()?.let { "s" + it.packageName }
             HomeRow.Folders -> if (prefs.profile.kids) null else prefs.profile.folders.firstOrNull { !it.asRow }?.let { "fd" + it.id }
             HomeRow.TvApps -> ui.tvApps.firstOrNull()?.let { "tv" + it.packageName }
             HomeRow.OtherApps -> ui.otherApps.firstOrNull()?.let { "o" + it.packageName }
@@ -201,9 +206,14 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
         androidx.activity.compose.BackHandler(enabled = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
             scope.launch { listState.animateScrollToItem(0); firstFocus.requestWhenReady() }
         }
+        // On low screens the rows need the space more.
+        val showHero = prefs.heroPanel && androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 500
+        val hero = media ?: focused?.let { Hero(it.label, "", it.banner, icon = it.icon) }
+        if (showHero && !prefs.noBlur) HeroImage(hero?.image, Modifier.align(Alignment.TopEnd))
         androidx.compose.runtime.CompositionLocalProvider(LocalCardScale provides prefs.cardSize.scale) {
         Column(Modifier.fillMaxSize().onFocusChanged { homeHasFocus = it.hasFocus }) {
         Box(Modifier.padding(top = 27.dp, bottom = 8.dp)) { TopBar(vm, onVoice) }
+        if (showHero) HeroPanel(hero)
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -215,13 +225,14 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                     HomeRow.WatchNext -> if (!prefs.profile.kids && watchNext.isNotEmpty()) row("続きを見る", "wn") {
                         itemsIndexed(watchNext, key = { i, _ -> "wn$i" }) { _, p ->
                             MediaCard(p.title, p.poster, onClick = { vm.launchIntent(App.instance.tv.intentFor(p)) },
-                                subtitle = p.description, previewVideo = p.previewVideo.takeIf { prefs.previewVideos && !prefs.noVideo })
+                                subtitle = p.description, previewVideo = p.previewVideo.takeIf { prefs.previewVideos && !prefs.noVideo },
+                                onFocused = { media = Hero(p.title, p.description, p.poster) })
                         }
                     }
                     HomeRow.Favorites -> if (ui.favorites.isNotEmpty()) row("お気に入り", "fav") {
                         items(ui.favorites, key = { "f" + it.packageName }) { app ->
                             val mod = if (firstPkg == "f" + app.packageName) Modifier.focusRequester(firstFocus) else Modifier
-                            BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { vm.onAppFocused(app) }
+                            BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { onApp(app) }
                         }
                     }
                     HomeRow.Folders -> {
@@ -232,8 +243,8 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                           val scale = (f.cardSize ?: prefs.cardSize).scale
                           items(members, key = { "c" + f.id + it.packageName }) { app ->
                             androidx.compose.runtime.CompositionLocalProvider(LocalCardScale provides scale) {
-                                if (app.banner != null) BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }) { vm.onAppFocused(app) }
-                                else IconCard(app, { vm.launch(app.packageName) }, { menuFor = app }) { vm.onAppFocused(app) }
+                                if (app.banner != null) BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }) { onApp(app) }
+                                else IconCard(app, { vm.launch(app.packageName) }, { menuFor = app }) { onApp(app) }
                             }
                             }
                         }
@@ -246,31 +257,40 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                         }
                       }
                     }
+                    HomeRow.Suggested -> if (suggested.isNotEmpty()) row(suggestedTitle(), "suggested") {
+                        items(suggested, key = { "s" + it.packageName }) { app ->
+                            val mod = if (firstPkg == "s" + app.packageName) Modifier.focusRequester(firstFocus) else Modifier
+                            if (app.banner != null) BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { onApp(app) }
+                            else IconCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { onApp(app) }
+                        }
+                    }
                     HomeRow.Recent -> if (recent.isNotEmpty()) row("最近使ったアプリ", "recent") {
                         items(recent, key = { "r" + it.packageName }) { app ->
                             val mod = if (firstPkg == "r" + app.packageName) Modifier.focusRequester(firstFocus) else Modifier
-                            if (app.banner != null) BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { vm.onAppFocused(app) }
-                            else IconCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { vm.onAppFocused(app) }
+                            if (app.banner != null) BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { onApp(app) }
+                            else IconCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { onApp(app) }
                         }
                     }
                     HomeRow.Trending -> if (!prefs.profile.kids && trending.isNotEmpty()) row("話題の作品", "trend") {
                         items(trending, key = { "t${it.mediaType}${it.id}" }) { t ->
                             MediaCard(t.displayTitle, t.poster, width = 160.dp, height = 240.dp, subtitle = t.year,
-                                onClick = { vm.go(Route.Detail(t.mediaType ?: "movie", t.id)) })
+                                onClick = { vm.go(Route.Detail(t.mediaType ?: "movie", t.id)) },
+                                onFocused = { media = Hero(t.displayTitle, t.overview, t.backdrop ?: t.poster, listOf(t.year, if (t.vote > 0) "★ %.1f".format(t.vote) else "").filter { it.isNotBlank() }.joinToString("  ")) })
                         }
                     }
                     HomeRow.Channels -> if (!prefs.profile.kids) channels.forEach { ch ->
                         row(ch.name.ifBlank { ch.packageName }, "ch${ch.id}") {
                             itemsIndexed(ch.programs, key = { i, _ -> "c${ch.id}_$i" }) { _, p ->
                                 MediaCard(p.title, p.poster, onClick = { vm.launchIntent(App.instance.tv.intentFor(p)) },
-                                    subtitle = p.description, previewVideo = p.previewVideo.takeIf { prefs.previewVideos && !prefs.noVideo })
+                                    subtitle = p.description, previewVideo = p.previewVideo.takeIf { prefs.previewVideos && !prefs.noVideo },
+                                onFocused = { media = Hero(p.title, p.description, p.poster) })
                             }
                         }
                     }
                     HomeRow.TvApps -> if (ui.tvApps.isNotEmpty()) row("TV アプリ", "tv") {
                         items(ui.tvApps, key = { "tv" + it.packageName }) { app ->
                             val mod = if (firstPkg == "tv" + app.packageName) Modifier.focusRequester(firstFocus) else Modifier
-                            BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { vm.onAppFocused(app) }
+                            BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { onApp(app) }
                         }
                     }
                     HomeRow.Widgets -> if (!prefs.profile.kids) row("ウィジェット", "widgets") {
@@ -290,14 +310,14 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                             .filter { !prefs.profile.kids || it.packageName in prefs.profile.allowed }
                         if (list.isNotEmpty()) row(cr.name, "c" + cr.id) {
                             items(list, key = { "c${cr.id}_" + it.packageName }) { app ->
-                                IconCard(app, { vm.launch(app.packageName) }, { menuFor = app }) { vm.onAppFocused(app) }
+                                IconCard(app, { vm.launch(app.packageName) }, { menuFor = app }) { onApp(app) }
                             }
                         }
                     }
                     HomeRow.OtherApps -> if (ui.otherApps.isNotEmpty()) row("その他のアプリ", "other") {
                         items(ui.otherApps, key = { "o" + it.packageName }) { app ->
                             val mod = if (firstPkg == "o" + app.packageName) Modifier.focusRequester(firstFocus) else Modifier
-                            IconCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { vm.onAppFocused(app) }
+                            IconCard(app, { vm.launch(app.packageName) }, { menuFor = app }, mod) { onApp(app) }
                         }
                     }
                 }

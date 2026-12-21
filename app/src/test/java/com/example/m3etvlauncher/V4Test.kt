@@ -136,3 +136,16 @@ class KanaTest {
         for (c in "かはうつやわ") { var x = c; repeat(3) { x = k.cycle(x)!!; if (x == c) return@repeat }; generateSequence(c) { k.cycle(it) }.take(7).toList().let { org.junit.Assert.assertEquals(c, it[6]) } }
     }
 }
+
+class HomeIsNeverTakenTest {
+    /** An update once made this the default home for people who had not chosen it. */
+    @org.junit.Test fun compilingWhenNotHomeLeavesTheHomeAlone() {
+        val c = FullCompile.script("com.example.m3etvlauncher", null)
+        org.junit.Assert.assertFalse(c, "home" in c.lowercase() || "role" in c)
+    }
+    @org.junit.Test fun compilingAsHomePutsUsBackInTheSameCommand() {
+        val c = FullCompile.script("com.example.m3etvlauncher", "a.b/.C").split("; ")
+        org.junit.Assert.assertEquals("cmd package set-home-activity --user 0 a.b/.C", c.first())
+        org.junit.Assert.assertTrue(c[c.size - 2].endsWith("com.example.m3etvlauncher/com.example.m3etvlauncher.MainActivity"))
+    }
+}
