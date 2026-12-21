@@ -132,7 +132,9 @@ enum class BackdropStyle(val label: String) { Mesh("メッシュ"), Gradient("�
 /** A widget on the phone home: its host id and height in rows (~100dp each). */
 @Serializable
 /** [stacked]: shown in one swipeable stack together with the widget before it. */
-data class PhoneWidget(val id: Int, val rows: Int = 2, val stacked: Boolean = false)
+data class PhoneWidget(val id: Int, val rows: Int = 2, val stacked: Boolean = false,
+    /** Its place on the phone home: page and cell; -1 = wherever it fits. [span]: width in cells, 0 = the full width. */
+    val page: Int = 0, val col: Int = -1, val row: Int = -1, val span: Int = 0)
 
 /** Widgets grouped into stacks, in order: a widget marked stacked joins the group before it. */
 fun List<PhoneWidget>.stacks(): List<List<PhoneWidget>> = fold(mutableListOf<MutableList<PhoneWidget>>()) { acc, w ->

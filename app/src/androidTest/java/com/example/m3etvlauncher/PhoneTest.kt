@@ -216,4 +216,16 @@ class PhoneTest {
         settle(1500)
         assertEquals(Route.AllApps, vm.stack.last())
     }
+
+    /** On its side the phone keeps one pane; the dock, search and at least one row of apps stay on screen. */
+    @Test fun landscapeFits() {
+        sh("wm size 2340x1080"); settle(2500)
+        screen("p10_landscape")
+        val m = ctx.resources.displayMetrics
+        assertTrue("two panes on a phone", rule.onAllNodes(androidx.compose.ui.test.hasTestTag("two_pane")).fetchSemanticsNodes().isEmpty())
+        val dock = rule.onNodeWithTag("phone_dock").fetchSemanticsNode().boundsInWindow
+        assertTrue("dock is not at the side: $dock", dock.height > dock.width && dock.right <= m.widthPixels + 200)
+        assertTrue("no apps in landscape", rule.onAllNodes(appIcon).fetchSemanticsNodes().isNotEmpty())
+        rule.onNodeWithContentDescription("設定").assertExists()
+    }
 }

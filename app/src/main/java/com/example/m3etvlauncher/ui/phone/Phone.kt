@@ -1,6 +1,5 @@
 package com.example.m3etvlauncher.ui.phone
 
-import com.example.m3etvlauncher.data.stacks
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
@@ -12,6 +11,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -178,7 +178,8 @@ fun PhoneHome(vm: LauncherViewModel) {
         .mapNotNull { t -> if (t.startsWith(GAP)) GapSlot else everyApp.firstOrNull { it.packageName == t }?.takeIf { a -> dock.none { it.packageName == a.packageName } } }
         .map { if (it === GapSlot) null else it as AppEntry }
     val pageApps = slots.filterNotNull()
-    var caps by remember { mutableStateOf(0 to 0) }
+    /** Slots up to the end of the page after the last app: how far "add a page" fills. */
+    var pageEnd by remember { mutableStateOf(0) }
     val wallpaper = p.phoneShowWallpaper
     val onWall = if (wallpaper) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onSurface
     val shadow = if (wallpaper) androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.6f), blurRadius = 8f)) else androidx.compose.ui.text.TextStyle()
@@ -222,13 +223,36 @@ fun PhoneHome(vm: LauncherViewModel) {
             }
             .testTag("phone_home"),
     ) {
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.Top) {
+        // A phone on its side: clock, search and buttons share one line, and the dock stands on the right.
+        val conf = androidx.compose.ui.platform.LocalConfiguration.current
+        val land = conf.screenWidthDp > conf.screenHeightDp && conf.screenHeightDp < 480
+        val searchPill: @Composable (Modifier) -> Unit = { m ->
+            Surface(
+                onClick = { vm.go(Route.Search) }, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (wallpaper) 0.85f else 1f),
+                modifier = m.height(if (land) 44.dp else 52.dp).semantics { contentDescription = "検索" },
+            ) {
+                Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Search, null); Spacer(Modifier.width(12.dp))
+                    Text("アプリや作品を検索", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        val dockIcons: @Composable () -> Unit = {
+            dock.forEach { a -> PhoneAppIcon(a, {
+                if (editing) vm.editPhoneDock { d -> (d.ifEmpty { dock.map { it.packageName } }) - a.packageName } else vm.launch(a.packageName)
+            }, { menuFor = a }, showLabel = false) }
+            FilledTonalIconButton(onClick = { vm.go(Route.AllApps) }, modifier = Modifier.size(52.dp)) { Icon(Icons.Rounded.Apps, "すべてのアプリ") }
+        }
+        val dockColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (wallpaper) 0.7f else 1f)
+        Row(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = if (land) 4.dp else 12.dp), verticalAlignment = if (land) Alignment.CenterVertically else Alignment.Top) {
                 Column(Modifier.weight(1f)) {
-                    Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(now), style = MaterialTheme.typography.displayMedium.merge(shadow), color = onWall)
+                    Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(now), style = (if (land) MaterialTheme.typography.titleLarge else MaterialTheme.typography.displayMedium).merge(shadow), color = onWall)
                     Text(SimpleDateFormat("M月d日 (E)", Locale.JAPAN).format(now) + (weather?.let { "  ${it.emoji} ${it.tempC.toInt()}° ${p.weatherCity}" } ?: ""),
                         style = MaterialTheme.typography.titleMedium.merge(shadow), color = onWall.copy(alpha = 0.9f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                if (land) searchPill(Modifier.weight(1.4f).padding(end = 8.dp))
                 if (!p.profile.kids) {
                     FilledTonalIconButton(onClick = { vm.go(Route.Notifications) }) {
                         androidx.compose.material3.BadgedBox(badge = { if (notifs.isNotEmpty()) androidx.compose.material3.Badge { Text("${notifs.size}") } }) {
@@ -239,178 +263,127 @@ fun PhoneHome(vm: LauncherViewModel) {
                 }
             }
             if (editing) androidx.compose.material3.Button(onClick = { editing = false }, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp).testTag("edit_done")) {
-                Text("完了（ドラッグで移動・重ねてフォルダ・下へでドック・ドックをタップで外す）", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("完了（ドラッグで移動・重ねてフォルダ・端へで隣のページ・下へでドック）", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Surface(
-                onClick = { vm.go(Route.Search) }, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (wallpaper) 0.85f else 1f),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp).height(52.dp).semantics { contentDescription = "検索" },
-            ) {
-                Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.Search, null); Spacer(Modifier.width(12.dp))
-                    Text("アプリや作品を検索", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+            if (!land) searchPill(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp))
             // The grid fits the space: columns from the width (or the setting), rows from the height; nothing is cut off.
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-                val cols = if (p.phoneColumns > 0) p.phoneColumns else (maxWidth / 92.dp).toInt().coerceIn(4, 8)
+                val cols = if (p.phoneColumns > 0 && !land) p.phoneColumns else (maxWidth / 92.dp).toInt().coerceIn(4, 8)
                 val rows = (maxHeight / 100.dp).toInt().coerceAtLeast(1)
-                // Widgets sit at the top of the first page; the apps fill what is left, then the next pages.
                 val widgets = p.phoneWidgets.filter { com.example.m3etvlauncher.core.Widgets.info(ctx, it.id) != null }
-                val widgetRows = widgets.stacks().sumOf { g -> g.maxOf { it.rows } }.coerceAtMost(rows)
                 val folders = if (p.profile.kids) emptyList() else p.profile.folders
-                val folderRows = if (folders.isEmpty()) 0 else ((folders.size + cols - 1) / cols)
-                val firstCap = cols * (rows - widgetRows - folderRows).coerceAtLeast(0)
-                val pageCap = cols * rows
-                androidx.compose.runtime.SideEffect { caps = firstCap to pageCap }
-                val pages: List<List<AppEntry?>> = (listOf(slots.take(firstCap)) + slots.drop(firstCap).chunked(pageCap)).filterIndexed { i, l -> i == 0 || l.isNotEmpty() }
-                    // While editing, show every empty place of each page so apps can be dropped anywhere.
-                    .mapIndexed { i, l -> if (editing) l + List((if (i == 0) firstCap else pageCap) - l.size) { null } else l }
-                val pager = rememberPagerState { pages.size }
+                val grid = remember(cols, rows, widgets, folders.size) { com.example.m3etvlauncher.core.PhoneGrid(cols, rows, widgets, folders.size) }
+                val pageCount = grid.pages(slots.size)
+                androidx.compose.runtime.SideEffect { pageEnd = grid.start(pageCount + 1) }
+                val pager = rememberPagerState { pageCount }
                 val gridW = maxWidth
                 Column(Modifier.fillMaxSize()) {
                     HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().testTag("phone_pages")) { page ->
-                        Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
-                            if (page == 0) widgets.stacks().forEach { group ->
-                              if (group.size == 1) group.forEach { w ->
-                                Box {
-                                    WidgetView(w, onLongPress = { widgetMenu = w })
-                                    // While editing: drag the handle to make the widget taller or shorter (by rows).
-                                    if (editing) {
-                                        val rowPx = with(androidx.compose.ui.platform.LocalDensity.current) { 100.dp.toPx() }
-                                        var acc by remember(w.id) { mutableStateOf(0f) }
-                                        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(72.dp, 24.dp).clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primary).testTag("widget_handle_${w.id}")
-                                            .pointerInput(w.id, w.rows) {
-                                                detectVerticalDragGestures(onDragEnd = {
-                                                    val r = (w.rows + kotlin.math.round(acc / rowPx).toInt()).coerceIn(1, 5); acc = 0f
-                                                    vm.updatePrefs { pr -> pr.copy(phoneWidgets = pr.phoneWidgets.map { if (it.id == w.id) it.copy(rows = r) else it }) }
-                                                }) { ch, dy -> ch.consume(); acc += dy }
-                                            })
-                                    }
-                                }
-                              } else {
-                                // A stack: swipe sideways between its widgets; the dots show which one is up.
-                                val sp = androidx.compose.foundation.pager.rememberPagerState { group.size }
-                                Box(Modifier.testTag("widget_stack")) {
-                                    HorizontalPager(sp, Modifier.fillMaxWidth().height((group.maxOf { it.rows } * 100).dp), verticalAlignment = Alignment.Top) { i ->
-                                        WidgetView(group[i], onLongPress = { widgetMenu = group[i] })
-                                    }
-                                    Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        repeat(group.size) { i -> Box(Modifier.size(6.dp).clip(CircleShape).background(
-                                            if (i == sp.currentPage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f))) }
-                                    }
-                                }
-                              }
-                            }
-                            if (page == 0) folders.chunked(cols).forEach { line ->
-                                Row(Modifier.fillMaxWidth().height(100.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    line.forEach { f ->
-                                        val members = f.apps.mapNotNull { pkg -> ui.all.firstOrNull { it.packageName == pkg } }
-                                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                            Box(Modifier.launchBounds("folder_" + f.id)) { PhoneFolderIcon(f.name, members, onWall, wallpaper) { openFolder = f } }
-                                        }
-                                    }
-                                    repeat(cols - line.size) { Spacer(Modifier.weight(1f)) }
+                        val density = androidx.compose.ui.platform.LocalDensity.current
+                        val cellWDp = (gridW - 16.dp) / cols
+                        val cellW = with(density) { cellWDp.toPx() }
+                        val cellH = with(density) { 100.dp.toPx() }
+                        fun at(cell: Int) = Modifier.offset(cellWDp * (cell % cols), 100.dp * (cell / cols)).size(cellWDp, 100.dp)
+                        Box(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+                            grid.placed.filter { it.page == page }.forEach { pl -> androidx.compose.runtime.key(pl.group.first().id) {
+                                WidgetBox(vm, grid, pl, editing, cellW, cellH, Modifier.offset(cellWDp * pl.col, 100.dp * pl.row).size(cellWDp * pl.w, 100.dp * pl.h)) { widgetMenu = it }
+                            } }
+                            if (page == grid.folderPage) folders.zip(grid.folderCells).forEach { (f, cell) ->
+                                val members = f.apps.mapNotNull { pkg -> ui.all.firstOrNull { it.packageName == pkg } }
+                                Box(at(cell), contentAlignment = Alignment.Center) {
+                                    Box(Modifier.launchBounds("folder_" + f.id)) { PhoneFolderIcon(f.name, members, onWall, wallpaper) { openFolder = f } }
                                 }
                             }
-                            val pageStart = if (page == 0) 0 else firstCap + (page - 1) * cols * rows
-                            val cellW = with(androidx.compose.ui.platform.LocalDensity.current) { ((gridW - 16.dp) / cols).toPx() }
-                            val cellH = with(androidx.compose.ui.platform.LocalDensity.current) { 100.dp.toPx() }
-                            pages[page].chunked(cols).forEachIndexed { r, line ->
-                                Row(Modifier.fillMaxWidth().height(100.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    line.forEachIndexed { c, a ->
-                                      if (a == null) {
-                                        Box(Modifier.weight(1f).height(100.dp).padding(horizontal = 18.dp, vertical = 22.dp).then(if (editing) Modifier.clip(RoundedCornerShape(18.dp))
-                                            .border(1.dp, onWall.copy(alpha = 0.18f), RoundedCornerShape(18.dp)) else Modifier))
-                                      } else {
-                                        val dragging = dragPkg == a.packageName
-                                        // While another app is dragged over this row of slots, slide aside to make room.
-                                        val gi = pageStart + r * cols + c
-                                        val shift = when {
-                                            dragPkg == null || dragging || hover < 0 || dragFrom < 0 || slots.getOrNull(hover) == null -> 0
-                                            dragFrom < hover && gi in (dragFrom + 1)..hover -> -1
-                                            dragFrom > hover && gi in hover until dragFrom -> 1
-                                            else -> 0
-                                        }
-                                        val tgt = gi + shift
-                                        val aside by androidx.compose.animation.core.animateIntOffsetAsState(
-                                            if (shift == 0) androidx.compose.ui.unit.IntOffset.Zero
-                                            else androidx.compose.ui.unit.IntOffset((((tgt - pageStart) % cols - c) * cellW).toInt(), (((tgt - pageStart) / cols - r) * cellH).toInt()),
-                                            com.example.m3etvlauncher.ui.components.Motion.spatial(), label = "aside")
-                                        Box(Modifier.weight(1f).offset { aside }
-                                            .then(if (dragging) Modifier.zIndex(10f).offset { androidx.compose.ui.unit.IntOffset(dragOff.x.toInt(), dragOff.y.toInt()) } else Modifier)
-                                            .then(if (editing) Modifier.graphicsLayer {
-                                                    // Lifted while dragging: bigger, with a shadow; the rest sway slightly.
-                                                    rotationZ = if (dragging) 0f else if ((r + c) % 2 == 0) 1.5f else -1.5f
-                                                    val s = if (dragging) 1.15f else 1f; scaleX = s; scaleY = s
-                                                    shadowElevation = if (dragging) 24f else 0f
-                                                }
-                                                .pointerInput(a.packageName, slots) {
-                                                    detectDragGestures(onDragStart = { dragPkg = a.packageName; dragOff = androidx.compose.ui.geometry.Offset.Zero; dragFrom = pageStart + r * cols + c; hover = -1 },
-                                                        onDragCancel = { dragPkg = null; hover = -1 },
-                                                        onDragEnd = {
-                                                            val from = pageStart + r * cols + c
-                                                            val dc = dragOff.x / cellW; val dr = dragOff.y / cellH
-                                                            val tc = (c + kotlin.math.round(dc).toInt()).coerceIn(0, cols - 1)
-                                                            val tr = r + kotlin.math.round(dr).toInt()
-                                                            val pageRows = (pages[page].size + cols - 1) / cols
-                                                            val near = kotlin.math.abs(dc - kotlin.math.round(dc)) < 0.28f && kotlin.math.abs(dr - kotlin.math.round(dr)) < 0.28f
-                                                            when {
-                                                                tr >= rows - (if (page == 0) widgetRows + folderRows else 0) && tr > pageRows -> vm.editPhoneDock { d -> val cur = d.ifEmpty { dock.map { it.packageName } }; if (a.packageName in cur) cur else (cur + a.packageName).takeLast(5) }
-                                                                else -> {
-                                                                    val to = pageStart + tr.coerceAtLeast(0) * cols + tc
-                                                                    val target = slots.getOrNull(to)
-                                                                    val tokens = slots.map { it?.packageName ?: GAP }.toMutableList()
-                                                                    when {
-                                                                        to == from -> Unit
-                                                                        near && target != null -> vm.mergeIntoFolder(target.packageName, a.packageName, dock.map { it.packageName })
-                                                                        // Empty place: move there and leave an empty place behind (free placement).
-                                                                        target == null -> { while (tokens.size <= to) tokens += GAP; tokens[to] = a.packageName; tokens[from] = GAP; vm.setHomeSlots(tokens, dock.map { it.packageName }) }
-                                                                        // Onto an app's side: insert there, the rest shift along.
-                                                                        else -> { tokens.removeAt(from); tokens.add(to.coerceAtMost(tokens.size), a.packageName); vm.setHomeSlots(tokens, dock.map { it.packageName }) }
-                                                                    }
+                            val pageStart = grid.start(page)
+                            val cells = grid.appCells(page)
+                            cells.forEachIndexed { i, cell ->
+                                val a = slots.getOrNull(pageStart + i)
+                                val c = cell % cols; val r = cell / cols
+                                if (a == null) {
+                                    // While editing, every empty place shows, so apps can be dropped anywhere.
+                                    if (editing) Box(at(cell).padding(horizontal = 18.dp, vertical = 22.dp).border(1.dp, onWall.copy(alpha = 0.18f), RoundedCornerShape(18.dp)))
+                                } else androidx.compose.runtime.key(a.packageName) {
+                                    val dragging = dragPkg == a.packageName
+                                    // While another app is dragged over this row of slots, slide aside to make room.
+                                    val gi = pageStart + i
+                                    val shift = when {
+                                        dragPkg == null || dragging || hover < 0 || dragFrom < 0 || slots.getOrNull(hover) == null -> 0
+                                        dragFrom < hover && gi in (dragFrom + 1)..hover -> -1
+                                        dragFrom > hover && gi in hover until dragFrom -> 1
+                                        else -> 0
+                                    }
+                                    val to = cells.getOrNull(i + shift) ?: cell
+                                    val aside by androidx.compose.animation.core.animateIntOffsetAsState(
+                                        androidx.compose.ui.unit.IntOffset(((to % cols - c) * cellW).toInt(), ((to / cols - r) * cellH).toInt()),
+                                        com.example.m3etvlauncher.ui.components.Motion.spatial(), label = "aside")
+                                    Box(at(cell).offset { aside }
+                                        .then(if (dragging) Modifier.zIndex(10f).offset { androidx.compose.ui.unit.IntOffset(dragOff.x.toInt(), dragOff.y.toInt()) } else Modifier)
+                                        .then(if (editing) Modifier.graphicsLayer {
+                                                // Lifted while dragging: bigger, with a shadow; the rest sway slightly.
+                                                rotationZ = if (dragging) 0f else if ((r + c) % 2 == 0) 1.5f else -1.5f
+                                                val s = if (dragging) 1.15f else 1f; scaleX = s; scaleY = s
+                                                shadowElevation = if (dragging) 24f else 0f
+                                            }
+                                            .pointerInput(a.packageName, slots, grid) {
+                                                fun near() = (dragOff.x / cellW).let { kotlin.math.abs(it - kotlin.math.round(it)) < 0.28f } && (dragOff.y / cellH).let { kotlin.math.abs(it - kotlin.math.round(it)) < 0.28f }
+                                                fun over() = grid.slotAt(page, (c + kotlin.math.round(dragOff.x / cellW).toInt()).coerceIn(0, cols - 1), (r + kotlin.math.round(dragOff.y / cellH).toInt()).coerceAtLeast(0))
+                                                detectDragGestures(onDragStart = { dragPkg = a.packageName; dragOff = androidx.compose.ui.geometry.Offset.Zero; dragFrom = gi; hover = -1 },
+                                                    onDragCancel = { dragPkg = null; hover = -1 },
+                                                    onDragEnd = {
+                                                        val x = c + dragOff.x / cellW
+                                                        val side = if (x < -0.45f) -1 else if (x > cols - 0.55f) 1 else 0
+                                                        val tokens = slots.map { it?.packageName ?: GAP }.toMutableList()
+                                                        fun save() = vm.setHomeSlots(tokens, dock.map { it.packageName })
+                                                        fun place(slot: Int) { while (tokens.size <= slot) tokens += GAP; tokens[slot] = a.packageName; tokens[gi] = GAP; save() }
+                                                        val to2 = over(); val target = to2?.let { slots.getOrNull(it) }
+                                                        when {
+                                                            // Over the left or right edge: the first empty place of the page there.
+                                                            side != 0 -> if (page + side in 0 until com.example.m3etvlauncher.core.PhoneGrid.MAX_PAGES) {
+                                                                val s0 = grid.start(page + side)
+                                                                grid.appCells(page + side).indices.map { s0 + it }.firstOrNull { slots.getOrNull(it) == null }?.let { slot ->
+                                                                    place(slot); scope.launch { delay(120); pager.animateScrollToPage(page + side) }
                                                                 }
                                                             }
-                                                            dragPkg = null; hover = -1
-                                                        }) { ch, d ->
-                                                            ch.consume(); dragOff += d
-                                                            val dc = dragOff.x / cellW; val dr = dragOff.y / cellH
-                                                            val near = kotlin.math.abs(dc - kotlin.math.round(dc)) < 0.28f && kotlin.math.abs(dr - kotlin.math.round(dr)) < 0.28f
-                                                            // Over the middle of an app = folder (no shuffling); between apps = make room.
-                                                            hover = if (near) -1 else pageStart + (r + kotlin.math.round(dr).toInt()).coerceAtLeast(0) * cols + (c + kotlin.math.round(dc).toInt()).coerceIn(0, cols - 1)
+                                                            r + kotlin.math.round(dragOff.y / cellH).toInt() >= rows -> vm.editPhoneDock { d -> val cur = d.ifEmpty { dock.map { it.packageName } }; if (a.packageName in cur) cur else (cur + a.packageName).takeLast(5) }
+                                                            to2 == null || to2 == gi -> Unit
+                                                            near() && target != null -> vm.mergeIntoFolder(target.packageName, a.packageName, dock.map { it.packageName })
+                                                            // Empty place: move there and leave an empty place behind (free placement).
+                                                            target == null -> place(to2)
+                                                            // Onto an app's side: insert there, the rest shift along.
+                                                            else -> { tokens.removeAt(gi); tokens.add(to2.coerceAtMost(tokens.size), a.packageName); save() }
                                                         }
-                                                } else Modifier)
-                                            .testTag("cell_${a.packageName}"), contentAlignment = Alignment.Center) {
-                                            PhoneAppIcon(a, { if (!editing) vm.launch(a.packageName) }, { if (editing) Unit else menuFor = a }, labelColor = onWall, labelShadow = wallpaper)
-                                        }
-                                      }
+                                                        dragPkg = null; hover = -1
+                                                    }) { ch, d ->
+                                                        ch.consume(); dragOff += d
+                                                        // Over the middle of an app = folder (no shuffling); between apps = make room.
+                                                        hover = if (near()) -1 else over() ?: -1
+                                                    }
+                                            } else Modifier)
+                                        .testTag("cell_${a.packageName}"), contentAlignment = Alignment.Center) {
+                                        PhoneAppIcon(a, { if (!editing) vm.launch(a.packageName) }, { if (editing) Unit else menuFor = a }, labelColor = onWall, labelShadow = wallpaper)
                                     }
-                                    repeat(cols - line.size) { Spacer(Modifier.weight(1f)) }
                                 }
                             }
                             if (chosen.isEmpty() && page == 0) Text("アプリを長押しして「お気に入りに追加」すると、ここに並べるアプリを選べます",
-                                style = MaterialTheme.typography.bodySmall.merge(shadow), color = onWall.copy(alpha = 0.8f), modifier = Modifier.padding(12.dp))
+                                style = MaterialTheme.typography.bodySmall.merge(shadow), color = onWall.copy(alpha = 0.8f), modifier = Modifier.align(Alignment.BottomStart).padding(12.dp))
                         }
                     }
-                    if (pages.size > 1) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Center) {
-                        repeat(pages.size) { i ->
+                    if (pageCount > 1) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.Center) {
+                        repeat(pageCount) { i ->
                             Box(Modifier.padding(3.dp).size(if (i == pager.currentPage) 8.dp else 6.dp).clip(CircleShape)
                                 .background(if (i == pager.currentPage) onWall else onWall.copy(alpha = 0.4f)))
                         }
                     }
                 }
             }
-            Surface(
-                shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (wallpaper) 0.7f else 1f),
-                modifier = Modifier.fillMaxWidth().padding(12.dp).testTag("phone_dock"),
-            ) {
-                Row(Modifier.padding(vertical = 8.dp, horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                    dock.forEach { a -> PhoneAppIcon(a, {
-                        if (editing) vm.editPhoneDock { d -> (d.ifEmpty { dock.map { it.packageName } }) - a.packageName } else vm.launch(a.packageName)
-                    }, { menuFor = a }, showLabel = false) }
-                    FilledTonalIconButton(onClick = { vm.go(Route.AllApps) }, modifier = Modifier.size(52.dp)) { Icon(Icons.Rounded.Apps, "すべてのアプリ") }
-                }
+            if (!land) Surface(shape = RoundedCornerShape(32.dp), color = dockColor, modifier = Modifier.fillMaxWidth().padding(12.dp).testTag("phone_dock")) {
+                Row(Modifier.padding(vertical = 8.dp, horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) { dockIcons() }
             }
+        }
+        if (land) Surface(shape = RoundedCornerShape(32.dp), color = dockColor, modifier = Modifier.fillMaxHeight().padding(vertical = 8.dp, horizontal = 4.dp).testTag("phone_dock")) {
+            Column(Modifier.fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = Alignment.CenterHorizontally) { dockIcons() }
+        }
         }
     }
     // The notification list comes down from the top with the finger.
@@ -433,10 +406,8 @@ fun PhoneHome(vm: LauncherViewModel) {
             com.example.m3etvlauncher.ui.components.MenuAction("ウィジェットを追加…", Icons.Rounded.Apps) { widgetPicker = true },
             com.example.m3etvlauncher.ui.components.MenuAction("配置をバックアップ", Icons.Rounded.Settings) { vm.backupNow() },
             com.example.m3etvlauncher.ui.components.MenuAction("ページを追加", Icons.Rounded.Apps) {
-                val (first, per) = caps
                 val tokens = slots.map { it?.packageName ?: GAP }.toMutableList()
-                val target = if (tokens.size <= first) first + per else first + ((tokens.size - first + per - 1) / per + 1) * per
-                while (tokens.size < target) tokens += GAP
+                while (tokens.size < pageEnd) tokens += GAP
                 vm.setHomeSlots(tokens, dock.map { it.packageName }, keepGaps = true)
             },
             com.example.m3etvlauncher.ui.components.MenuAction("空のページを削除", Icons.Rounded.Apps) {
@@ -457,10 +428,8 @@ fun PhoneHome(vm: LauncherViewModel) {
     widgetMenu?.let { w ->
         val label = com.example.m3etvlauncher.core.Widgets.info(ctx, w.id)?.loadLabel(ctx.packageManager) ?: "ウィジェット"
         fun setRows(r: Int) = vm.updatePrefs { pr -> pr.copy(phoneWidgets = pr.phoneWidgets.map { if (it.id == w.id) it.copy(rows = r.coerceIn(1, 5)) else it }) }
-        fun move(d: Int) = vm.updatePrefs { pr ->
-            val l = pr.phoneWidgets.toMutableList(); val i = l.indexOfFirst { it.id == w.id }; val j = i + d
-            if (i >= 0 && j in l.indices) java.util.Collections.swap(l, i, j); pr.copy(phoneWidgets = l)
-        }
+        fun toPage(d: Int) = vm.updatePrefs { pr -> pr.copy(phoneWidgets = pr.phoneWidgets.map {
+            if (it.id == w.id) it.copy(page = (it.page + d).coerceIn(0, com.example.m3etvlauncher.core.PhoneGrid.MAX_PAGES - 1), col = -1, row = -1, stacked = false) else it }) }
         com.example.m3etvlauncher.ui.components.ContextMenuDialog(
             title = label, onDismiss = { widgetMenu = null },
             actions = listOf(
@@ -471,8 +440,9 @@ fun PhoneHome(vm: LauncherViewModel) {
                 } else com.example.m3etvlauncher.ui.components.MenuAction("上のウィジェットと重ねる（スタック）", Icons.Rounded.Apps) {
                     vm.updatePrefs { pr -> pr.copy(phoneWidgets = pr.phoneWidgets.map { if (it.id == w.id) it.copy(stacked = true) else it }) }
                 },
-                com.example.m3etvlauncher.ui.components.MenuAction("上へ移動", Icons.Rounded.Apps) { move(-1) },
-                com.example.m3etvlauncher.ui.components.MenuAction("下へ移動", Icons.Rounded.Apps) { move(1) },
+                com.example.m3etvlauncher.ui.components.MenuAction("前のページへ", Icons.Rounded.Apps) { toPage(-1) },
+                com.example.m3etvlauncher.ui.components.MenuAction("次のページへ", Icons.Rounded.Apps) { toPage(1) },
+                com.example.m3etvlauncher.ui.components.MenuAction("動かす・大きさを変える", Icons.Rounded.Apps) { editing = true },
                 com.example.m3etvlauncher.ui.components.MenuAction("外す", Icons.Rounded.Apps) {
                     com.example.m3etvlauncher.core.Widgets.delete(ctx, w.id)
                     vm.updatePrefs { pr -> pr.copy(phoneWidgets = pr.phoneWidgets.filter { it.id != w.id }) }
@@ -482,9 +452,59 @@ fun PhoneHome(vm: LauncherViewModel) {
     }
 }
 
+/** A widget or a stack in its place on the home. While editing: drag it to move, drag the corner to resize. */
+@Composable
+private fun WidgetBox(vm: LauncherViewModel, grid: com.example.m3etvlauncher.core.PhoneGrid, pl: com.example.m3etvlauncher.core.PhoneGrid.Placed,
+                      editing: Boolean, cellW: Float, cellH: Float, modifier: Modifier, onMenu: (com.example.m3etvlauncher.data.PhoneWidget) -> Unit) {
+    val lead = pl.group.first()
+    var move by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    var grow by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    fun save(f: (com.example.m3etvlauncher.data.PhoneWidget) -> com.example.m3etvlauncher.data.PhoneWidget) =
+        vm.updatePrefs { pr -> pr.copy(phoneWidgets = pr.phoneWidgets.map { if (it.id == lead.id) f(it) else it }) }
+    Box(modifier.zIndex(if (editing) 5f else 0f).graphicsLayer {
+        translationX = move.x; translationY = move.y
+        if (move != androidx.compose.ui.geometry.Offset.Zero) { scaleX = 1.03f; scaleY = 1.03f }
+    }) {
+        if (pl.group.size == 1) WidgetView(lead, Modifier.fillMaxSize()) { onMenu(lead) }
+        else {
+            // A stack: swipe sideways between its widgets; the dots show which one is up.
+            val sp = rememberPagerState { pl.group.size }
+            HorizontalPager(sp, Modifier.fillMaxSize().testTag("widget_stack")) { i -> WidgetView(pl.group[i], Modifier.fillMaxSize()) { onMenu(pl.group[i]) } }
+            Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                repeat(pl.group.size) { i -> Box(Modifier.size(6.dp).clip(CircleShape).background(
+                    if (i == sp.currentPage) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f))) }
+            }
+        }
+        if (editing) {
+            // Covers the widget, so dragging moves it instead of using it.
+            Box(Modifier.fillMaxSize().padding(4.dp).border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(20.dp)).testTag("widget_move_${lead.id}")
+                .pointerInput(grid, pl) {
+                    detectDragGestures(onDragCancel = { move = androidx.compose.ui.geometry.Offset.Zero }, onDragEnd = {
+                        val spot = grid.widgetSpot(lead.id, pl.page, pl.col + kotlin.math.round(move.x / cellW).toInt(), pl.row + kotlin.math.round(move.y / cellH).toInt())
+                        move = androidx.compose.ui.geometry.Offset.Zero
+                        if (spot != null) save { it.copy(page = pl.page, col = spot.first, row = spot.second) }
+                    }) { ch, d -> ch.consume(); move += d }
+                })
+            Box(Modifier.align(Alignment.BottomEnd).size(40.dp).padding(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).testTag("widget_handle_${lead.id}")
+                .semantics { contentDescription = "大きさを変える" }
+                .pointerInput(grid, pl) {
+                    detectDragGestures(onDragCancel = { grow = androidx.compose.ui.geometry.Offset.Zero }, onDragEnd = {
+                        val w = (pl.w + kotlin.math.round(grow.x / cellW).toInt()).coerceIn(1, grid.cols - pl.col)
+                        val h = (pl.h + kotlin.math.round(grow.y / cellH).toInt()).coerceIn(1, grid.rows - pl.row)
+                        grow = androidx.compose.ui.geometry.Offset.Zero
+                        vm.updatePrefs { pr -> pr.copy(phoneWidgets = pr.phoneWidgets.map { x ->
+                            if (x.id == lead.id) x.copy(rows = h, span = w, page = pl.page, col = pl.col, row = pl.row)
+                            // The tallest widget sets a stack's height, so the others follow.
+                            else if (pl.group.any { it.id == x.id }) x.copy(rows = h) else x }) }
+                    }) { ch, d -> ch.consume(); grow += d }
+                })
+        }
+    }
+}
+
 /** A hosted app widget. Long press (the host view eats touches, so we watch them first) opens its menu. */
 @Composable
-internal fun WidgetView(w: com.example.m3etvlauncher.data.PhoneWidget, onLongPress: () -> Unit) {
+internal fun WidgetView(w: com.example.m3etvlauncher.data.PhoneWidget, modifier: Modifier = Modifier.fillMaxWidth().height((100 * w.rows).dp), onLongPress: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val info = com.example.m3etvlauncher.core.Widgets.info(ctx, w.id) ?: return
     val longPress = androidx.compose.runtime.rememberUpdatedState(onLongPress)
@@ -506,7 +526,7 @@ internal fun WidgetView(w: com.example.m3etvlauncher.data.PhoneWidget, onLongPre
                 }
             }.apply { addView(hostView, android.widget.FrameLayout.LayoutParams(-1, -1)) }
         },
-        modifier = Modifier.fillMaxWidth().height((100 * w.rows).dp).padding(4.dp).testTag("widget_${w.id}"),
+        modifier = modifier.padding(4.dp).testTag("widget_${w.id}"),
     )
 }
 
@@ -697,7 +717,8 @@ private object GapSlot
 @Composable
 fun AdaptiveHome(vm: LauncherViewModel) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-        if (maxWidth >= 840.dp) {
+        // A phone on its side is wide too, but too low for two panes.
+        if (maxWidth >= 840.dp && maxHeight >= 480.dp) {
             // Drag the divider to give home or the app list more room.
             var split by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0.5f) }
             val total = constraints.maxWidth.toFloat()
