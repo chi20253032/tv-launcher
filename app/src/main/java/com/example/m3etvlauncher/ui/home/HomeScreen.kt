@@ -253,7 +253,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                         items(prefs.profile.folders.filter { !it.asRow }, key = { "fd" + it.id }) { f ->
                             val members = f.apps.mapNotNull { pkg -> ui.all.firstOrNull { it.packageName == pkg } }
                             val mod = if (firstPkg == "fd" + f.id) Modifier.focusRequester(firstFocus) else Modifier
-                            FolderCard(f.name, members, mod, onFocused = { folderFocused = true }) { vm.go(Route.Folder(f.id)) }
+                            FolderCard(f.name, members, mod, onFocused = { folderFocused = true; media = Hero(f.name, members.joinToString("、") { it.label }, null, "アプリ ${members.size} 個") }) { vm.go(Route.Folder(f.id)) }
                         }
                       }
                     }
