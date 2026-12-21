@@ -120,3 +120,19 @@ class WidgetStackTest {
         org.junit.Assert.assertEquals(listOf(listOf(1, 2), listOf(3)), g.map { s -> s.map { it.id } })
     }
 }
+
+class KanaTest {
+    private val k = com.example.m3etvlauncher.core.Kana
+    @org.junit.Test fun marks() {
+        org.junit.Assert.assertEquals('が', k.voice('か'))
+        org.junit.Assert.assertEquals('ば', k.voice('は'))
+        org.junit.Assert.assertEquals('ぱ', k.voice('ば'))
+        org.junit.Assert.assertEquals('は', k.voice('ぱ'))
+        org.junit.Assert.assertEquals('づ', k.voice('つ'))
+        org.junit.Assert.assertEquals('つ', k.voice('づ'))
+        org.junit.Assert.assertNull(k.voice('ん'))
+    }
+    @org.junit.Test fun smallKeyCyclesBackToTheStart() {
+        for (c in "かはうつやわ") { var x = c; repeat(3) { x = k.cycle(x)!!; if (x == c) return@repeat }; generateSequence(c) { k.cycle(it) }.take(7).toList().let { org.junit.Assert.assertEquals(c, it[6]) } }
+    }
+}

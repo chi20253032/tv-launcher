@@ -13,7 +13,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -90,7 +95,7 @@ class LauncherIme : InputMethodService() {
                     mode == KbMode.Kana && small -> smallKana[k[0]]?.toString() ?: k
                     else -> k
                 }
-                KbKey(label, KbAction.Text(if (label == "゛") "゙" else label))
+                KbKey(label, KbAction.Text(if (label == "゛") "\u3099" else label))
             }
         }
         val special = buildList {
@@ -109,7 +114,11 @@ class LauncherIme : InputMethodService() {
         val key = layout().getOrNull(row)?.getOrNull(col) ?: return
         val ic = currentInputConnection
         when (val a = key.action) {
-            is KbAction.Text -> ic?.commitText(a.text, 1)
+            is KbAction.Text -> if (a.text == "\u3099") {
+                // A mark joins the kana before the cursor (か + ゛ = が).
+                val voiced = ic?.getTextBeforeCursor(1, 0)?.lastOrNull()?.let(com.example.m3etvlauncher.core.Kana::voice)
+                if (voiced != null) { ic.beginBatchEdit(); ic.deleteSurroundingText(1, 0); ic.commitText(voiced.toString(), 1); ic.endBatchEdit() }
+            } else ic?.commitText(a.text, 1)
             KbAction.Delete -> ic?.deleteSurroundingText(1, 0)
             KbAction.Enter -> {
                 val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: 0
@@ -185,17 +194,21 @@ private val kanaRows = listOf(
 ).map { it.map(Char::toString) }
 private val smallKana = mapOf('あ' to 'ぁ', 'い' to 'ぃ', 'う' to 'ぅ', 'え' to 'ぇ', 'お' to 'ぉ', 'つ' to 'っ', 'や' to 'ゃ', 'ゆ' to 'ゅ', 'よ' to 'ょ')
 
+/** Keys share the width of the window, so the keyboard fits a phone; on a wide screen they stop at the TV size. */
 @Composable
-private fun KeyboardView(grid: List<List<KbKey>>, selRow: Int, selCol: Int, onTap: (Int, Int) -> Unit) {
+internal fun KeyboardView(grid: List<List<KbKey>>, selRow: Int, selCol: Int, onTap: (Int, Int) -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Column(
-            Modifier.padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            grid.forEachIndexed { r, keys ->
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    keys.forEachIndexed { c, k -> KeyCap(k, r == selRow && c == selCol) { onTap(r, c) } }
+        BoxWithConstraints(Modifier.fillMaxWidth().navigationBarsPadding(), contentAlignment = Alignment.Center) {
+            val narrow = maxWidth < 660.dp
+            val gap = if (narrow) 3.dp else 6.dp
+            Column(
+                Modifier.padding(horizontal = if (narrow) 4.dp else 16.dp, vertical = if (narrow) 8.dp else 16.dp).widthIn(max = 640.dp).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                grid.forEachIndexed { r, keys ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        keys.forEachIndexed { c, k -> KeyCap(k, r == selRow && c == selCol, narrow, Modifier.weight(k.weight)) { onTap(r, c) } }
+                    }
                 }
             }
         }
@@ -203,18 +216,17 @@ private fun KeyboardView(grid: List<List<KbKey>>, selRow: Int, selCol: Int, onTa
 }
 
 @Composable
-private fun KeyCap(key: KbKey, selected: Boolean, onClick: () -> Unit) {
+private fun KeyCap(key: KbKey, selected: Boolean, narrow: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val bg by animateColorAsState(if (selected) colors.primary else colors.secondaryContainer, label = "key")
     val fg = if (selected) colors.onPrimary else colors.onSecondaryContainer
+    val height = if (narrow) 48.dp else 52.dp
+    val shape = RoundedCornerShape(if (selected || narrow) 12.dp else 26.dp)
     Box(
-        Modifier
-            .width((56 * key.weight).dp).height(52.dp)
-            .clickable(onClick = onClick),
+        modifier.height(height).clip(shape).background(bg).clickable(onClick = onClick).testTag("key_${key.label}"),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(shape = RoundedCornerShape(if (selected) 12.dp else 26.dp), color = bg, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-            Box(contentAlignment = Alignment.Center) { Text(key.label, color = fg, maxLines = 1, style = MaterialTheme.typography.titleMedium) }
-        }
+        Text(key.label, color = fg, maxLines = 1, softWrap = false,
+            style = if (narrow && key.label.length > 1) MaterialTheme.typography.labelMedium else MaterialTheme.typography.titleMedium)
     }
 }
