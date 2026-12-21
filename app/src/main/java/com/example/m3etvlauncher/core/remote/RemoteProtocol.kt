@@ -96,7 +96,7 @@ object RemoteProtocol {
     }
 
     /** Serves one connection until it ends. */
-    fun serve(socket: Socket, host: Host) = socket.use {
+    fun serve(socket: Socket, host: Host) { socket.use {
         socket.soTimeout = WAIT_MS; socket.tcpNoDelay = true
         val inp = DataInputStream(socket.getInputStream()); val out = DataOutputStream(socket.getOutputStream())
         val hi = inp.hear()
@@ -119,7 +119,7 @@ object RemoteProtocol {
             }
             else -> out.say(Hello(op = "no"))
         }
-    }
+    } }
 
     private fun servePairing(inp: DataInputStream, out: DataOutputStream, hi: Hello, host: Host) {
         if (!host.pairing) return out.say(Hello(op = "no"))
