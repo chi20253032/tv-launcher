@@ -78,15 +78,13 @@ class V7Test {
         h.clear(); assertTrue(h.list().isEmpty())
     }
 
-    /** Android 12 reports a change each time the clipboard is read: that must not lead to reading again. */
-    @Test fun readingTheClipboardDoesNotLoop() {
+    /** Endless clipboard reports (Android 12's emulator) make the keyboard stop listening; ordinary copying never does. */
+    @Test fun endlessClipboardReportsStopTheListening() {
         var t = 10_000L; val h = ClipHistory { t }
-        assertTrue(h.changed(false)); assertTrue(h.isNew(5)); assertFalse(h.isNew(5)); assertTrue(h.isNew(6))
-        var reads = 0
-        // What the device does: every reading is answered by another report 5 ms later, for ten seconds.
-        val f = ClipHistory::class.java.getDeclaredField("readAt").apply { isAccessible = true }
-        repeat(2_000) { if (h.changed(false)) { reads++; f.setLong(h, t) }; t += 5 }
-        assertTrue("read $reads times", reads <= 7)
+        repeat(500) { assertTrue(h.reported()); t += 100 }
+        t += 5_000
+        assertEquals(ClipHistory.MAX_A_SECOND, (1..1_000).count { h.reported() })
+        assertTrue(h.isNew(5)); assertFalse(h.isNew(5)); assertTrue(h.isNew(6))
     }
 
     @Test fun savedLayoutBringsTheHomeBack() {

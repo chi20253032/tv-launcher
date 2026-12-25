@@ -347,6 +347,7 @@ jobs:
         if: always()
         run: |
           grep -E "FAILURES|^OK|Tests run|INSTRUMENTATION_STATUS: stack|shortMsg" -A10 instrument.txt | head -150 || true
+          grep -a "not listening" logcat.txt events.txt | head -3 || true
           grep -E "HANG|^ *at |ScreensTest: (start|end)|\.kt:|\.java:" live.txt | cut -c1-220 | head -700 || true
           if [ -f tests_failed ]; then
             echo "--- busiest log tags"; awk '{print $5" "$6}' all.txt | sort | uniq -c | sort -rn | head -15; cat top.txt || true

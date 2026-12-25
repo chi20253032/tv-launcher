@@ -20,17 +20,18 @@ class ClipHistory(private val now: () -> Long = SystemClock::elapsedRealtime) {
     @Synchronized fun list(): List<String> { items.removeAll { now() - it.at > KEEP_MS }; return items.map { it.text } }
     @Synchronized fun clear() = items.clear()
 
-    private var readAt = -QUIET_MS
     private var lastStamp = 0L
-    private var secretPending = false
+    private var since = 0L
+    private var reports = 0
 
     /**
-     * The clipboard says it changed: true when it should be read. On Android 12 reading it makes it say so again,
-     * so what comes right after our own reading is ignored; a real copy in that moment is taken when the list is opened.
+     * The clipboard says it changed. False when it says so far more often than anyone copies: the keyboard then stops
+     * listening and looks only when the list is opened. (Android 12's emulator can report an empty copy without end.)
      */
-    @Synchronized fun changed(inSecretField: Boolean): Boolean {
-        if (inSecretField) secretPending = true
-        return now() - readAt >= QUIET_MS
+    @Synchronized fun reported(): Boolean {
+        val t = now()
+        if (t - since > 1_000) { since = t; reports = 0 }
+        return ++reports <= MAX_A_SECOND
     }
 
     /** True once for each copy, by the time Android gave it. */
@@ -38,16 +39,14 @@ class ClipHistory(private val now: () -> Long = SystemClock::elapsedRealtime) {
 
     /** Takes what is on the clipboard now. [inSecretField]: a password is being typed, so it may be one. */
     fun take(ctx: Context, inSecretField: Boolean) {
-        synchronized(this) { readAt = now(); if (inSecretField) secretPending = true }
         runCatching {
             val cm = ctx.getSystemService(ClipboardManager::class.java)
             val d: ClipDescription = cm.primaryClipDescription ?: return
             if (!isNew(d.timestamp)) return
-            val secret = synchronized(this) { secretPending.also { secretPending = false } } || d.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true
+            val secret = inSecretField || d.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true
             if (!secret && d.hasMimeType("text/*")) cm.primaryClip?.getItemAt(0)?.text?.let { add(it.toString(), false) }
         }
-        synchronized(this) { readAt = now() }
     }
 
-    companion object { const val MAX = 20; const val QUIET_MS = 1_500L; const val KEEP_MS = 3_600_000L }
+    companion object { const val MAX = 20; const val MAX_A_SECOND = 20; const val KEEP_MS = 3_600_000L }
 }

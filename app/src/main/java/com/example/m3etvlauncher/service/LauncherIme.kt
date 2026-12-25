@@ -81,7 +81,16 @@ class LauncherIme : InputMethodService() {
     private var side by mutableIntStateOf(0)
     private val clips = ClipHistory()
     private var clipList by mutableStateOf<List<String>>(emptyList())
-    private val clipChanged = android.content.ClipboardManager.OnPrimaryClipChangedListener { if (clips.changed(secret) && keepClips()) { clips.take(this, secret); clipList = clips.list() } }
+    private val clipChanged = android.content.ClipboardManager.OnPrimaryClipChangedListener {
+        if (!clips.reported()) stopClips()
+        else if (keepClips()) { clips.take(this, secret); clipList = clips.list() }
+    }
+    private fun stopClips() {
+        val cm = getSystemService(android.content.ClipboardManager::class.java) ?: return
+        cm.removePrimaryClipChangedListener(clipChanged)
+        // Says whether it was the emulator's shared clipboard; never what was copied.
+        android.util.Log.w("M3E", "clipboard reports without end, not listening; emulator=${runCatching { cm.primaryClipDescription?.label == "host clipboard" }.getOrNull()}")
+    }
     private fun keepClips() = getSharedPreferences("ime", MODE_PRIVATE).getBoolean("clips", true).also { if (!it) clips.clear() }
     /** Which page of emoji the TV grid shows. */
     private var emojiPage by mutableIntStateOf(0)
