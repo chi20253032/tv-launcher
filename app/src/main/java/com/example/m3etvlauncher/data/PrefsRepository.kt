@@ -306,7 +306,7 @@ data class Prefs(
         val out = homeRows.distinctBy { it.row }.toMutableList()
         for (r in HomeRow.entries) {
             if (out.any { it.row == r }) continue
-            val prev = HomeRow.entries.take(r.ordinal).lastOrNull { p -> out.any { it.row == p } }
+            val prev = HomeRow.entries.take(r.ordinal).lastOrNull { p -> p != HomeRow.NowPlaying && out.any { it.row == p } }
             val next = HomeRow.entries.drop(r.ordinal + 1).firstOrNull { n -> out.any { it.row == n } }
             val at = when {
                 r == HomeRow.NowPlaying -> 0   // only there while something plays, so it belongs on top
