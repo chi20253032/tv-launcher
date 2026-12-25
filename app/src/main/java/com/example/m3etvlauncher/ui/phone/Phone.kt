@@ -41,11 +41,11 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
+import com.example.m3etvlauncher.ui.components.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.example.m3etvlauncher.ui.components.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -232,7 +232,7 @@ fun PhoneHome(vm: LauncherViewModel) {
         val searchPill: @Composable (Modifier) -> Unit = { m ->
             Surface(
                 onClick = { vm.go(Route.Search) }, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (wallpaper) 0.85f else 1f),
-                modifier = m.height(if (land) 44.dp else 52.dp).semantics { contentDescription = "検索" },
+                modifier = m.height(if (land) 44.dp else 52.dp).semantics { contentDescription = com.example.m3etvlauncher.core.tr("検索") },
             ) {
                 Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Search, null); Spacer(Modifier.width(12.dp))
@@ -252,7 +252,7 @@ fun PhoneHome(vm: LauncherViewModel) {
             Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = if (land) 4.dp else 12.dp), verticalAlignment = if (land) Alignment.CenterVertically else Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(now), style = (if (land) MaterialTheme.typography.titleLarge else MaterialTheme.typography.displayMedium).merge(shadow), color = onWall)
-                    Text(SimpleDateFormat("M月d日 (E)", Locale.JAPAN).format(now) + (weather?.let { "  ${it.emoji} ${it.tempC.toInt()}° ${p.weatherCity}" } ?: ""),
+                    Text(SimpleDateFormat(com.example.m3etvlauncher.core.tr("M月d日 (E)"), com.example.m3etvlauncher.core.Lang.locale).format(now) + (weather?.let { "  ${it.emoji} ${it.tempC.toInt()}° ${p.weatherCity}" } ?: ""),
                         style = MaterialTheme.typography.titleMedium.merge(shadow), color = onWall.copy(alpha = 0.9f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (land) searchPill(Modifier.weight(1.4f).padding(end = 8.dp))
@@ -496,7 +496,7 @@ private fun WidgetBox(vm: LauncherViewModel, grid: com.example.m3etvlauncher.cor
                     }) { ch, d -> ch.consume(); move += d }
                 })
             Box(Modifier.align(Alignment.BottomEnd).size(40.dp).padding(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).testTag("widget_handle_${lead.id}")
-                .semantics { contentDescription = "大きさを変える" }
+                .semantics { contentDescription = com.example.m3etvlauncher.core.tr("大きさを変える") }
                 .pointerInput(grid, pl) {
                     detectDragGestures(onDragCancel = { grow = androidx.compose.ui.geometry.Offset.Zero }, onDragEnd = {
                         val w = (pl.w + kotlin.math.round(grow.x / cellW).toInt()).coerceIn(1, grid.cols - pl.col)

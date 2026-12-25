@@ -7,7 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.Text
+import com.example.m3etvlauncher.ui.components.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,7 +54,7 @@ class ShareActivity : ComponentActivity() {
         val r = when { picture != null -> RemoteOnce.picture(this, tv, picture); link != null -> RemoteOnce.link(this, tv, link); else -> return "送れるのは Web のリンクと写真だけです" }
         val reply = r.getOrElse { return if (it is RemoteProtocol.UnknownPeer) "テレビ側で登録が消えています。もう一度つなぎ直してください" else if (it is IllegalArgumentException) "この写真は開けませんでした" else "テレビにつながりません。同じ Wi-Fi か、テレビのリモコン設定を確認してください" }
         if (!reply.ok) return reply.message.ifBlank { "テレビで開けませんでした" }
-        android.widget.Toast.makeText(this, "${tv.name} に送りました", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(this, com.example.m3etvlauncher.core.tr("${tv.name} に送りました"), android.widget.Toast.LENGTH_SHORT).show()
         return null
     }
 }

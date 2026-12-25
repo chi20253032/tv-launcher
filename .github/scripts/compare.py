@@ -25,6 +25,16 @@ for key, floor in (('cold_start_ms', 400), ('pss_kb', 25000)):
             print(f"::error::{key} got worse by more than 10%: {old[key]} -> {new[key]}")
             fail = True
 
+# The last run moves with every change, so slow drift would slip by: also compare with a fixed release (6.0, mean of two runs).
+fixed = perf(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'perf-6.0.txt'))
+for key, floor in (('cold_start_ms', 400), ('pss_kb', 25000)):
+    if key in fixed and new.get(key, 0) > 0:
+        worse = new[key] - fixed[key]
+        print(f"PERF against 6.0 {key}: {fixed[key]} -> {new[key]} ({worse * 100 / fixed[key]:+.1f}%)")
+        if worse > fixed[key] * 0.10 and worse > floor:
+            print(f"::error::{key} is more than 10% worse than 6.0: {fixed[key]} -> {new[key]}")
+            fail = True
+
 if 'frame_p90_ms' in new:
     print(f"PERF frame_p90_ms: {new['frame_p90_ms']}")
 

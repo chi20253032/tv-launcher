@@ -18,7 +18,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
+import com.example.m3etvlauncher.ui.components.Text
 import androidx.compose.material3.toShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable

@@ -38,12 +38,12 @@ import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
+import com.example.m3etvlauncher.ui.components.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import com.example.m3etvlauncher.ui.components.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -238,7 +238,7 @@ private fun Key(icon: ImageVector?, label: String, modifier: Modifier = Modifier
     val c = MaterialTheme.colorScheme
     Box(
         modifier.size(size).clip(if (down) RoundedCornerShape(size / 4) else shape).background(if (down) c.tertiaryContainer else color)
-            .semantics { contentDescription = label; onClick { press(); true } }
+            .semantics { contentDescription = com.example.m3etvlauncher.core.tr(label); onClick { press(); true } }
             .pointerInput(repeat) { coroutineScope {
                 val outer = this
                 detectTapGestures(onPress = {
@@ -277,7 +277,7 @@ internal fun TouchPad(onKey: (RemoteKey) -> Unit) {
     val haptic = LocalHapticFeedback.current
     val c = MaterialTheme.colorScheme
     Box(Modifier.fillMaxWidth().aspectRatio(1.3f).clip(RoundedCornerShape(32.dp)).background(c.surfaceContainerHigh).testTag("touch_pad")
-        .semantics { contentDescription = "タッチパッド" }
+        .semantics { contentDescription = com.example.m3etvlauncher.core.tr("タッチパッド") }
         .pointerInput(Unit) { detectTapGestures { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); send(RemoteKey.Ok) } }
         .pointerInput(Unit) {
             val step = 44.dp.toPx(); var x = 0f; var y = 0f

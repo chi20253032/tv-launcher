@@ -1,0 +1,1145 @@
+このアプリは今日の利用時間が終わりました	This app's time for today is up
+バックアップ: 	Backup: 
+保存先が設定されていません（設定 → バックアップ）	No backup location is set (Settings → Backup)
+画面オフ	Screen off
+話してください	Speak now
+{} がつながりました	{} was connected
+この入力に切り替えますか？	Switch to this input?
+切り替える	Switch
+今はしない	Not now
+時刻になったら	At a set time
+アプリを開いたら	When an app opens
+HDMI がつながったら	When HDMI is connected
+アプリを開く	Open an app
+音量を変える	Change the volume
+画面の明るさを変える	Change the screen brightness
+明るさのテーマを変える	Change light/dark theme
+省エネモードを切り替える	Turn eco mode on or off
+画面を消す	Turn the screen off
+まもなく始まります	Starting soon
+失敗	Failed
+動作がありません	No actions
+アプリが見つかりません	App not found
+キッズプロフィールでは使えないアプリです	This app isn't allowed in a kids profile
+Shizuku が必要です	Shizuku is needed
+Shizuku 保存	Shizuku storage
+ダウンロードフォルダ	Downloads folder
+選んだファイル	Chosen file
+過去のバックアップ	Earlier backup
+{} ・ プロフィール {} ・ お気に入り {}	{} ・ {} profiles ・ {} favorites
+失敗（Shizuku を確認）	Failed (check Shizuku)
+Shizuku 保存: {}	Shizuku storage: {}
+ダウンロード: {}	Downloads: {}
+保存先が選ばれていません	No location is chosen
+落ち着いた色	Calm
+鮮やかな色	Vibrant
+にぎやか	Lively
+元の色そのまま	Exact color
+元の色に近い	Close to the color
+控えめ	Subtle
+白黒	Black and white
+フルーツ	Fruit
+レインボー	Rainbow
+標準	Standard
+中	Medium
+高	High
+不明	Unknown
+\n最適化: {}	\nOptimization: {}
+【{} 回】\n	[{} times]\n
+命令は成功しましたが状態が変わりません（{}）	The command worked but the state didn't change ({})
+フォルダ	Folder
+失敗 {}	Failed {}
+デフォルトのホームに設定: {}	Set as default home: {}
+{} を無効化: {}	Disabled {}: {}
+{} を有効化: {}	Enabled {}: {}
+M3E 円	M3E Circle
+M3E 角丸四角	M3E Rounded square
+M3E クッキー	M3E Cookie
+M3E クッキー（4）	M3E Cookie (4)
+M3E クローバー	M3E Clover
+M3E サニー	M3E Sunny
+M3E ピル	M3E Pill
+M3E ジェム	M3E Gem
+M3E アーチ	M3E Arch
+M3E フラワー	M3E Flower
+M3E バースト（6.0 記念）	M3E Burst (6.0 special)
+M3E ハート（6.0 記念）	M3E Heart (6.0 special)
+M3E ゴースト（6.0 記念）	M3E Ghost (6.0 special)
+アプリの色	App color
+テーマの色	Theme color
+モノクロ	Monochrome
+マイク	Microphone
+カメラ	Camera
+位置情報	Location
+ストレージ	Storage
+写真	Photos
+動画	Videos
+音楽	Music
+通知	Notifications
+連絡先	Contacts
+Bluetooth 接続	Bluetooth connection
+Bluetooth スキャン	Bluetooth scan
+付近の Wi-Fi 機器	Nearby Wi-Fi devices
+端末の状態	Phone state
+番組情報	TV listings
+使用状況	Usage
+通知の読み取り	Notification access
+設定の書き込み	Write settings
+Shizuku が起動していません	Shizuku is not running
+Shizuku の許可が必要です。表示された画面で「常に許可」を選んでから、もう一度押してください	Shizuku needs your permission. Choose "Allow all the time" on the screen that appeared, then press again
+Shizuku でコマンドを実行できませんでした	Shizuku couldn't run the command
+切り替えが反映されませんでした	The change didn't take effect
+スクリーンセーバーを開始しました	Screensaver started
+実行できません	Can't run
+開始されませんでした	It didn't start
+Shizuku 未接続	Shizuku not connected
+テレビの既定は別のスクリーンセーバーです	The TV's default is another screensaver
+アプリ内のスクリーンセーバーを表示しました（{}）	Showed the in-app screensaver ({})
+使用中	In use
+有効（未選択）	On (not selected)
+無効	Off
+M3E を使用中	Using M3E
+他のスクリーンセーバー	Another screensaver
+有効	On
+許可済み	Allowed
+未許可	Not allowed
+デフォルトのホーム	Default home
+未設定（選択画面）	Not set (asks each time)
+M3E キーボード	M3E Keyboard
+スクリーンセーバー	Screensaver
+音量表示（ユーザー補助）	Volume display (Accessibility)
+使用状況へのアクセス	Usage access
+エラー: {}	Error: {}
+{} を開けませんでした（起動できる画面がありません）	Couldn't open {} (it has no screen to open)
+{} は無効化されています。開くには Shizuku が必要です	{} is disabled. Shizuku is needed to open it
+{} を一時的に有効にできませんでした: {}	Couldn't enable {} for now: {}
+{} を開きました（ホームボタンでこのランチャーに戻ります）	Opened {} (press Home to come back to this launcher)
+{} を開けませんでした: {}	Couldn't open {}: {}
+インチ	inch
+フィート	foot
+マイル	mile
+ポンド	pound
+オンス	ounce
+ガロン	gallon
+度	degree
+更新	Update
+新しいバージョン {}	New version {}
+タップしてダウンロードページを開く	Tap to open the download page
+更新を確認できませんでした	Couldn't check for updates
+新しいバージョン {} があります	Version {} is available
+最新です（{}）	Up to date ({})
+{} 時間 {} 分	{} h {} min
+{} 分	{} min
+テレビを探せませんでした（{}）	Couldn't look for TVs ({})
+{} とつながりました	Connected to {}
+つなげませんでした。テレビで「スマホリモコン」の画面を開いたまま、もう一度試してください	Couldn't connect. Keep the "Phone remote" screen open on the TV and try again
+テレビ側で登録が消えています。もう一度つなぎ直してください	The TV no longer knows this phone. Please pair again
+テレビにつながりません。同じ Wi-Fi か、テレビのリモコン設定を確認してください	Can't reach the TV. Check that both are on the same Wi-Fi and the remote setting is on
+スマホ	Phone
+未対応のボタンです	Unsupported button
+テーマを読み込めませんでした	Couldn't read the theme
+テーマを送りました	Theme sent
+再生中のものがありません	Nothing is playing
+未対応の操作です	Unsupported action
+テレビがキッズプロフィールのため開けません	Can't open: the TV is in a kids profile
+テレビで開きました	Opened on the TV
+テレビで開けませんでした。テレビ側で Shizuku を起動してください	The TV couldn't open it. Start Shizuku on the TV
+Web のリンクではありません	That isn't a web link
+テレビがキッズプロフィールのため表示できません	Can't show: the TV is in a kids profile
+写真が大きすぎます	The photo is too large
+写真を読み込めませんでした	Couldn't read the photo
+テレビに表示しました	Shown on the TV
+テレビ側でホームを開くか、Shizuku を起動してください	Open the home screen on the TV, or start Shizuku there
+テレビ側で通知の表示がオフです	Showing notifications is off on the TV
+テレビが応答しませんでした	The TV didn't answer
+テレビ側で Shizuku を起動してください	Start Shizuku on the TV
+テレビがボタンを受け付けませんでした	The TV didn't accept the button
+入力しました	Text entered
+テレビ側で入力欄を開き、M3E キーボードか Shizuku を使ってください	Open a text field on the TV and use the M3E Keyboard or Shizuku
+リモコン	Remote
+フォーカス中のアプリ	Focused app
+システム	System
+バイオレット	Violet
+オーシャン	Ocean
+サンセット	Sunset
+フォレスト	Forest
+好きな色	Your own color
+壁紙の色	Wallpaper color
+オーロラ（6.0 記念）	Aurora (6.0 special)
+自動（端末に合わせる）	Auto (match this device)
+テレビ	TV
+スマホ・タブレット	Phone / tablet
+ダーク	Dark
+ライト	Light
+ブラック（有機 EL 向け）	Black (for OLED)
+時間帯で自動（朝昼ライト・夜ダーク・深夜ブラック）	By time of day (light by day, dark at night, black late)
+名前順	By name
+最近使った順	Recently used
+インストールが新しい順	Newest installed
+小（多く表示）	Small (shows more)
+大	Large
+なし	None
+検索	Search
+クイック設定	Quick settings
+設定	Settings
+すべてのアプリ	All apps
+入力切替	Switch input
+ホーム	Home
+アプリを起動	Open an app
+通知パネルを開く	Open notifications
+番組表	TV guide
+スマホリモコン	Phone remote
+再生中	Now playing
+続きを見る	Continue watching
+お気に入り	Favorites
+この時間によく使うアプリ	Apps you use at this time
+最近使ったアプリ	Recent apps
+話題の作品	Trending
+アプリのチャンネル	App channels
+TV アプリ	TV apps
+その他のアプリ	Other apps
+ウィジェット	Widgets
+自分で作った行	My rows
+アプリの色から生成	From the app's colors
+フォーカス中のアプリの画像（ぼかし）	Focused app's picture (blurred)
+画像（URL）	Picture (URL)
+画面全体	Whole screen
+ボタンと枠の色だけ	Buttons and outlines only
+背景だけ	Background only
+メッシュ	Mesh
+グラデーション	Gradient
+シェイプ	Shapes
+単色	Solid
+メイン	Main
+東京	Tokyo
+はっきり	Clear
+TMDB の API キーが未設定です	The TMDB API key isn't set
+快晴	Clear sky
+晴れ	Sunny
+くもり	Cloudy
+霧	Fog
+雨	Rain
+雪	Snow
+雷雨	Thunderstorm
+コピーしたものはありません	Nothing copied yet
+次の絵文字	More emoji
+履歴を消す	Clear history
+小	Small
+変換	Convert
+空白	Space
+確定	Enter
+閉じる	Close
+かな	Kana
+スマホからの操作を受け付けています	Accepting control from phones
+Shizuku が使えません	Shizuku isn't available
+送っています…	Sending…
+テレビで開く	Open on TV
+送れるのは Web のリンクと写真だけです	Only web links and photos can be sent
+登録したテレビがありません。設定 → スマホリモコンで、先にテレビとつないでください	No TV is paired. Pair one first in Settings → Phone remote
+この写真は開けませんでした	Couldn't open this photo
+テレビで開けませんでした	The TV couldn't open it
+{} に送りました	Sent to {}
+レッド	Red
+ピンク	Pink
+パープル	Purple
+インディゴ	Indigo
+ブルー	Blue
+シアン	Cyan
+ティール	Teal
+グリーン	Green
+ライム	Lime
+イエロー	Yellow
+オレンジ	Orange
+ブラウン	Brown
+グレー	Gray
+前回エラーで止まりました	The app stopped with an error last time
+エラーの記録を共有しますか？ 共有しない限り、記録は端末の外に出ません。	Share the error record? It never leaves this device unless you share it.
+エラーの記録	Error record
+エラーの記録を共有	Share the error record
+コピー・共有	Copy / share
+開く	Open
+前へ	Previous
+10 秒戻す	Back 10 seconds
+一時停止	Pause
+再生	Play
+10 秒進める	Forward 10 seconds
+次へ	Next
+スマホから届いた写真	Photo from a phone
+アップデート後の最適化中	Optimizing after the update
+アプリ全体を機械語にしています。終わると自動で再起動します。	Turning the whole app into machine code. It restarts by itself when done.
+戻る	Back
+キャンセル	Cancel
+実行	Run
+漢字変換	Japanese conversion
+M3E キーボードで漢字に変換できます。スマホではフリック入力も使えます	The M3E Keyboard converts to kanji, with flick typing on phones
+スマホのホーム	Phone home
+ウィジェットを好きな場所と大きさで置けます。横画面にも対応しました	Place widgets anywhere at any size. Landscape works too
+テレビのホーム	TV home
+選んだ作品やアプリが上に大きく出ます。時間帯に合うアプリの行も増えました	The selected title or app is shown large at the top. There is also a row of apps for the time of day
+同じ Wi-Fi のスマホからテレビを操作し、文字を打てます（設定からオン）	Control the TV and type from a phone on the same Wi-Fi (turn it on in Settings)
+記念のテーマとアイコン	Special theme and icons
+オーロラの色と、バースト・ハート・ゴーストの形を追加しました	Added the Aurora colors and burst, heart and ghost shapes
+はじめる	Start
+記念テーマにする	Use the special theme
+フォルダ {}	Folder {}
+空	Empty
+朝によく使うアプリ	Apps for the morning
+昼によく使うアプリ	Apps for the daytime
+夜によく使うアプリ	Apps for the evening
+深夜によく使うアプリ	Apps for late night
+大きくする	Bigger
+小さくする	Smaller
+外す	Remove
+ウィジェットを追加	Add a widget
+アプリ {} 個	{} apps
+自分の行に追加	Add to my row
+＋ 新しい行	＋ New row
+新しい行	New row
+行の名前	Row name
+自分の行	My row
+全体の設定に合わせる	Follow the overall setting
+元のアイコン	Original icon
+写真・画像から選ぶ…	Choose from photos…
+{} のアイコン	Icon for {}
+画像を選ぶアプリがありません	There is no app to choose a picture with
+自動	Auto
+アプリの色 {}	App color {}
+{} の色	Color of {}
+フォルダに追加	Add to a folder
+＋ 新しいフォルダ	＋ New folder
+新しいフォルダ	New folder
+フォルダ名	Folder name
+ドックから外す	Remove from dock
+ドックに追加	Add to dock
+お気に入りから外す	Remove from favorites
+お気に入りに追加	Add to favorites
+左へ移動	Move left
+右へ移動	Move right
+前へ移動	Move earlier
+後ろへ移動	Move later
+フォルダから外す	Remove from folder
+フォルダに追加…	Add to a folder…
+このアプリの色…	Color of this app…
+アイコンを変更…	Change icon…
+自分の行に追加…	Add to my row…
+自分の行から外す	Remove from my row
+ロックする（指紋などで開く）	Lock (open with fingerprint etc.)
+アプリ一覧の「ロック中」から開けます。通知やAndroidの設定にはこれまでどおり出ます	Open it from "Locked" in the app list. Notifications and Android's own settings still show it
+先に、スマホの画面ロックを設定してください	Set up a screen lock on the phone first
+非表示	Hide
+強制停止	Force stop
+キャッシュ削除	Clear cache
+凍結（無効化）	Freeze (disable)
+凍結	Freeze
+アプリ情報	App info
+アンインストール	Uninstall
+移動	Move
+ドック	Dock
+このアプリの色	Color of this app
+アイコンを変更	Change icon
+M月d日 (E)	EEE, MMM d
+音声	Voice
+ウォッチリスト	Watchlist
+電源	Power
+今日はここまで	That's all for today
+{} の今日の利用時間（{} 分）が終わりました。	Today's time for {} ({} min) is up.
+プロフィールを切り替える（PIN）	Switch profile (PIN)
+ごほうび：あと 15 分（大人の PIN）	Reward: 15 more minutes (adult PIN)
+先に設定で大人の PIN を決めてください	Set an adult PIN in Settings first
+PIN が違います	Wrong PIN
+大人の PIN	Adult PIN
+編集	Edit
+五十音・ABC 順	A–Z order
+カテゴリ	Categories
+ロックしたアプリを開く	Open locked apps
+ロック中	Locked
+ロックしたアプリ	Locked apps
+ロックを外して、ふつうの一覧に戻しますか？	Unlock it and return it to the normal list?
+戻す	Return
+やめる	Cancel
+ゲーム	Games
+連絡・SNS	Social
+ニュース	News
+地図・移動	Maps & travel
+仕事・道具	Work & tools
+買い物・お金	Shopping & money
+その他	Other
+アプリや作品を検索	Search apps and titles
+完了（ドラッグで移動・重ねてフォルダ・端へで隣のページ・下へでドック）	Done (drag to move, drop on another for a folder, edge for the next page, bottom for the dock)
+アプリを長押しして「お気に入りに追加」すると、ここに並べるアプリを選べます	Long-press an app and choose "Add to favorites" to pick what appears here
+ホームを編集	Edit home
+ウィジェットを追加…	Add a widget…
+配置をバックアップ	Back up the layout
+配置を保存・切り替え…	Save or switch layouts…
+ページを追加	Add a page
+空のページを削除	Remove the empty page
+壁紙を変更	Change wallpaper
+壁紙	Wallpaper
+ホームの設定	Home settings
+大きくする（{} 段 → {} 段）	Bigger ({} → {} rows)
+小さくする（{} 段 → {} 段）	Smaller ({} → {} rows)
+スタックから出す	Take out of the stack
+上のウィジェットと重ねる（スタック）	Stack with the widget above
+前のページへ	To the previous page
+次のページへ	To the next page
+動かす・大きさを変える	Move or resize
+大きさを変える	Resize
+アプリを検索	Search apps
+個人	Personal
+仕事	Work
+おすすめ	Suggested
+「{}」に一致するアプリはありません	No apps match "{}"
+今の配置を保存	Save the current layout
+配置 {}	Layout {}
+名前	Name
+配置	Layout
+この配置に切り替えますか？ 今の配置は、保存していなければ失われます。	Switch to this layout? The current one is lost unless you saved it.
+今の配置で上書き	Overwrite with current
+削除	Delete
+ホームの配置	Home layouts
+アプリ {} ・ ウィジェット {}	{} apps ・ {} widgets
+＋ 今の配置を保存	＋ Save the current layout
+単位の変換	Unit conversion
+{} をコピーしました	Copied {}
+ファイル・	File ・ 
+端末	Device
+開けるアプリがありません	There is no app to open this
+「{}」の作品を探す	Find titles for "{}"
+映画・ドラマ	Movies & shows
+ファイルも検索する	Search files too
+写真・動画・音楽の許可が必要です	Needs access to photos, videos and music
+連絡先も検索する	Search contacts too
+許可が必要です	Permission is needed
+「{}」をWebで検索	Search the web for "{}"
+番組情報が見つかりません。チューナーのあるテレビか、番組情報を出しているアプリが必要です（権限: ランチャー設定 → 権限をまとめて付与）	No TV listings were found. A TV with a tuner or an app that provides listings is needed (permission: Launcher settings → Grant all permissions)
+番組名なし	Untitled programme
+このチャンネルを見る	Watch this channel
+お知らせをやめる	Cancel the reminder
+始まる前に知らせる	Remind me before it starts
+お知らせあり	Reminder set
+アプリ・映画・番組を検索	Search apps, movies and shows
+  音声で検索	  Voice search
+最近の検索	Recent searches
+履歴を消去	Clear history
+アプリ	Apps
+映画・番組	Movies & shows
+アプリが見つかりません。映画・番組の検索は TMDB の API キーを設定すると使えます。	No apps found. Set a TMDB API key to search movies and shows.
+見つかりませんでした	Nothing found
+読み込めませんでした	Couldn't load
+作品情報を読み込めませんでした	Couldn't load the details
+{}分	{} min
+あらすじはありません。	No summary.
+ {} で見る	 Watch on {}
+ ウォッチリストから外す	 Remove from watchlist
+ ウォッチリストに追加	 Add to watchlist
+（見放題）	(subscription)
+（レンタル）	(rent)
+（購入）	(buy)
+配信: 	Streaming: 
+データ提供: TMDB	Data: TMDB
+まだありません。作品の詳細画面から追加できます。	Nothing here yet. Add titles from their detail screens.
+{} 作品	{} titles
+作品を検索する	Search titles
+{} 個 ・ {}	{} ・ {}
+並べ替え	Sort
+アプリを絞り込む	Filter apps
+元のランチャー：{}	Original launcher: {}
+標準のランチャーは変えずに開きます	Opens it without changing the default launcher
+ようこそ	Welcome
+M3E Launcher は Material 3 Expressive で作られた Android TV 用のホームです。\nいくつかの準備をしましょう。	M3E Launcher is an Android TV home made with Material 3 Expressive.\nLet's get a few things ready.
+Shizuku に接続	Connect to Shizuku
+Shizuku アプリを入れて、ワイヤレスデバッグか adb でサービスを開始してください。開始したら「再確認」を押します。	Install the Shizuku app and start its service with wireless debugging or adb. Then press "Check again".
+「許可」を押して、Shizuku の権限を与えてください。	Press "Allow" to give Shizuku permission.
+接続できました。	Connected.
+再確認	Check again
+許可	Allow
+前の設定を復元	Restore earlier settings
+バックアップを探しています…	Looking for backups…
+前のバックアップが見つかりました。\n{}: {}\n\nお気に入り・プロフィール・テーマなどを元に戻せます。	An earlier backup was found.\n{}: {}\n\nYour favorites, profiles, theme and more can be restored.
+バックアップは見つかりませんでした。	No backup was found.
+\nShizuku に接続すると、アンインストール前の設定を探せます。	\nConnect Shizuku to look for settings from before an uninstall.
+\n設定の「バックアップ」で自動バックアップをオンにすると、次回から復元できます。	\nTurn on automatic backup in Settings to restore next time.
+復元する	Restore
+復元しました	Restored
+権限をまとめて付与	Grant all permissions
+通知・使用状況・Bluetooth・マイク・写真・番組情報の権限を Shizuku で付与します。	Grants notifications, usage, Bluetooth, microphone, photos and TV listings through Shizuku.
+付与する	Grant
+{} / {} 件の権限を付与しました	Granted {} of {} permissions
+（付与できなかった: {}。Shizuku がなくても基本機能は使えます）	(Not granted: {}. The basics work without Shizuku)
+標準ランチャーを置き換え	Replace the stock launcher
+このアプリをデフォルトのホームにして、標準ランチャーを無効化します。\nいつでも設定の「元に戻す」で戻せます。	Makes this app the default home and disables the stock launcher.\nYou can undo it any time in Settings.
+置き換える	Replace
+準備完了	All set
+ホームの右上から、検索・通知・クイック設定・設定を開けます。\nアプリを長押し（またはメニューキー）で操作メニューが出ます。	Search, notifications, quick settings and settings are at the top right of the home screen.\nLong-press an app (or press Menu) for more.
+ホームへ	Go home
+スキップ	Skip
+{} 件	{} items
+通知の読み取り権限がありません	No access to notifications
+権限を付与	Grant permission
+Shizuku で通知へのアクセスを許可します	Allows notification access through Shizuku
+すべて消去	Clear all
+{}（{} 件）	{} ({})
+選ぶとこのアプリの通知をまとめて消去	Select to clear all of this app's notifications
+消去	Clear
+音量	Volume
+スリープタイマー	Sleep timer
+あと約 {} 分	About {} min left
+オフ	Off
+画面を消します（スリープ）	Turns the screen off (sleep)
+ネットワーク	Network
+サウンド	Sound
+すべての設定	All settings
+スリープタイマー（最後は音量を下げてから消えます）	Sleep timer (lowers the volume before turning off)
+見ている番組・動画が終わったら	When the current show or video ends
+この端末には切り替えられる入力がありません	This device has no inputs to switch to
+放送中と、このあとの番組	What's on now and next
+つないだら切り替えを提案	Offer to switch when connected
+HDMI機器の電源が入ったときに聞きます	Asks when an HDMI device is turned on
+名前とアイコンを変える	Change names and icons
+例：HDMI 1 → ゲーム機	Example: HDMI 1 → Game console
+チューナー	Tuner
+コンポジット	Composite
+入力	Input
+どの入力？	Which input?
+{} の名前	Name for {}
+アイコン	Icon
+映画	Movies
+パソコン	Computer
+このアプリ内では表示できませんでした。システムの TV アプリで開きます…	Couldn't show it here. Opening the system TV app…
+使用状況の権限がないか、履歴がありません	No usage access, or no history yet
+バックグラウンドのアプリをすべて停止	Stop all background apps
+Shizuku で最近のアプリを強制停止します	Force-stops recent apps through Shizuku
+最近のアプリを停止しました	Stopped recent apps
+プロフィール	Profiles
+現在: {}	Current: {}
+キッズ ・ 許可したアプリ {} 個	Kids ・ {} allowed apps
+通常	Normal
+管理	Manage
+プロフィールを追加	Add a profile
+キッズ用プロフィールを追加	Add a kids profile
+先に保護者用の PIN を設定します	Set a parent PIN first
+「{}」に自動で切り替える時間	When to switch to "{}" automatically
+手動のみ	Manual only
+毎日	Every day
+平日	Weekdays
+土日	Weekends
+「{}」に切り替える曜日	Days to switch to "{}"
+「{}」で使えるアプリ	Apps allowed in "{}"
+「{}」のアプリごとの時間	Time per app in "{}"
+ {} 分	 {} min
+「{}」の 1 日の利用時間	Daily time for "{}"
+制限なし	No limit
+「{}」を削除	Delete "{}"
+PIN を入力	Enter PIN
+キッズ用プロフィールの名前	Name for the kids profile
+プロフィールの名前	Name for the profile
+保護者用の PIN（4 桁以上）	Parent PIN (4 digits or more)
+1 日の利用時間	Daily time
+時間を決めるアプリ	Apps to limit
+（{} 分）	 ({} min)
+{} の 1 日の時間	Daily time for {}
+「{}」を削除しますか？	Delete "{}"?
+お気に入りなどの設定も消えます。	Its favorites and other settings are deleted too.
+完了	Done
+画面オフ（スリープ）	Screen off (sleep)
+スリープ	Sleep
+再起動	Restart
+再起動しますか？	Restart?
+電源を切る	Power off
+電源を切りますか？	Power off?
+Shizuku で実行します。	Runs through Shizuku.
+日	Sun
+月	Mon
+火	Tue
+水	Wed
+木	Thu
+金	Fri
+土	Sat
+動作なし	No actions
+: オン	: On
+: オフ	: Off
+自動化	Automation
+時刻・アプリ・HDMI をきっかけに、決めた動作をします。ここで作ったものだけが動きます	Does what you choose at a time, when an app opens or when HDMI is connected. Only what you make here runs
+名前なし	No name
+（オフ）	 (off)
+新しく作る	New
+自動化 {}	Automation {}
+動いた記録	What ran
+オンにする	Turn on
+先に動作を追加してください	Add an action first
+きっかけ	Trigger
+時刻	Time
+選んでください	Choose one
+どの HDMI でも動きます	Runs for any HDMI
+曜日	Days
+動作（上から順に動きます）	Actions (run from the top)
+押すと外します	Press to remove
+動作を追加	Add an action
+今すぐ試す	Try it now
+動作だけを 1 回動かします	Runs only the actions, once
+{}曜日	{}
+動作	Action
+この自動化を削除しますか？	Delete this automation?
+オン	On
+プロキシ	Proxy
+プライベート DNS	Private DNS
+DNS ホスト名	DNS host name
+再スキャン	Scan again
+利用できるネットワーク	Available networks
+{} に接続	Connect to {}
+詳細	Details
+保存済みネットワークを削除	Delete saved networks
+すべての保存済み Wi-Fi を削除します	Deletes all saved Wi-Fi networks
+{} 件削除しました	Deleted {}
+指定: {}	Set to: {}
+MAC アドレス	MAC address
+ホスト名を指定…	Enter a host name…
+DNS のホスト名	DNS host name
+例: dns.google	Example: dns.google
+{} のパスワード	Password for {}
+パスワード	Password
+プロキシ（host:port、空欄で解除）	Proxy (host:port, empty to remove)
+プロキシ解除	Proxy removed
+電波: 強	Signal: strong
+電波: 中	Signal: fair
+電波: 弱	Signal: weak
+「{}」のペアリングを解除しますか？	Unpair "{}"?
+リモコンの場合、解除すると操作できなくなります。別のリモコンや入力手段があることを確認してください。	If this is your remote, you won't be able to use it afterwards. Make sure you have another way to control the device.
+解除	Unpair
+Bluetooth がありません	No Bluetooth
+権限がありません。ランチャー設定で「権限をまとめて付与」を実行してください	Permission is missing. Run "Grant all permissions" in Launcher settings
+ペアリング済み	Paired
+電池 {}%	Battery {}%
+新しいデバイス	New devices
+検索中…	Searching…
+デバイスを検索	Look for devices
+リモコン・ゲームパッド・イヤホンなどをペアリングモードにしてください	Put your remote, gamepad or earphones in pairing mode
+選択してペアリング	Select to pair
+画面オフまでの時間	Time until screen off
+文字サイズ	Text size
+常に画面オン	Always keep the screen on
+スリープまでの時間	Time until sleep
+フレームレートを合わせる	Match frame rate
+テレビと一緒にオフ	Off together with the TV
+テレビも起動	Turn on the TV too
+画面と映像	Display & picture
+今の出力	Current output
+画面オフ / スクリーンセーバーまで	Until screen off / screensaver
+電源接続中は常に画面オン	Keep the screen on while plugged in
+解像度（上級者向け）	Resolution (advanced)
+画面サイズ	Screen size
+表示密度（DPI）	Display density (DPI)
+解像度と密度をリセット	Reset resolution and density
+リセット	Reset
+映像	Picture
+フレームレートを動画に合わせる	Match the video's frame rate
+しない	Never
+常に	Always
+途切れない場合のみ	Only when seamless
+端末の標準	Device default
+HDMI-CEC（テレビとの連動）	HDMI-CEC (works with the TV)
+テレビのリモコンで操作・電源連動	TV remote control and linked power
+テレビの電源と一緒にオフ	Turn off with the TV
+この端末の起動でテレビもオン	Turn the TV on when this device starts
+HDR・画質モード	HDR / picture mode
+メーカー依存のため標準の設定を開きます	Opens the stock settings because this depends on the maker
+常に（切り替え時に一瞬暗くなります）	Always (the screen goes dark briefly when switching)
+画面オフまで	Until screen off
+スリープまで	Until sleep
+画面サイズ（例: 1920x1080）	Screen size (example: 1920x1080)
+幅x高さ	Width x height
+表示密度（例: 320）	Display density (example: 320)
+表示密度	Display density
+{} 時間	{} h
+システム音	System sounds
+サラウンド出力	Surround output
+メディア	Media
+{} の音量	Volume of {}
+操作音	Touch sounds
+なし（PCM）	None (PCM)
+手動	Manual
+出力先	Output
+内蔵スピーカー	Built-in speaker
+ヘッドホン	Headphones
+本体スピーカー	Device speaker
+ ・ 音声: 	 ・ Audio: 
+端末の設定	Device settings
+ファイルを読み込みました	File loaded
+ランチャー設定	Launcher settings
+Shizuku の権限が必要です	Shizuku permission is needed
+Shizuku 接続済み	Shizuku connected
+Shizuku アプリでサービスを開始してから、ここを選択	Start the service in the Shizuku app, then select here
+選択して許可	Select to allow
+システム操作が使えます	System controls are available
+Shizuku で拒否されています。Shizuku アプリの「認可済みアプリ」で M3E Launcher を許可してください	Shizuku refused. Allow M3E Launcher under "Authorized applications" in the Shizuku app
+通知・使用状況・Bluetooth・マイク・写真・番組情報	Notifications, usage, Bluetooth, microphone, photos, TV listings
+{} / {} 件付与	{} of {} granted
+（失敗: {}）	(failed: {})
+Shizuku 診断	Shizuku check
+接続状態・各機能・実行したコマンドの記録	Connection, features and a record of commands
+連携機能を自動で維持	Keep linked features on automatically
+キーボード・スクリーンセーバー・音量表示がリセットされたら Shizuku で戻します	Restores the keyboard, screensaver and volume display through Shizuku if they are reset
+速さと更新	Speed & updates
+アプリ全体を最適化	Optimize the whole app
+全部を先に機械語にして速く動かします（Shizuku が必要）・今: 	Turns everything into machine code first so it runs fast (needs Shizuku) ・ Now: 
+全体を最適化済み	Fully optimized
+確認できません（Shizuku を確認）	Can't tell (check Shizuku)
+一部だけ（{}）	Only partly ({})
+・失敗: {}	 ・ Failed: {}
+今すぐ最適化	Optimize now
+読み込み画面を出して全体を機械語にします	Shows a loading screen and turns everything into machine code
+新しいバージョンを確認	Check for new versions
+GitHub の最新リリースを確認します	Looks at the latest release on GitHub
+更新を今すぐ確認	Check for updates now
+{} を開く	Open {}
+記録はありません	No records
+{} 種類・{} 件（端末の中だけに保存）	{} kinds, {} records (kept only on this device)
+消す	Clear
+標準ランチャーの置き換え	Replacing the stock launcher
+ ・ 標準	 ・ Stock
+デフォルトにしてチェックしたものを無効化	Make default and disable the checked ones
+{} をアプリとして開く	Open {} as an app
+標準のランチャーは変えません	The default launcher doesn't change
+元に戻す	Undo
+無効化したランチャーを有効に戻します	Enables the disabled launchers again
+見た目	Look
+テーマ	Theme
+カスタム	Custom
+アプリの色を使う範囲	Where app colors are used
+配色のスタイル	Color style
+ ・ 1 色から画面全体の色を作る方法	 ・ How one color becomes the whole palette
+コントラスト	Contrast
+ ・ 文字と背景の差	 ・ Difference between text and background
+明るさ	Brightness
+動きの強さ	Motion
+ ・ 画面の切り替えやアイコンの弾み方	 ・ How screens change and icons bounce
+長押しメニューの項目	Items in the long-press menu
+すべて表示	All shown
+{} 個を非表示	{} hidden
+アプリを開くアニメーション	App opening animation
+アイコンの形が広がってアプリが開きます	The app opens as its icon shape spreads out
+再生中のものを表示	Show what's playing
+再生中の曲や動画を、検索の下に出します（通知の読み取りの許可が必要）	Shows the current song or video under the search bar (needs notification access)
+壁紙を表示	Show the wallpaper
+アプリの列数	App columns
+画面に合わせる	Fit the screen
+{} 列	{} columns
+テーマアイコン	Themed icons
+対応アプリのアイコンをテーマの色にします（Android 13 以降）	Uses theme colors for icons that support it (Android 13 or later)
+上にスワイプ	Swipe up
+下にスワイプ	Swipe down
+ダブルタップ	Double tap
+ピンチイン	Pinch in
+ピンチアウト	Pinch out
+2本指で下へ	Two fingers down
+2本指で上へ	Two fingers up
+ ・ 画面オフは Shizuku が必要です	 ・ Screen off needs Shizuku
+テーマをコピー・共有	Copy or share the theme
+色・背景・内蔵アイコンを文字にして、別の端末に貼り付けられます	Turns colors, background and built-in icons into text to paste on another device
+M3E テーマ	M3E theme
+テーマを共有	Share the theme
+テーマを貼り付け	Paste a theme
+コピーしたテーマ（M3E-THEME …）を読み込みます	Loads a copied theme (M3E-THEME …)
+クリップボードにテーマがありません	There is no theme on the clipboard
+テーマを読み込みました	Theme loaded
+アイコンパック	Icon pack
+アイコンの色	Icon color
+テレビでもパックのアイコン	Pack icons on TV too
+バナーの代わりにパックのアイコンを表示	Shows pack icons instead of banners
+バナーのあるアプリはバナーを表示	Apps with a banner show the banner
+画面の種類	Screen type
+ ・ テレビ用とスマホ用のホームを切り替えます	 ・ Switches between the TV and phone home
+背景	Background
+未設定	Not set
+背景のスタイル	Background style
+背景をゆっくり動かす	Move the background slowly
+省電力モードでは止まります	Stops in battery saver
+ホームの並び	Home order
+行の並べ替えと表示・非表示	Reorder, show and hide rows
+カードの大きさ	Card size
+ ・ 小さくすると 1 列に多く並びます	 ・ Smaller fits more in a row
+通知をアプリごとにまとめる	Group notifications by app
+リモコンのボタン	Remote buttons
+色ボタン・数字ボタンの割り当て	Assign the color and number buttons
+選んだものを上に大きく表示	Show the selected item large at the top
+ホームの上に、選んだ作品やアプリの名前・説明・画像を出します	Shows the name, description and picture of the selected title or app at the top of the home screen
+フォーカス時に動画プレビュー	Preview videos on focus
+省エネモード	Eco mode
+オンにすると下で選んだ項目を控えめにします（自動では切り替わりません）	When on, tones down the items chosen below (it never turns on by itself)
+背景のぼかしをやめる	No background blur
+動画プレビューを止める	No video previews
+アニメーションを控えめにする	Fewer animations
+自動更新の間隔を長くする	Refresh less often
+天気・番組情報	Weather and listings
+情報	Information
+天気の地域	Weather location
+TMDB API キー	TMDB API key
+未設定（作品の詳細・検索・ウォッチリストに必要）	Not set (needed for details, search and the watchlist)
+設定済み	Set
+システム連携	System features
+独自の音量表示	Own volume display
+ユーザー補助サービスで音量キーを処理します	An accessibility service handles the volume keys
+音量表示を{}にしました	Volume display: {}
+失敗しました	Failed
+スクリーンセーバーを M3E にする	Use the M3E screensaver
+時計と写真のスライドショー	A clock and a photo slideshow
+スクリーンセーバーを設定しました	Screensaver set
+スクリーンセーバーに端末内の写真を使う	Use photos on this device
+スクリーンセーバーの写真 URL	Screensaver photo URLs
+{} 件 ・ 選択して追加	{} ・ Select to add
+写真 URL をすべて削除	Delete all photo URLs
+スクリーンセーバーを今すぐ開始	Start the screensaver now
+M3E スクリーンセーバーを表示します	Shows the M3E screensaver
+Shizuku なしではアプリ内で表示します	Without Shizuku it is shown inside the app
+写真の切り替え間隔	Time per photo
+{} 秒	{} s
+時計を表示	Show the clock
+天気を表示	Show the weather
+画面焼け防止（時計の位置を少しずつずらす）	Prevent burn-in (moves the clock a little)
+写真をシャッフル	Shuffle photos
+スクリーンセーバーが始まるまで	Until the screensaver starts
+保護者向け	For parents
+キッズの就寝時間	Kids' bedtime
+{}:00 〜 {}:00 は使えません	Not usable from {}:00 to {}:00
+未設定（キッズプロフィールから出るときに使います）	Not set (used when leaving a kids profile)
+バックアップ（アンインストールしても残ります）	Backup (kept even after uninstalling)
+自動バックアップ	Automatic backup
+設定やお気に入りを変えるたびに保存します	Saves whenever settings or favorites change
+Shizuku に保存（おすすめ）	Save to Shizuku (recommended)
+{} ・ 最終: {}	{} ・ Last: {}
+ダウンロードフォルダに保存	Save to the Downloads folder
+Download/{}/{} ・ 最終: {}	Download/{}/{} ・ Last: {}
+PIN と TMDB キーも含める	Include the PIN and TMDB key
+今すぐバックアップ	Back up now
+バックアップから復元	Restore from a backup
+見つかったバックアップを選んで読み込みます	Choose one of the backups found
+バックアップが見つかりません。ファイルから選ぶこともできます	No backup found. You can also choose a file
+バックアップが {} 件見つかりました	Found {} backups
+ファイルから復元	Restore from a file
+ダウンロードなどの backup.json を選びます	Choose backup.json from Downloads or elsewhere
+この端末にはファイル選択画面がありません。Shizuku から復元してください	This device has no file picker. Restore from Shizuku instead
+QR でバックアップ	Back up with QR
+スマホのカメラで設定を持ち出せます	Take your settings away with a phone camera
+初回ガイドをもう一度表示	Show the first-time guide again
+標準ランチャーを無効化しますか？	Disable the stock launcher?
+なし（デフォルト設定のみ）	None (only set as default)
+対象: {}\n\nGoogle TV の launcherx を無効にすると、一部の設定画面への導線が使えなくなることがあります。	Target: {}\n\nDisabling Google TV's launcherx can remove the way into some settings screens.
+問題があれば「元に戻す」、または adb で `pm enable <パッケージ>` を実行してください。	If something goes wrong, use "Undo", or run `pm enable <package>` with adb.
+地域名で検索	Search by place name
+例: 大阪	Example: Osaka
+地域を選択	Choose a place
+TMDB API キー（v3 キーまたは v4 トークン）	TMDB API key (v3 key or v4 token)
+API キー	API key
+新しい PIN（空欄で解除）	New PIN (empty to remove)
+4 桁以上	4 digits or more
+なし（アプリのアイコン）	None (the app's icon)
+長押しメニューに出す項目	Items shown in the long-press menu
+ジェスチャーの動作	Gesture action
+背景画像の URL	Background picture URL
+復元するバックアップ	Backup to restore
+バックアップから復元しますか？	Restore from this backup?
+{}: {}\n\n今の設定は上書きされます。	{}: {}\n\nYour current settings are replaced.
+復元	Restore
+写真の URL を追加	Add a photo URL
+{}:00 〜 翌 {}:00	{}:00 to {}:00 the next day
+{}（内蔵）	{} (built in)
+{} 個のアプリ ・ メニューボタンか長押しで外せます	{} apps ・ Remove with Menu or a long press
+アプリがありません	No apps
+ホームでアプリを長押しして「フォルダに追加…」を選びます	Long-press an app on the home screen and choose "Add to a folder…"
+名前を変更	Rename
+ホームに自分の列として表示	Show as its own row on the home screen
+フォルダの代わりに「{}」という列でアプリを並べます	Shows the apps in a row named "{}" instead of a folder
+この列のカードの大きさ	Card size of this row
+ホームと同じ	Same as the home screen
+この列を上へ	Move this row up
+ホームでの並び順を一つ上げます	Moves it up one place on the home screen
+フォルダを削除	Delete the folder
+中のアプリは消えません	The apps inside are not deleted
+赤ボタン	Red button
+緑ボタン	Green button
+黄ボタン	Yellow button
+青ボタン	Blue button
+数字 {}	Number {}
+{}（長押し）	{} (hold)
+お気に入り {} 番目を起動	Opens favorite number {}
+起動: 	Open: 
+色ボタン・数字ボタンに機能を割り当てます（ホーム表示中に有効）	Assigns actions to the color and number buttons (works on the home screen)
+数字ボタンでお気に入りを起動	Open favorites with number buttons
+割り当てのない数字は N 番目のお気に入りを開きます	Unassigned numbers open the favorite at that place
+割り当て	Assignments
+すべて解除	Clear all
+{} の割り当て	Assignment for {}
+起動するアプリ	App to open
+スマホのカメラで読み取り、出てきた文字をメモなどに保存してください。PIN と API キーは含みません。（{} 文字）	Scan with a phone camera and save the text in a note. The PIN and API key are not included. ({} characters)
+バックアップの QR コード	Backup QR code
+作成中…	Making it…
+設定が多すぎて QR コードにできません。ファイルのバックアップを使ってください。	There are too many settings for a QR code. Use a file backup instead.
+QR の文字から復元	Restore from QR text
+スマホのリモコンアプリなどで M3E1: で始まる文字を貼り付けます	Paste the text starting with M3E1: using a phone remote app or similar
+ファイルのバックアップ	File backup
+設定 → ランチャー → バックアップ	Settings → Launcher → Backup
+QR の文字	QR text
+読み取れませんでした。M3E1: から最後まで貼り付けてください。	Couldn't read it. Paste everything from M3E1: to the end.
+QR から復元しました	Restored from QR
+動画プレビュー	Video preview
+標準のランチャー	Stock launcher
+元のランチャーを開く	Open the original launcher
+バックアップ	Backup
+初回ガイド	First-time guide
+スマホからテレビに文字入力	Type on the TV from a phone
+スマホの通知をテレビに出す	Show phone notifications on the TV
+タッチパッド	Touchpad
+時刻で音量を変える	Change the volume at a set time
+ルーティン	Routine
+キーボード	Keyboard
+単語の登録	Your words
+ユーザー辞書	User dictionary
+行の表示・非表示	Show or hide rows
+キッズ	Kids
+利用時間	Screen time
+アプリごとの時間	Time per app
+使えるアプリ	Allowed apps
+今日の利用時間	Today's screen time
+変更履歴	Change history
+保存済みネットワーク	Saved networks
+IP アドレス	IP address
+ペアリング	Pairing
+解像度	Resolution
+フレームレート	Frame rate
+サラウンド	Surround
+システムアプリ	System apps
+権限	Permissions
+キャッシュ	Cache
+空き容量	Free space
+キャッシュを削除	Clear the cache
+日付・時刻・言語	Date, time & language
+タイムゾーン	Time zone
+24 時間表示	24-hour clock
+言語	Language
+入力方法	Input method
+ユーザー補助	Accessibility
+字幕	Captions
+高コントラスト	High contrast
+色反転	Invert colors
+色補正	Color correction
+アニメーションを減らす	Reduce animations
+開発者向け	For developers
+ワイヤレスデバッグ	Wireless debugging
+アニメーション速度	Animation speed
+アクティビティを保持しない	Don't keep activities
+バックグラウンドプロセス	Background processes
+デバイス情報	Device information
+デバイス名	Device name
+機種	Model
+Android バージョン	Android version
+メモリ	Memory
+署名	Signature
+診断	Diagnosis
+コマンドの記録	Record of commands
+設定を検索	Search settings
+例: DNS、スリープ、キーボード	Example: DNS, sleep, keyboard
+見つかりません	Not found
+別の言葉で探してください	Try another word
+行を選ぶと表示を切り替えます。上下ボタンで並べ替えます。	Select a row to show or hide it. Reorder with the up and down buttons.
+表示	Shown
+「{}」を移動	Move "{}"
+{} 番目	Number {}
+初期状態に戻す	Back to the original order
+「{}」を…	"{}"…
+上へ	Up
+下へ	Down
+使用状況の権限がないか、まだ記録がありません	No usage access, or no records yet
+合計 {}	Total {}
+ランチャー設定 → 権限をまとめて付与	Launcher settings → Grant all permissions
+アプリ別	By app
+この 1 週間（平均 {}）	The last 7 days (average {})
+接続	Connection
+状態	State
+接続済み	Connected
+権限がありません（選択して許可）	No permission (select to allow)
+起動していません	Not running
+サーバー	Server
+バージョン {} ・ {}	Version {} ・ {}
+連携機能	Linked features
+実行したコマンド（新しい順）	Commands run (newest first)
+まだありません	Nothing yet
+成功	OK
+失敗 ({})	Failed ({})
+スマホの M3E Launcher で「設定 → スマホリモコン」を開くと、このテレビが出ます。新しいスマホは、この画面を開いている間だけつなげます	Open "Settings → Phone remote" in M3E Launcher on a phone and this TV appears. New phones can connect only while this screen is open
+同じ Wi-Fi のスマホからテレビを操作できます	Control the TV from a phone on the same Wi-Fi
+スマホからの操作を受け付ける	Accept control from phones
+通信は暗号化されます。許可したスマホだけが操作できます	The connection is encrypted. Only phones you allow can control the TV
+ボタン操作には Shizuku が必要です。文字入力は M3E キーボードでも使えます	Buttons need Shizuku. Typing also works with the M3E Keyboard
+スマホの通知を画面の隅に出す	Show phone notifications in the corner
+スマホ側で選んだアプリの通知だけが出ます	Only notifications of apps chosen on the phone appear
+許可したスマホ	Allowed phones
+接続中 ・ 押すと削除	Connected ・ Press to remove
+押すと削除	Press to remove
+{} を削除しますか？	Remove {}?
+このスマホからは操作できなくなります。	This phone can no longer control the TV.
+「{}」を許可しますか？	Allow "{}"?
+スマホに同じ番号が出ているときだけ許可してください。	Allow it only if the phone shows the same number.
+同じ番号なので許可	Same number, allow
+許可しない	Don't allow
+テレビの M3E Launcher で「設定 → スマホリモコン」をオンにして、その画面を開いておいてください	On the TV, turn on "Settings → Phone remote" in M3E Launcher and keep that screen open
+登録したテレビ	Paired TVs
+見つかりました	Found
+見つかったテレビ	TVs found
+探しています…	Searching…
+押すとつなぎます	Press to connect
+登録したテレビをすべて消す	Remove all paired TVs
+もう一度つなぎ直すときに使います	Use this to pair again from the start
+番号を確認	Check the number
+テレビに同じ番号が出ていたら、テレビで「許可」を押してください。違うときは「許可しない」を選んでください。	If the TV shows the same number, press "Allow" on the TV. If not, choose "Don't allow".
+テレビの入力欄に送る文字	Text to send to the TV
+送る	Send
+1 文字消す	Delete 1 character
+画面オン	Screen on
+方向ボタンにする	Use direction buttons
+タッチパッドにする	Use the touchpad
+上	Up
+下	Down
+左	Left
+右	Right
+決定	OK
+テレビで戻る	Back on the TV
+メニュー	Menu
+音量を下げる	Volume down
+ミュート	Mute
+音量を上げる	Volume up
+巻き戻し	Rewind
+再生・一時停止	Play / pause
+早送り	Fast forward
+このスマホのテーマをテレビに送る	Send this phone's theme to the TV
+色・背景・内蔵アイコンをテレビにも使います	Uses the colors, background and built-in icons on the TV too
+選んだアプリの通知だけを送ります	Sends only notifications of the apps you choose
+別のテレビ	Another TV
+登録したテレビの一覧	List of paired TVs
+テレビに出す通知	Notifications shown on the TV
+選んだアプリの通知の文がテレビに出ます。テレビ側でも「スマホの通知を画面の隅に出す」をオンにしてください	The text of the chosen apps' notifications appears on the TV. Also turn on "Show phone notifications in the corner" on the TV
+通知の読み取りの許可が必要です	Notification access is needed
+通知の読み取りを許可する	Allow notification access
+すべらせて移動 ・ 軽く押して決定	Slide to move ・ Tap for OK
+多くの設定は Shizuku が必要です。ランチャー設定から接続してください	Many settings need Shizuku. Connect it in Launcher settings
+ランチャー	Launcher
+項目名で探して開きます	Find a setting by name
+開いてダウンロード	Open and download
+テーマ・標準ランチャー・天気・TMDB・スクリーンセーバー	Theme, stock launcher, weather, TMDB, screensaver
+同じ Wi-Fi のスマホからテレビを操作し、文字を打つ	Control the TV and type from a phone on the same Wi-Fi
+時刻やアプリをきっかけに、音量や画面を自動で変える	Change the volume or screen by itself at a time or when an app opens
+変更履歴（元に戻す）	Change history (undo)
+ここで変えたシステム設定を戻せます	Undo system settings changed here
+デバイス	Devices
+ネットワークとインターネット	Network & internet
+Bluetooth とリモコン	Bluetooth & remotes
+開発者向けオプション	Developer options
+標準の設定を開く	Open the stock settings
+メーカー独自の項目や、ここにない設定	Maker-specific items and settings not listed here
+{} 個のアプリ	{} apps
+凍結中（無効）のアプリ	Frozen (disabled) apps
+選択すると有効に戻します	Select to enable again
+{} を有効化	Enable {}
+システムアプリを表示	Show system apps
+このアプリは見つかりません（アンインストール済みの可能性があります）	This app wasn't found (it may have been uninstalled)
+{}\nバージョン {}\nインストール {} ・ 更新 {}	{}\nVersion {}\nInstalled {} ・ Updated {}
+アプリ {} ・ データ {} ・ キャッシュ {}	App {} ・ Data {} ・ Cache {}
+データを削除	Delete data
+ログイン情報や設定も消えます	Sign-ins and settings are deleted too
+データを削除しますか？	Delete the data?
+データ削除	Delete data
+オフにするとアプリを凍結します	Turning this off freezes the app
+凍結中	Frozen
+有効化	Enable
+権限を許可	Allow permission
+権限を取り消し	Remove permission
+アップデートをアンインストール / このユーザーから削除	Uninstall updates / remove for this user
+{} をアンインストールしますか？	Uninstall {}?
+使用 {} / 全体 {}\n空き {}	Used {} of {}\nFree {}
+すべてのアプリのキャッシュを削除	Clear the cache of all apps
+アプリごとの容量を見るには使用状況の権限が必要です	Usage access is needed to see the size of each app
+自動で時刻を設定	Set the time automatically
+自動でタイムゾーン	Automatic time zone
+ネットワークの時刻を使う	Uses the network time
+タイムゾーンを自動設定	Sets the time zone automatically
+システムの言語	System language
+タイムゾーンを {} にしました	Time zone set to {}
+タイムゾーン変更失敗: {}	Couldn't change the time zone: {}
+言語を変更しました	Language changed
+失敗: {}	Failed: {}
+高コントラストテキスト	High-contrast text
+アニメーション	Animations
+色補正（色覚サポート）	Color correction (color vision)
+ナレーション（TalkBack）など	Spoken feedback (TalkBack) and more
+標準のユーザー補助設定を開きます	Opens the stock accessibility settings
+USB / ADB デバッグ	USB / ADB debugging
+ウィンドウアニメ	Window animation
+トランジションアニメ	Transition animation
+アニメーター	Animator
+スリープモードにしない	Stay awake
+変更は「変更履歴」から元に戻せます	Undo changes from "Change history"
+ADB デバッグ	ADB debugging
+Shizuku の起動に使います	Used to start Shizuku
+充電中は画面をオンのまま	Keeps the screen on while charging
+バックグラウンドプロセスの上限	Background process limit
+メモリが少ない機種の軽量化	Lighter for devices with little memory
+最大 {} 個	Up to {}
+プロセス上限	Process limit
+セキュリティパッチ	Security patch
+ビルド	Build
+{} 空き / {}	{} free / {}
+稼働時間	Up time
+{} 日 {} 時間 {} 分	{} d {} h {} min
+ランチャーの署名 SHA-256	Launcher signature SHA-256
+デバイス名を変更	Change the device name
+Cast や Bluetooth で表示される名前	The name shown by Cast and Bluetooth
+操作	Actions
+システムアップデート / 法的情報	System update / legal information
+標準の画面を開きます	Opens the stock screen
+デバイス名を「{}」にしました	Device name set to "{}"
+選択すると変更前の値に戻します	Select to go back to the earlier value
+履歴はありません	No history
+M3E キーボードを使う	Use the M3E Keyboard
+漢字変換つき。テレビはリモコン、スマホはフリック入力	Japanese conversion included. Remote on TV, flick typing on phones
+M3E キーボードに切り替えました	Switched to the M3E Keyboard
+切り替えに失敗: {}（下の「システムのキーボード設定」からも有効にできます）	Couldn't switch: {} (you can also enable it from "System keyboard settings" below)
+システムのキーボード設定	System keyboard settings
+Shizuku なしで M3E キーボードを有効にする	Enables the M3E Keyboard without Shizuku
+キーボードを選ぶ	Choose a keyboard
+有効なキーボードから切り替え	Switch between enabled keyboards
+名前など、変換に出したい言葉を追加します	Add names and other words you want offered
+変換の学習を消す	Forget learned words
+選んだ漢字の記録を消します。記録は端末の外に出ません	Clears the record of chosen kanji. It never leaves this device
+変換の学習を消しました	Learned words were cleared
+有効なキーボード	Enabled keyboards
+キーボード切替	Keyboard switch
+使用率 {}%	{}% used
+読みを打つと最初の候補に出ます。この端末の中だけに保存します	Offered first when you type the reading. Kept only on this device
+単語を追加	Add a word
+登録した単語	Your words
+ ・ 押すと削除	 ・ Press to delete
+単語	Word
+変換後の文字（例: 音無）	The text to insert (example: 音無)
+「{}」の読み	Reading of "{}"
+ひらがなで（例: おとなし）	In hiragana (example: おとなし)
+登録できませんでした。読みはひらがな 20 文字までです	Couldn't add it. The reading must be hiragana, up to 20 characters
+この単語を削除しますか？	Delete this word?
+絵文字	Emoji
+コピー履歴	Copied text
+片手用に寄せる	One-handed layout
+コピーしたものはありません。コピーから 1 時間だけここに残り、保存はしません	Nothing copied yet. Copied text stays here for one hour and is never saved
+自動（端末の言語）	Auto (device language)
+表示の言語	App language
+コピー履歴を使う	Keep copied text
+コピーした文字をキーボードに 1 時間だけ残します。パスワードは残しません	Keeps copied text in the keyboard for one hour. Passwords are never kept
+分	Minutes
+ランチャーの表示	Launcher display
+再生中カード	Now playing card
+曲や動画を、ホームから止める・送る・戻すができます。スマホのリモコンにも出ます	Pause, skip and go back from the home screen. It also appears on the phone remote
+スマホからテレビへ	Phone to TV
+共有メニューからリンクや写真をテレビに出せます。通知の表示とタッチパッドも追加しました	Send links and photos from the share menu. Notifications and a touchpad were added too
+時刻・アプリ・HDMI をきっかけに、音量や画面を自動で変えられます	Change the volume or screen at a time, when an app opens or when HDMI is connected
+放送中と次の番組が時間順に並びます。始まる前に知らせることもできます	What is on now and next, in order of time, with reminders
+アプリのロック、配置の保存、カテゴリ別の一覧を追加しました	Locked apps, saved layouts and an app list by category
+絵文字、コピー履歴、単語の登録、片手用の配置を追加しました	Emoji, copied text, your own words and a one-handed layout
+英語表示と読み上げ	English and TalkBack
+設定から表示を英語にできます。読み上げでも使いやすくしました	The app can be shown in English, and works better with spoken feedback

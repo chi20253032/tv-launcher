@@ -9,6 +9,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Security
@@ -53,6 +54,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
     val scope = rememberCoroutineScope()
     var selected by remember(homes, homesEnabled) { mutableStateOf(homes.filter { it.known && homesEnabled[it.packageName] == true }.map { it.packageName }.toSet()) }
     var confirm by remember { mutableStateOf(false) }
+    var pickLanguage by remember { mutableStateOf(false) }
     var themeDialog by remember { mutableStateOf(false) }
     var cityQuery by remember { mutableStateOf(false) }
     var cities by remember { mutableStateOf<List<City>?>(null) }
@@ -156,14 +158,14 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
             val groups = remember(crashes) { com.example.m3etvlauncher.core.CrashLog.grouped(ctx) }
             SettingRow("エラーの記録", if (crashes.isEmpty()) "記録はありません" else "${groups.size} 種類・${crashes.size} 件（端末の中だけに保存）") { if (crashes.isNotEmpty()) show = true }
             if (show) com.example.m3etvlauncher.ui.components.M3EDialog(onDismissRequest = { show = false },
-                title = { androidx.compose.material3.Text("エラーの記録") },
-                text = { androidx.compose.foundation.lazy.LazyColumn { items(groups.size) { i -> androidx.compose.material3.Text("【${groups[i].count} 回】\n" + groups[i].latest.readText().take(1500), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 12.dp)) } } },
+                title = { com.example.m3etvlauncher.ui.components.Text("エラーの記録") },
+                text = { androidx.compose.foundation.lazy.LazyColumn { items(groups.size) { i -> com.example.m3etvlauncher.ui.components.Text("【${groups[i].count} 回】\n" + groups[i].latest.readText().take(1500), style = androidx.compose.material3.MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 12.dp)) } } },
                 confirmButton = { androidx.compose.material3.TextButton(onClick = {
                     val text = com.example.m3etvlauncher.core.CrashLog.report(ctx)
                     ctx.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("エラーの記録", text))
                     runCatching { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text), "エラーの記録を共有").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                }) { androidx.compose.material3.Text("コピー・共有") } },
-                dismissButton = { androidx.compose.material3.TextButton(onClick = { com.example.m3etvlauncher.core.CrashLog.clear(ctx); crashes = emptyList(); show = false }) { androidx.compose.material3.Text("消す") } })
+                }) { com.example.m3etvlauncher.ui.components.Text("コピー・共有") } },
+                dismissButton = { androidx.compose.material3.TextButton(onClick = { com.example.m3etvlauncher.core.CrashLog.clear(ctx); crashes = emptyList(); show = false }) { com.example.m3etvlauncher.ui.components.Text("消す") } })
         }
         header("標準ランチャーの置き換え")
         homes.forEach { h ->
@@ -181,6 +183,8 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         item { SettingRow("元に戻す", "無効化したランチャーを有効に戻します", Icons.Rounded.Restore, enabled = ready && !busy, trailing = null) { vm.restore() } }
 
         header("見た目")
+        item { SettingRow("表示の言語", prefs.language.label) { pickLanguage = true } }
+        item { SettingRow("表示の言語", prefs.language.label, Icons.Rounded.Language) { pickLanguage = true } }
         item { SettingRow("テーマ", prefs.themeSeed.label, Icons.Rounded.Palette) { themeDialog = true } }
         if (prefs.themeSeed == ThemeSeed.Custom) item { SettingRow("好きな色", com.example.m3etvlauncher.ui.components.PRESET_COLORS.firstOrNull { it.second == prefs.customSeed }?.first ?: "カスタム") { customColorDialog = true } }
         if (prefs.themeSeed == ThemeSeed.Banner) item { SettingRow("アプリの色を使う範囲", prefs.tintScope.label) { tintDialog = true } }
@@ -320,6 +324,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
     if (uiModeDialog) ChoiceDialog("画面の種類", com.example.m3etvlauncher.data.UiMode.entries, prefs.uiMode, { it.label }, { m -> vm.updatePrefs { it.copy(uiMode = m) }; vm.home() }, { uiModeDialog = false })
     if (modeDialog) ChoiceDialog("明るさ", com.example.m3etvlauncher.data.ThemeMode.entries, prefs.themeMode, { it.label }, { m -> vm.updatePrefs { it.copy(themeMode = m) } }, { modeDialog = false })
     if (cardDialog) ChoiceDialog("カードの大きさ", com.example.m3etvlauncher.data.CardSize.entries, prefs.cardSize, { it.label }, { c -> vm.updatePrefs { it.copy(cardSize = c) } }, { cardDialog = false })
+    if (pickLanguage) ChoiceDialog("表示の言語", com.example.m3etvlauncher.core.AppLanguage.entries, prefs.language, { it.label }, { l -> vm.updatePrefs { it.copy(language = l) } }, { pickLanguage = false })
     if (themeDialog) ChoiceDialog("テーマ", ThemeSeed.entries, prefs.themeSeed, { it.label }, { s -> vm.updatePrefs { it.copy(themeSeed = s) }; if (s == ThemeSeed.Custom) customColorDialog = true }, { themeDialog = false })
     if (cityQuery) TextInputDialog("地域名で検索", label = "例: 大阪", onConfirm = { q ->
         scope.launch { cities = runCatching { App.instance.weather.searchCity(q) }.getOrDefault(emptyList()) }
@@ -346,7 +351,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
             { pk -> vm.updatePrefs { it.copy(iconPack = pk.first) } }, { iconPackDialog = false })
     }
     if (menuItemsDialog) com.example.m3etvlauncher.ui.components.M3EDialog(onDismissRequest = { menuItemsDialog = false },
-        title = { androidx.compose.material3.Text("長押しメニューに出す項目") },
+        title = { com.example.m3etvlauncher.ui.components.Text("長押しメニューに出す項目") },
         text = {
             androidx.compose.foundation.lazy.LazyColumn {
                 items(com.example.m3etvlauncher.ui.home.MENU_ITEMS.size) { i ->
@@ -355,7 +360,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
                 }
             }
         },
-        confirmButton = { androidx.compose.material3.TextButton(onClick = { menuItemsDialog = false }) { androidx.compose.material3.Text("閉じる") } })
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { menuItemsDialog = false }) { com.example.m3etvlauncher.ui.components.Text("閉じる") } })
     gestureDialog?.let { k ->
         ChoiceDialog("ジェスチャーの動作", com.example.m3etvlauncher.data.KeyAction.entries.filter { it != com.example.m3etvlauncher.data.KeyAction.App },
             prefs.gesture(k).action, { it.label },

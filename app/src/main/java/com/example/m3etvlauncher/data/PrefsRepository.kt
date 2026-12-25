@@ -260,6 +260,7 @@ data class Prefs(
     val phoneWidgets: List<PhoneWidget> = emptyList(),
     val phoneNowPlaying: Boolean = true,
     val drawerByKind: Boolean = false,
+    val language: com.example.m3etvlauncher.core.AppLanguage = com.example.m3etvlauncher.core.AppLanguage.Auto,
     /** Phone home layouts saved to switch between. */
     val phoneLayouts: List<PhoneLayout> = emptyList(),
     val iconPack: String = "",

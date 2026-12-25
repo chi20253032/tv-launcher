@@ -373,6 +373,11 @@ fun KeyboardScreen(vm: LauncherViewModel) {
                 .onFailure { imm.showInputMethodPicker() }
         } }
         item { SettingRow("キーボードを選ぶ", "有効なキーボードから切り替え", Icons.Rounded.Keyboard) { imm.showInputMethodPicker() } }
+        item {
+            val sp = ctx.getSharedPreferences("ime", android.content.Context.MODE_PRIVATE)
+            var on by remember { mutableStateOf(sp.getBoolean("clips", true)) }
+            SwitchRow("コピー履歴を使う", "コピーした文字をキーボードに 1 時間だけ残します。パスワードは残しません", on) { on = it; sp.edit().putBoolean("clips", it).apply() }
+        }
         item { SettingRow("単語の登録", "名前など、変換に出したい言葉を追加します", Icons.Rounded.Keyboard) { vm.go(com.example.m3etvlauncher.core.Route.UserWords) } }
         item { SettingRow("変換の学習を消す", "選んだ漢字の記録を消します。記録は端末の外に出ません", Icons.Rounded.Keyboard, trailing = null) {
             vm.runShell { com.example.m3etvlauncher.core.ImeDictionary.forget(ctx); "変換の学習を消しました" }
@@ -381,7 +386,7 @@ fun KeyboardScreen(vm: LauncherViewModel) {
         enabled.forEach { im ->
             item(key = im.id) {
                 SettingRow(im.loadLabel(ctx.packageManager).toString(), im.id,
-                    trailing = if (im.id == current.value.value) ({ androidx.compose.material3.Icon(Icons.Rounded.CheckCircle, null) }) else null) {
+                    trailing = if (im.id == current.value.value) ({ com.example.m3etvlauncher.ui.components.Icon(Icons.Rounded.CheckCircle, null) }) else null) {
                     // Choosing another keyboard also stops "keep our keyboard" from switching back.
                     ctx.getSharedPreferences("keep", android.content.Context.MODE_PRIVATE).edit().putBoolean("keyboard", im.packageName == ctx.packageName).apply()
                     vm.shell("ime set ${im.id}", "キーボード切替"); current.value.value = im.id
@@ -398,7 +403,7 @@ private fun UsageMeter(fraction: Float) {
     androidx.compose.material3.Surface(shape = androidx.compose.material3.MaterialTheme.shapes.extraLarge,
         color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
         androidx.compose.foundation.layout.Column(Modifier.padding(24.dp)) {
-            androidx.compose.material3.Text("使用率 ${(fraction * 100).toInt()}%", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+            com.example.m3etvlauncher.ui.components.Text("使用率 ${(fraction * 100).toInt()}%", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
             androidx.compose.material3.LinearWavyProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(12.dp))
         }
     }

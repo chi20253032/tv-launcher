@@ -23,11 +23,11 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
+import com.example.m3etvlauncher.ui.components.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.example.m3etvlauncher.ui.components.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -60,10 +60,10 @@ fun NowPlayingCard(t: NowPlaying.Track, modifier: Modifier = Modifier, onOpen: (
     }
     Surface(shape = RoundedCornerShape(28.dp), color = c.surfaceContainerHigh, contentColor = c.onSurface, modifier = modifier.testTag("now_playing").onFocusEnter(onFocused)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Art(t.art, Modifier.then(if (onOpen != null) Modifier.clip(RoundedCornerShape(18.dp)).clickable(onClickLabel = "開く", onClick = onOpen) else Modifier))
+            Art(t.art, Modifier.then(if (onOpen != null) Modifier.clip(RoundedCornerShape(18.dp)).clickable(onClickLabel = com.example.m3etvlauncher.core.tr("開く"), onClick = onOpen) else Modifier))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(t.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (t.artist.isNotBlank()) Text(t.artist, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                androidx.compose.material3.Text(t.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (t.artist.isNotBlank()) androidx.compose.material3.Text(t.artist, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (t.duration > 0) LinearWavyProgressIndicator(progress = { progress }, amplitude = { if (t.playing && !calm) 1f else 0f }, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (t.canPrev) Btn(Icons.Rounded.SkipPrevious, "前へ") { onCommand(NowPlaying.Command.Previous) }

@@ -9,7 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Restore
-import androidx.compose.material3.Icon
+import com.example.m3etvlauncher.ui.components.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -100,13 +100,13 @@ private fun WeekChart() {
     val w = week ?: return
     val max = (w.maxOfOrNull { it.second } ?: 0L).coerceAtLeast(1L)
     androidx.compose.foundation.layout.Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-        androidx.compose.material3.Text("この 1 週間（平均 ${Usage.format(w.sumOf { it.second } / w.size)}）", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+        com.example.m3etvlauncher.ui.components.Text("この 1 週間（平均 ${Usage.format(w.sumOf { it.second } / w.size)}）", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
         androidx.compose.foundation.layout.Row(Modifier.padding(top = 12.dp).height(140.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
             w.forEachIndexed { i, (label, min) ->
                 androidx.compose.foundation.layout.Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                     androidx.compose.foundation.layout.Box(Modifier.size(width = 36.dp, height = (100f * min / max).coerceAtLeast(4f).dp)
                         .background(if (i == w.lastIndex) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.secondaryContainer, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)))
-                    androidx.compose.material3.Text(label, style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
+                    com.example.m3etvlauncher.ui.components.Text(label, style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
                 }
             }
         }

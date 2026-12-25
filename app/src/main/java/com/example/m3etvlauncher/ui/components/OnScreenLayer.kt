@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.example.m3etvlauncher.ui.components.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,8 +52,8 @@ fun NoteBubble(modifier: Modifier = Modifier) {
             modifier = Modifier.padding(24.dp).widthIn(max = 380.dp).testTag("note")) {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
                 Text(n.app, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                if (n.title.isNotBlank()) Text(n.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (n.text.isNotBlank()) Text(n.text, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                if (n.title.isNotBlank()) androidx.compose.material3.Text(n.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (n.text.isNotBlank()) androidx.compose.material3.Text(n.text, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -67,8 +67,8 @@ fun SentPicture() {
     val focus = remember { FocusRequester() }
     fun close() { OnScreen.picture.value = null }
     BackHandler { close() }
-    Box(Modifier.fillMaxSize().background(Color.Black).focusRequester(focus).clickable(onClickLabel = "閉じる") { close() }.focusable().testTag("sent_picture"), contentAlignment = Alignment.Center) {
-        Image(b.asImageBitmap(), "スマホから届いた写真", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+    Box(Modifier.fillMaxSize().background(Color.Black).focusRequester(focus).clickable(onClickLabel = com.example.m3etvlauncher.core.tr("閉じる")) { close() }.focusable().testTag("sent_picture"), contentAlignment = Alignment.Center) {
+        Image(b.asImageBitmap(), com.example.m3etvlauncher.core.tr("スマホから届いた写真"), Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
     }
     LaunchedEffect(Unit) { focus.requestWhenReady() }
 }

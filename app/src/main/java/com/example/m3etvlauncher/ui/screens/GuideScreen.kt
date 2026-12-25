@@ -27,11 +27,11 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
+import com.example.m3etvlauncher.ui.components.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.example.m3etvlauncher.ui.components.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -143,7 +143,7 @@ internal fun GuideGrid(channels: List<GuideChannel>?, from: Long, to: Long, remi
         M3EDialog(onDismissRequest = { chosen = null }, title = { Text(p.title.ifBlank { "番組名なし" }) },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${ch.name}  ${clock.format(Date(p.start))} - ${clock.format(Date(p.end))}", color = c.primary)
-                if (p.text.isNotBlank()) Text(p.text, maxLines = 8, overflow = TextOverflow.Ellipsis)
+                if (p.text.isNotBlank()) androidx.compose.material3.Text(p.text, maxLines = 8, overflow = TextOverflow.Ellipsis)
             } },
             confirmButton = { TextButton(onClick = { chosen = null; onWatch(ch) }) { Text("このチャンネルを見る") } },
             dismissButton = { if (future) TextButton(onClick = { chosen = null; onRemind(ch, p) }) { Text(if (set) "お知らせをやめる" else "始まる前に知らせる") } else TextButton(onClick = { chosen = null }) { Text("閉じる") } })

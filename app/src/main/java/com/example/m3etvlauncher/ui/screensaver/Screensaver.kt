@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.example.m3etvlauncher.ui.components.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -91,7 +91,7 @@ fun ScreensaverContent() {
                 style = MaterialTheme.typography.displayLarge)
             val w = weather
             Text(
-                SimpleDateFormat("M月d日 (E)", Locale.JAPAN).format(now) + (if (w != null) "   ${w.emoji} ${w.tempC.toInt()}° ${prefs.weatherCity}" else ""),
+                SimpleDateFormat(com.example.m3etvlauncher.core.tr("M月d日 (E)"), com.example.m3etvlauncher.core.Lang.locale).format(now) + (if (w != null) "   ${w.emoji} ${w.tempC.toInt()}° ${prefs.weatherCity}" else ""),
                 color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.headlineSmall,
             )
         }

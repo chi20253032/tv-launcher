@@ -228,4 +228,19 @@ class PhoneTest {
         assertTrue("no apps in landscape", rule.onAllNodes(appIcon).fetchSemanticsNodes().isNotEmpty())
         rule.onNodeWithContentDescription("設定").assertExists()
     }
+
+    /** A locked app is in no list; only the locked chip tells that there is one. */
+    @Test fun lockedAppsLeaveEveryList() {
+        val app = vm.ui.value.all.first { it.packageName != ctx.packageName }
+        rule.runOnUiThread { vm.setLocked(app.packageName, true) }; settle()
+        assertTrue(vm.ui.value.all.none { it.packageName == app.packageName })
+        assertEquals(listOf(app.packageName), vm.ui.value.lockedApps.map { it.packageName })
+        rule.onNodeWithTag("phone_home").performTouchInput { swipeUp() }; settle(1500)
+        rule.onNodeWithTag("locked_space").assertExists()
+        rule.onNodeWithTag("by_kind").performClick(); settle()
+        assertTrue(vm.ui.value.prefs.drawerByKind)
+        screen("phone_drawer_kinds")
+        rule.runOnUiThread { vm.setLocked(app.packageName, false); vm.updatePrefs { it.copy(drawerByKind = false) } }; settle()
+        assertTrue(vm.ui.value.all.any { it.packageName == app.packageName })
+    }
 }

@@ -302,8 +302,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    fun toast(t: String) = android.widget.Toast.makeText(getApplication(), t, android.widget.Toast.LENGTH_LONG).show()
-    fun setLocked(pkg: String, on: Boolean) = editProfile { it.copy(locked = if (on) it.locked + pkg else it.locked - pkg) }
+    fun toast(t: String) = android.widget.Toast.makeText(getApplication(), com.example.m3etvlauncher.core.tr(t), android.widget.Toast.LENGTH_LONG).show()
+    fun setLocked(pkg: String, on: Boolean) = editProfile { it.copy(locked = if (on) it.locked + pkg else it.locked - pkg) }.also { viewModelScope.launch { kotlinx.coroutines.delay(500); refreshRecents() } }
     fun toggleHidden(pkg: String) = viewModelScope.launch { prefsRepo.toggleHidden(pkg) }
     fun updatePrefs(t: (Prefs) -> Prefs) = viewModelScope.launch { prefsRepo.update(t) }
 

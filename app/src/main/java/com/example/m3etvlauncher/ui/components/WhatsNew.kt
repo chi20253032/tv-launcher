@@ -11,7 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.example.m3etvlauncher.ui.components.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -25,15 +25,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.m3etvlauncher.LauncherViewModel
-import com.example.m3etvlauncher.data.ThemeSeed
 
-private const val EDITION = "6.0"
+private const val EDITION = "7.0"
 private val NEWS = listOf(
-    "漢字変換" to "M3E キーボードで漢字に変換できます。スマホではフリック入力も使えます",
-    "スマホのホーム" to "ウィジェットを好きな場所と大きさで置けます。横画面にも対応しました",
-    "テレビのホーム" to "選んだ作品やアプリが上に大きく出ます。時間帯に合うアプリの行も増えました",
-    "スマホリモコン" to "同じ Wi-Fi のスマホからテレビを操作し、文字を打てます（設定からオン）",
-    "記念のテーマとアイコン" to "オーロラの色と、バースト・ハート・ゴーストの形を追加しました",
+    "再生中カード" to "曲や動画を、ホームから止める・送る・戻すができます。スマホのリモコンにも出ます",
+    "スマホからテレビへ" to "共有メニューからリンクや写真をテレビに出せます。通知の表示とタッチパッドも追加しました",
+    "自動化" to "時刻・アプリ・HDMI をきっかけに、音量や画面を自動で変えられます",
+    "番組表" to "放送中と次の番組が時間順に並びます。始まる前に知らせることもできます",
+    "スマホのホーム" to "アプリのロック、配置の保存、カテゴリ別の一覧を追加しました",
+    "キーボード" to "絵文字、コピー履歴、単語の登録、片手用の配置を追加しました",
+    "英語表示と読み上げ" to "設定から表示を英語にできます。読み上げでも使いやすくしました",
 )
 
 /** Shown once after updating to a big release; new installs skip it. */
@@ -60,6 +61,5 @@ fun WhatsNew(vm: LauncherViewModel, setUp: Boolean) {
             } } }
         } },
         confirmButton = { TextButton(onClick = { close() }) { Text("はじめる") } },
-        dismissButton = { TextButton(onClick = { vm.updatePrefs { it.copy(themeSeed = ThemeSeed.Aurora) }; close() }) { Text("記念テーマにする") } },
     )
 }

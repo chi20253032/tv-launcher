@@ -208,10 +208,10 @@ class MainActivity : ComponentActivity() {
                 hdmi?.takeIf { ui.prefs.hdmiPrompt }?.let { h ->
                     val close = { com.example.m3etvlauncher.core.HdmiWatcher.prompt.value = null }
                     com.example.m3etvlauncher.ui.components.M3EDialog(onDismissRequest = close,
-                        title = { androidx.compose.material3.Text("${ui.prefs.inputNames[h.id] ?: h.label} がつながりました") },
-                        text = { androidx.compose.material3.Text("この入力に切り替えますか？") },
-                        confirmButton = { androidx.compose.material3.TextButton(onClick = { close(); vm.go(Route.LiveTv(h.id, true)) }) { androidx.compose.material3.Text("切り替える") } },
-                        dismissButton = { androidx.compose.material3.TextButton(onClick = close) { androidx.compose.material3.Text("今はしない") } })
+                        title = { com.example.m3etvlauncher.ui.components.Text("${ui.prefs.inputNames[h.id] ?: h.label} がつながりました") },
+                        text = { com.example.m3etvlauncher.ui.components.Text("この入力に切り替えますか？") },
+                        confirmButton = { androidx.compose.material3.TextButton(onClick = { close(); vm.go(Route.LiveTv(h.id, true)) }) { com.example.m3etvlauncher.ui.components.Text("切り替える") } },
+                        dismissButton = { androidx.compose.material3.TextButton(onClick = close) { com.example.m3etvlauncher.ui.components.Text("今はしない") } })
                 }
                 // Android's Navigation 3 shows the back stack; the stack itself stays in the ViewModel.
                 // M3E shared axis: forward slides in from the right with an expressive spring, back the other way.

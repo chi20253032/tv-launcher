@@ -57,11 +57,11 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
+import com.example.m3etvlauncher.ui.components.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.example.m3etvlauncher.ui.components.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -498,7 +498,7 @@ private fun TopBar(vm: LauncherViewModel, onVoice: () -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val notifs by NotificationService.items.collectAsStateWithLifecycle()
     val time = remember(now) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(now) }
-    val date = remember(now) { SimpleDateFormat("M月d日 (E)", Locale.JAPAN).format(now) }
+    val date = remember(now) { SimpleDateFormat(com.example.m3etvlauncher.core.tr("M月d日 (E)"), com.example.m3etvlauncher.core.Lang.locale).format(now) }
     val kids = ui.prefs.profile.kids
     // Many TVs report a smaller width in dp than the 960dp emulator (e.g. 1080p at 480dpi = 640dp).
     // Size the buttons from the real width so every one of them, Settings and Power included, fits.

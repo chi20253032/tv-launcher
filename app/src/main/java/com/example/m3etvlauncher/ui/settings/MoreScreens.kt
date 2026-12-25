@@ -13,7 +13,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.QrCode
 import androidx.compose.material.icons.rounded.Restore
-import androidx.compose.material3.Text
+import com.example.m3etvlauncher.ui.components.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -202,7 +202,7 @@ fun forDevice(phone: Boolean, e: Triple<String, String, com.example.m3etvlaunche
 fun searchSettings(q: String, phone: Boolean = false): List<Triple<String, String, com.example.m3etvlauncher.core.Route>> {
     val t = q.trim().lowercase()
     if (t.isEmpty()) return emptyList()
-    return SETTINGS_INDEX.filter { forDevice(phone, it) && (t in it.first.lowercase() || t in it.second.lowercase()) }
+    return SETTINGS_INDEX.filter { forDevice(phone, it) && (t in it.first.lowercase() || t in it.second.lowercase() || t in com.example.m3etvlauncher.core.tr(it.first).lowercase()) }
         .sortedBy { if (it.first.lowercase().startsWith(t)) 0 else 1 }
 }
 

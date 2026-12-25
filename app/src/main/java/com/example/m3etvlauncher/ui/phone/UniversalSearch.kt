@@ -24,9 +24,9 @@ import androidx.compose.material.icons.rounded.Calculate
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.Icon
+import com.example.m3etvlauncher.ui.components.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.example.m3etvlauncher.ui.components.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -102,7 +102,7 @@ fun UniversalResults(vm: LauncherViewModel, query: String) {
         } }
         calc?.let { r -> ResultRow(Icons.Rounded.Calculate, "= $r", q, Modifier.testTag("calc_result")) {
             (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager)?.setPrimaryClip(android.content.ClipData.newPlainText("calc", r))
-            android.widget.Toast.makeText(ctx, "$r をコピーしました", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(ctx, com.example.m3etvlauncher.core.tr("$r をコピーしました"), android.widget.Toast.LENGTH_SHORT).show()
         } }
         settings.forEach { (name, where, route) -> ResultRow(Icons.Rounded.Settings, name, where) { vm.go(route) } }
         contacts.forEach { c -> ResultRow(Icons.Rounded.Person, c.name, "連絡先") {
@@ -110,7 +110,7 @@ fun UniversalResults(vm: LauncherViewModel, query: String) {
         } }
         files.forEach { f -> ResultRow(Icons.Rounded.Language, f.name, "ファイル・" + f.folder.ifBlank { "端末" }, Modifier.testTag("file_result")) {
             runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(f.uri, f.mime).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
-                .onFailure { android.widget.Toast.makeText(ctx, "開けるアプリがありません", android.widget.Toast.LENGTH_SHORT).show() }
+                .onFailure { android.widget.Toast.makeText(ctx, com.example.m3etvlauncher.core.tr("開けるアプリがありません"), android.widget.Toast.LENGTH_SHORT).show() }
         } }
         // Titles on the watchlist, then the title search.
         val ui by vm.ui.collectAsStateWithLifecycle()

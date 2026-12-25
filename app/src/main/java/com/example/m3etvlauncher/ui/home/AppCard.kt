@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.example.m3etvlauncher.ui.components.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -164,7 +164,7 @@ fun FolderCard(name: String, apps: List<AppEntry>, modifier: Modifier = Modifier
                 .background(lerp(colors.surfaceContainerHigh, colors.secondaryContainer, p))
                 .border((4 * p).dp, colors.primary.copy(alpha = p), shape)
                 .combinedClickable(interactionSource = source, indication = null, onClick = onClick)
-                .semantics { contentDescription = "フォルダ $name" }
+                .semantics { contentDescription = com.example.m3etvlauncher.core.tr("フォルダ $name") }
                 .testTag("folder_$name"),
             contentAlignment = Alignment.Center,
         ) {

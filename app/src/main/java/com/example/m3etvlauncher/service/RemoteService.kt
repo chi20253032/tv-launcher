@@ -21,7 +21,7 @@ class RemoteService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val ch = "remote"
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(ch, "スマホリモコン", NotificationManager.IMPORTANCE_MIN))
-        val n = Notification.Builder(this, ch).setSmallIcon(R.drawable.ic_launcher_foreground).setContentTitle("スマホリモコン").setContentText("スマホからの操作を受け付けています").setOngoing(true).build()
+        val n = Notification.Builder(this, ch).setSmallIcon(R.drawable.ic_launcher_foreground).setContentTitle(com.example.m3etvlauncher.core.tr("スマホリモコン")).setContentText(com.example.m3etvlauncher.core.tr("スマホからの操作を受け付けています")).setOngoing(true).build()
         runCatching {
             if (Build.VERSION.SDK_INT >= 29) startForeground(41, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE) else startForeground(41, n)
         }.onFailure { stopSelf(); return START_NOT_STICKY }

@@ -258,7 +258,7 @@ private fun FlickKey(f: Flick, modifier: Modifier, onText: (String) -> Unit) {
 @Composable
 private fun ToolBar(onAction: (KbAction) -> Unit) = Row(Modifier.fillMaxWidth().height(44.dp).testTag("tools"), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
     listOf(Triple("😀", "絵文字", KbAction.Mode(KbMode.Emoji)), Triple("📋", "コピー履歴", KbAction.Mode(KbMode.Clip)), Triple("⇆", "片手用に寄せる", KbAction.Side)).forEach { (t, d, a) ->
-        Box(Modifier.height(38.dp).clip(RoundedCornerShape(12.dp)).clickable { onAction(a) }.semantics { contentDescription = d }.testTag("tool_$t").padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.height(38.dp).clip(RoundedCornerShape(12.dp)).clickable { onAction(a) }.semantics { contentDescription = com.example.m3etvlauncher.core.tr(d) }.testTag("tool_$t").padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
             Text(t, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
         }
     }
@@ -283,7 +283,7 @@ private fun EmojiPad(onAction: (KbAction) -> Unit) {
 @Composable
 private fun ClipPad(clips: List<String>, onAction: (KbAction) -> Unit) {
     androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().height(160.dp).testTag("clips"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (clips.isEmpty()) item { Text("コピーしたものはありません。コピーから 1 時間だけここに残り、保存はしません", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (clips.isEmpty()) item { Text(com.example.m3etvlauncher.core.tr("コピーしたものはありません。コピーから 1 時間だけここに残り、保存はしません"), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(clips.size) { i ->
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest).clickable { onAction(KbAction.Text(clips[i])) }.padding(12.dp)) {
                 Text(clips[i], maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)

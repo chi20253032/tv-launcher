@@ -42,7 +42,7 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import com.example.m3etvlauncher.ui.components.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -109,7 +109,7 @@ fun NotificationsScreen(vm: LauncherViewModel) {
                         n.title.ifBlank { app?.label ?: n.packageName },
                         "${n.text}\n${app?.label ?: n.packageName} ・ ${DateUtils.getRelativeTimeSpanString(n.time)}",
                         Icons.Rounded.Notifications,
-                        trailing = if (n.clearable) ({ androidx.compose.material3.Icon(Icons.Rounded.Delete, "消去") }) else null,
+                        trailing = if (n.clearable) ({ com.example.m3etvlauncher.ui.components.Icon(Icons.Rounded.Delete, "消去") }) else null,
                     ) {
                         runCatching { n.contentIntent?.send() }
                         if (n.clearable) NotificationService.dismiss(n.key)

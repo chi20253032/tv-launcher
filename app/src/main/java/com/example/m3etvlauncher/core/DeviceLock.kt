@@ -18,14 +18,14 @@ object DeviceLock {
     fun ask(a: Activity, title: String, onResult: (Boolean) -> Unit) {
         if (!available(a)) return onResult(false)
         if (Build.VERSION.SDK_INT >= 30) {
-            BiometricPrompt.Builder(a).setTitle(title)
+            BiometricPrompt.Builder(a).setTitle(tr(title))
                 .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL).build()
                 .authenticate(CancellationSignal(), a.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult?) = onResult(true)
                     override fun onAuthenticationError(code: Int, msg: CharSequence?) = onResult(false)
                 })
         } else {
-            @Suppress("DEPRECATION") val i = a.getSystemService(KeyguardManager::class.java).createConfirmDeviceCredentialIntent(title, null)
+            @Suppress("DEPRECATION") val i = a.getSystemService(KeyguardManager::class.java).createConfirmDeviceCredentialIntent(tr(title), null)
             val f = confirmCredential
             if (i == null || f == null) onResult(false) else f(i, onResult)
         }

@@ -32,7 +32,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.Icon
+import com.example.m3etvlauncher.ui.components.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +40,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import com.example.m3etvlauncher.ui.components.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,6 +52,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.FocusRequester
@@ -121,7 +128,7 @@ fun SettingsPage(
 fun LazyListScope.header(text: String) = item(key = "h_$text") {
     Text(
         text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp),
+        modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp).semantics { heading() },
     )
 }
 
@@ -134,6 +141,8 @@ fun SettingRow(
     enabled: Boolean = true,
     trailing: (@Composable () -> Unit)? = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
     onLongClick: (() -> Unit)? = null,
+    /** For switches: read out as on or off. */
+    checked: Boolean? = null,
     onClick: () -> Unit,
 ) {
     var longFired by remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -151,7 +160,7 @@ fun SettingRow(
         shape = rowShape,
         color = bg,
         contentColor = fg,
-        modifier = Modifier.fillMaxWidth().focusScale(p, 1.02f, rowShape).let { m ->
+        modifier = Modifier.fillMaxWidth().then(if (checked == null) Modifier else Modifier.semantics { role = Role.Switch; toggleableState = ToggleableState(checked) }).focusScale(p, 1.02f, rowShape).let { m ->
             if (onLongClick == null) m else m.onPreviewKeyEvent { e ->
                 val code = e.nativeKeyEvent.keyCode
                 val center = code == android.view.KeyEvent.KEYCODE_DPAD_CENTER || code == android.view.KeyEvent.KEYCODE_ENTER
@@ -181,7 +190,7 @@ fun SettingRow(
 
 @Composable
 fun SwitchRow(title: String, summary: String? = null, checked: Boolean, icon: ImageVector? = null, enabled: Boolean = true, onChange: (Boolean) -> Unit) =
-    SettingRow(title, summary, icon, enabled, trailing = { Switch(checked = checked, onCheckedChange = null) }) { onChange(!checked) }
+    SettingRow(title, summary, icon, enabled, trailing = { Switch(checked = checked, onCheckedChange = null) }, checked = checked) { onChange(!checked) }
 
 /** Slider row adjustable with D-pad left/right once focused. */
 @Composable
@@ -195,7 +204,7 @@ fun SliderRow(title: String, value: Float, range: ClosedFloatingPointRange<Float
                 Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 Text(format(v), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             }
-            Slider(value = v, onValueChange = { v = it }, onValueChangeFinished = { onChange(v) }, valueRange = range, steps = steps)
+            Slider(value = v, onValueChange = { v = it }, onValueChangeFinished = { onChange(v) }, valueRange = range, steps = steps, modifier = Modifier.semantics { contentDescription = com.example.m3etvlauncher.core.tr(title) })
         }
     }
 }

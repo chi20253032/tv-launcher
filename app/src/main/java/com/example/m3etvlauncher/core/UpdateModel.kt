@@ -31,8 +31,8 @@ class UpdateModel(private val app: Application, private val scope: CoroutineScop
             android.app.PendingIntent.FLAG_IMMUTABLE)
         nm.notify(4100, android.app.Notification.Builder(app, "updates")
             .setSmallIcon(android.R.drawable.stat_sys_download_done)
-            .setContentTitle("新しいバージョン ${r.version}")
-            .setContentText("タップしてダウンロードページを開く")
+            .setContentTitle(tr("新しいバージョン ${r.version}"))
+            .setContentText(tr("タップしてダウンロードページを開く"))
             .setContentIntent(pi).setAutoCancel(true).build())
     }
 

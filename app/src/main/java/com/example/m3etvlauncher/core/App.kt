@@ -33,6 +33,7 @@ class App : Application() {
         ShizukuManager.init()
         startAutoBackup()
         CrashLog.install(this)
+        Lang.start(this)
         Automation.start(this)
         scope.launch { FullCompile.onStart(this@App) { prefs.current().fullCompile } }
     }

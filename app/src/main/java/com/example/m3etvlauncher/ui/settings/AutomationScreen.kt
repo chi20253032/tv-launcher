@@ -5,7 +5,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.Text
+import com.example.m3etvlauncher.ui.components.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -99,7 +99,8 @@ fun RuleEditScreen(vm: LauncherViewModel, id: String) {
         "name" -> TextInputDialog("名前", r.name, onConfirm = { n -> edit { it.copy(name = n.take(40)) } }, onDismiss = done)
         // Changing the trigger turns the rule off until it is complete again.
         "on" -> ChoiceDialog("きっかけ", TriggerKind.entries, r.on, { it.label }, { k -> edit { it.copy(on = k, target = if (k == it.on) it.target else "", enabled = it.enabled && (k != TriggerKind.App || k == it.on)) } }, done)
-        "time" -> ChoiceDialog("時刻", (0 until 48).map { it * 30 }, r.minute - r.minute % 30, { clock(it) }, { m -> edit { it.copy(minute = m) } }, done)
+        "time" -> ChoiceDialog("時刻", (0 until 24).toList(), r.minute / 60, { clock(it * 60) }, { h -> edit { it.copy(minute = h * 60 + it.minute % 60) }; ask = "minute" }, { if (ask == "time") ask = null })
+        "minute" -> ChoiceDialog("分", (0 until 12).map { it * 5 }, r.minute % 60, { clock(r.minute / 60 * 60 + it) }, { m -> edit { it.copy(minute = it.minute / 60 * 60 + m) } }, done)
         "app" -> ChoiceDialog("アプリ", ui.all, null, { it.label }, { a -> edit { it.copy(target = a.packageName) } }, done)
         "days" -> ChoiceDialog("曜日", listOf<Pair<String, Set<Int>>>("毎日" to emptySet(), "平日" to setOf(2, 3, 4, 5, 6), "土日" to setOf(1, 7)) + DAY_NAMES.mapIndexed { i, n -> "${n}曜日" to setOf(i + 1) },
             null, { it.first }, { d -> edit { it.copy(days = d.second) } }, done)

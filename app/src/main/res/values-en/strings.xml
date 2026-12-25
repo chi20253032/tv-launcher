@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="volume_service">M3E Volume display</string>
+    <string name="volume_service_desc">Receives the volume keys and shows M3E Launcher\'s own volume display.</string>
+    <string name="dream_name">M3E Screensaver</string>
+    <string name="ime_name">M3E Keyboard</string>
+    <string name="share_to_tv">Open on TV</string>
+    <string name="remote_tile">TV remote</string>
+</resources>
