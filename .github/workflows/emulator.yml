@@ -285,7 +285,7 @@ jobs:
 
   legacy:
     # Older Android (9 and 11) on the full validation: the screen tests must still run there.
-    if: always() && needs.build.result == 'success' && needs.meta.outputs.full == 'true'
+    if: always() && needs.build.result == 'success' && (needs.meta.outputs.full == 'true' || contains(inputs.only, 'legacy'))
     needs: [meta, build, beta]
     strategy:
       fail-fast: false
