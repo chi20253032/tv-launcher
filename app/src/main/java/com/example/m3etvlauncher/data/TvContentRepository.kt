@@ -21,8 +21,8 @@ data class TvChannelRow(val id: Long, val packageName: String, val name: String,
 
 /**
  * Reads Watch Next and app preview channels from TvProvider.
- * Third-party apps normally can't read other apps' rows, so we first try directly
- * (works when READ_EPG_DATA suffices on the device) and then via the shell `content` command.
+ * With READ_TV_LISTINGS an app sees only part of other apps' rows, so the shell `content` command
+ * goes first and our own reading is for when Shizuku isn't there or finds nothing.
  */
 class TvContentRepository(private val context: Context) {
     private val cols = listOf("_id", "title", "short_description", "poster_art_uri", "preview_video_uri", "intent_uri", "package_name", "channel_id")
@@ -57,7 +57,7 @@ class TvContentRepository(private val context: Context) {
     )
 
     internal suspend fun query(uri: String, projection: List<String>): List<Map<String, String>> =
-        direct(uri, projection) ?: shell(uri, projection)
+        shell(uri, projection).ifEmpty { direct(uri, projection).orEmpty() }
 
     private suspend fun direct(uri: String, projection: List<String>): List<Map<String, String>>? = withContext(Dispatchers.IO) {
         runCatching {

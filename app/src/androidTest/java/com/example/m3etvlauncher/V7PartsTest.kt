@@ -57,6 +57,26 @@ class V7PartsTest {
         assertEquals(listOf(NowPlaying.Command.Previous, NowPlaying.Command.Back10, NowPlaying.Command.PlayPause, NowPlaying.Command.Forward10, NowPlaying.Command.Next), got)
     }
 
+    /** The permission "grant all" asks for can really be granted, as Shizuku does it. */
+    @androidx.test.filters.SdkSuppress(minSdkVersion = 31)
+    @Test fun tvListingsPermissionCanBeGranted() {
+        val ins = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation(); val ctx = ins.targetContext
+        fun read(f: android.os.ParcelFileDescriptor) = android.os.ParcelFileDescriptor.AutoCloseInputStream(f).bufferedReader().readText().trim()
+        fun sh(cmd: String): String { val f = ins.uiAutomation.executeShellCommandRwe(cmd); f[1].close(); return (read(f[0]) + " " + read(f[2])).trim().also { android.util.Log.i("ScreensTest", "TVPERM $cmd => ${it.take(600)}") } }
+        fun level(n: String) = runCatching { ctx.packageManager.getPermissionInfo(n, 0).let { "${it.packageName} ${it.protection}" } }.getOrDefault("unknown")
+        val old = "com.android.providers.tv.permission.READ_EPG_DATA"; val new = com.example.m3etvlauncher.core.Privileges.TV_LISTINGS
+        android.util.Log.i("ScreensTest", "TVPERM old=${level(old)} new=${level(new)}")
+        sh("pm grant ${ctx.packageName} $old")
+        org.junit.Assume.assumeTrue(com.example.m3etvlauncher.core.Privileges.hasTvListings(ctx))
+        assertEquals("", sh("pm grant ${ctx.packageName} $new"))
+        assertEquals(android.content.pm.PackageManager.PERMISSION_GRANTED, ctx.checkSelfPermission(new))
+        // What a channel of another app looks like to us; only written down.
+        sh("content insert --uri content://android.media.tv/channel --bind input_id:s:com.other/.In --bind type:s:TYPE_OTHER --bind display_name:s:PermTest --bind display_number:s:9")
+        sh("content query --uri content://android.media.tv/channel --projection _id:package_name:display_name:searchable")
+        android.util.Log.i("ScreensTest", "TVPERM direct=" + runCatching { ctx.contentResolver.query(android.net.Uri.parse("content://android.media.tv/channel"), arrayOf("display_name"), null, null, null)?.use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } } })
+        sh("content delete --uri content://android.media.tv/channel --where display_name='PermTest'")
+    }
+
     /** Programmes are as wide as they are long, and a later one can be set as a reminder. */
     @Test fun guideShowsTimesAndReminds() {
         val h = 3_600_000L; val from = System.currentTimeMillis().let { it - it % 1_800_000 }

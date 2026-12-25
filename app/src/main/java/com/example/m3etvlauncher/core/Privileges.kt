@@ -8,6 +8,11 @@ import com.example.m3etvlauncher.shizuku.ShizukuManager
 object Privileges {
     private fun c(ctx: Context, cls: String) = android.content.ComponentName(ctx.packageName, cls).flattenToShortString()
 
+    const val TV_LISTINGS = "android.permission.READ_TV_LISTINGS"
+
+    /** Whether this device knows the permission for TV listings. */
+    fun hasTvListings(ctx: Context): Boolean = runCatching { ctx.packageManager.getPermissionInfo(TV_LISTINGS, 0) }.isSuccess
+
     suspend fun grantAll(ctx: Context): List<Pair<String, Boolean>> {
         val pkg = ctx.packageName
         val results = mutableListOf<Pair<String, Boolean>>()
@@ -21,7 +26,8 @@ object Privileges {
         run("マイク", "pm grant $pkg android.permission.RECORD_AUDIO")
         if (Build.VERSION.SDK_INT >= 33) run("写真", "pm grant $pkg android.permission.READ_MEDIA_IMAGES")
         else run("写真", "pm grant $pkg android.permission.READ_EXTERNAL_STORAGE")
-        run("番組情報", "pm grant $pkg com.android.providers.tv.permission.READ_EPG_DATA")
+        // READ_EPG_DATA comes with the installation and cannot be granted; phones and some boxes have no listings at all.
+        if (hasTvListings(ctx)) run("番組情報", "pm grant $pkg $TV_LISTINGS")
         run("使用状況", "appops set $pkg GET_USAGE_STATS allow")
         run("通知の読み取り", "cmd notification allow_listener ${c(ctx, "com.example.m3etvlauncher.service.NotificationService")}")
         run("設定の書き込み", "appops set $pkg WRITE_SETTINGS allow")
