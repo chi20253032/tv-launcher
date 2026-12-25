@@ -74,7 +74,7 @@ class V7PartsTest {
         sh("content insert --uri content://android.media.tv/channel --bind input_id:s:com.other/.In --bind type:s:TYPE_OTHER --bind display_name:s:PermTest --bind display_number:s:9")
         sh("content query --uri content://android.media.tv/channel --projection _id:package_name:display_name:searchable")
         android.util.Log.i("ScreensTest", "TVPERM direct=" + runCatching { ctx.contentResolver.query(android.net.Uri.parse("content://android.media.tv/channel"), arrayOf("display_name"), null, null, null)?.use { c -> buildList { while (c.moveToNext()) add(c.getString(0)) } } })
-        sh("content delete --uri content://android.media.tv/channel --where display_name='PermTest'")
+        sh("content delete --uri content://android.media.tv/channel --where display_number=9")
     }
 
     /** Programmes are as wide as they are long, and a later one can be set as a reminder. */
