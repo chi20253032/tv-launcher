@@ -1,6 +1,7 @@
 package com.example.m3etvlauncher.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -280,7 +281,7 @@ internal fun TouchPad(onKey: (RemoteKey) -> Unit) {
         .pointerInput(Unit) { detectTapGestures { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); send(RemoteKey.Ok) } }
         .pointerInput(Unit) {
             val step = 44.dp.toPx(); var x = 0f; var y = 0f
-            androidx.compose.foundation.gestures.detectDragGestures(onDragStart = { x = 0f; y = 0f }) { ch, d ->
+            detectDragGestures(onDragStart = { x = 0f; y = 0f }) { ch, d ->
                 ch.consume(); x += d.x; y += d.y
                 fun go(k: RemoteKey) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); send(k) }
                 // The stronger direction wins, and the other starts over, so a slanted slide goes straight.

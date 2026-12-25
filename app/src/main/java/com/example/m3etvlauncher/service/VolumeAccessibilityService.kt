@@ -140,7 +140,8 @@ class VolumeAccessibilityService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
-        view?.let { runCatching { getSystemService(WindowManager::class.java).removeView(it) } }
+        com.example.m3etvlauncher.core.remote.OnScreen.overlay = false
+        listOfNotNull(view, notes).forEach { runCatching { getSystemService(WindowManager::class.java).removeView(it) } }
         owners.destroy()
         super.onDestroy()
     }
