@@ -9,7 +9,7 @@ sealed interface Route {
     data object Notifications : Route
     data object QuickSettings : Route
     data object Inputs : Route
-    data class LiveTv(val inputId: String, val passthrough: Boolean) : Route
+    data class LiveTv(val inputId: String, val passthrough: Boolean, val channelId: Long = -1) : Route
     data object Recents : Route
     data object AllApps : Route
     data class AppInfo(val pkg: String) : Route
@@ -39,4 +39,8 @@ sealed interface Route {
     data object QrBackup : Route
     data object SettingsSearch : Route
     data object Remote : Route
+    data object Guide : Route
+    data object Automation : Route
+    data class RuleEdit(val id: String) : Route
+    data object UserWords : Route
 }

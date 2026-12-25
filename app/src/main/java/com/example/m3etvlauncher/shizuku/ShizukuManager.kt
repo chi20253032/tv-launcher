@@ -117,6 +117,12 @@ object ShizukuManager {
     suspend fun tryExec(command: String): ShellResult? =
         runCatching { exec(command) }.getOrNull()
 
+    /** Like [tryExec], but the command stays out of the diagnostics log: it carries something the user sent. */
+    suspend fun quietExec(command: String): ShellResult? = withContext(Dispatchers.IO) {
+        if (state.value != ShizukuState.Ready) return@withContext null
+        runCatching { obtain().exec(command).split('\u0000').let { ShellResult(it[0].toIntOrNull() ?: -1, it.getOrElse(1) { "" }, it.getOrElse(2) { "" }) } }.getOrNull()
+    }
+
     suspend fun setLocales(tags: String): String = guarded { obtain().setLocales(tags) }
     suspend fun setTimeZone(id: String): String = guarded { obtain().setTimeZone(id) }
     suspend fun startDream(): String = guarded { obtain().startDream() }

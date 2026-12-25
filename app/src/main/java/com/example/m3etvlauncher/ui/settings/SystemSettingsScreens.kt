@@ -373,6 +373,7 @@ fun KeyboardScreen(vm: LauncherViewModel) {
                 .onFailure { imm.showInputMethodPicker() }
         } }
         item { SettingRow("キーボードを選ぶ", "有効なキーボードから切り替え", Icons.Rounded.Keyboard) { imm.showInputMethodPicker() } }
+        item { SettingRow("単語の登録", "名前など、変換に出したい言葉を追加します", Icons.Rounded.Keyboard) { vm.go(com.example.m3etvlauncher.core.Route.UserWords) } }
         item { SettingRow("変換の学習を消す", "選んだ漢字の記録を消します。記録は端末の外に出ません", Icons.Rounded.Keyboard, trailing = null) {
             vm.runShell { com.example.m3etvlauncher.core.ImeDictionary.forget(ctx); "変換の学習を消しました" }
         } }

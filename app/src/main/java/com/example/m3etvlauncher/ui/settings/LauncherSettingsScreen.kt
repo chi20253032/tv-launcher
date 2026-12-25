@@ -195,6 +195,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         item { SwitchRow("アプリを開くアニメーション", "アイコンの形が広がってアプリが開きます", prefs.launchAnimation) { v -> vm.updatePrefs { it.copy(launchAnimation = v) } } }
         if (isPhone) {
             header("スマホのホーム")
+            item { SwitchRow("再生中のものを表示", "再生中の曲や動画を、検索の下に出します（通知の読み取りの許可が必要）", checked = prefs.phoneNowPlaying) { v -> vm.updatePrefs { it.copy(phoneNowPlaying = v) } } }
             item { SwitchRow("壁紙を表示", checked = prefs.phoneShowWallpaper) { v -> vm.updatePrefs { it.copy(phoneShowWallpaper = v) } } }
             item { SettingRow("アプリの列数", if (prefs.phoneColumns == 0) "画面に合わせる" else "${prefs.phoneColumns} 列") { phoneColsDialog = true } }
             item { SwitchRow("テーマアイコン", "対応アプリのアイコンをテーマの色にします（Android 13 以降）", prefs.themedIcons) { v -> vm.updatePrefs { it.copy(themedIcons = v) } } }

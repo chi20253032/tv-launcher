@@ -81,6 +81,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -117,6 +118,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
     var media by remember { mutableStateOf<Hero?>(null) }
     fun onApp(a: AppEntry) { media = null; vm.onAppFocused(a) }
     val suggested by vm.suggested.collectAsStateWithLifecycle()
+    val playing by com.example.m3etvlauncher.core.NowPlaying.track.collectAsStateWithLifecycle()
     // Becomes true once a card has had focus; before that, focus on the top bar is Compose's default, not the user's choice.
     var cardFocusedOnce by remember { mutableStateOf(false) }
     LaunchedEffect(focused, folderFocused) { if (focused != null || folderFocused) cardFocusedOnce = true }
@@ -222,6 +224,10 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
 
             prefs.rows.filter { it.visible }.forEach { rs ->
                 when (rs.row) {
+                    HomeRow.NowPlaying -> playing?.let { t -> row("再生中", "now") { item(key = "now") {
+                        com.example.m3etvlauncher.ui.components.NowPlayingCard(t, Modifier.width(480.dp), onOpen = { if (!com.example.m3etvlauncher.core.NowPlaying.open(tvCtx)) vm.launch(t.pkg) },
+                            onFocused = { media = Hero(t.title, t.artist, t.art?.let { b -> runCatching { b.asImageBitmap() }.getOrNull() }) }) { com.example.m3etvlauncher.core.NowPlaying.send(it) }
+                    } } }
                     HomeRow.WatchNext -> if (!prefs.profile.kids && watchNext.isNotEmpty()) row("続きを見る", "wn") {
                         itemsIndexed(watchNext, key = { i, _ -> "wn$i" }) { _, p ->
                             MediaCard(p.title, p.poster, onClick = { vm.launchIntent(App.instance.tv.intentFor(p)) },
@@ -466,6 +472,10 @@ fun AppMenu(vm: LauncherViewModel, app: AppEntry, isFav: Boolean, kids: Boolean,
                     if (ui.prefs.profile.customRows.any { app.packageName in it.apps })
                         add(MenuAction("自分の行から外す", Icons.Rounded.Delete) { editRows { l -> l.map { it.copy(apps = it.apps - app.packageName) }.filter { it.apps.isNotEmpty() } } })
                 }
+                if (phone) add(MenuAction("ロックする（指紋などで開く）", Icons.Rounded.VisibilityOff) {
+                    if (com.example.m3etvlauncher.core.DeviceLock.available(ctx)) { vm.setLocked(app.packageName, true); vm.toast("アプリ一覧の「ロック中」から開けます。通知やAndroidの設定にはこれまでどおり出ます") }
+                    else vm.toast("先に、スマホの画面ロックを設定してください")
+                })
                 add(MenuAction("非表示", Icons.Rounded.VisibilityOff) { vm.toggleHidden(app.packageName) })
                 add(MenuAction("強制停止", Icons.Rounded.StopCircle) { vm.shell("am force-stop ${app.packageName}", "強制停止") })
                 add(MenuAction("キャッシュ削除", Icons.Rounded.CleaningServices) { vm.shell("pm clear --cache-only ${app.packageName} 2>/dev/null || pm trim-caches 999G", "キャッシュ削除") })

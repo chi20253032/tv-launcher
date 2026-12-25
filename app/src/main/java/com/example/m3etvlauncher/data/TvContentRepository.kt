@@ -56,7 +56,7 @@ class TvContentRepository(private val context: Context) {
         channelId = this["channel_id"]?.toLongOrNull() ?: -1,
     )
 
-    private suspend fun query(uri: String, projection: List<String>): List<Map<String, String>> =
+    internal suspend fun query(uri: String, projection: List<String>): List<Map<String, String>> =
         direct(uri, projection) ?: shell(uri, projection)
 
     private suspend fun direct(uri: String, projection: List<String>): List<Map<String, String>>? = withContext(Dispatchers.IO) {
@@ -71,7 +71,7 @@ class TvContentRepository(private val context: Context) {
 
     /** Parses `content query` output: "Row: 0 a=1, b=two, c=NULL". */
     private suspend fun shell(uri: String, projection: List<String>): List<Map<String, String>> {
-        val r = ShizukuManager.tryExec("content query --uri $uri --projection ${projection.joinToString(":")}") ?: return emptyList()
+        val r = ShizukuManager.tryExec("content query --uri ${com.example.m3etvlauncher.core.Parsers.shQuote(uri)} --projection ${projection.joinToString(":")}") ?: return emptyList()
         if (!r.ok) return emptyList()
         return com.example.m3etvlauncher.core.Parsers.contentRows(r.out, projection)
     }

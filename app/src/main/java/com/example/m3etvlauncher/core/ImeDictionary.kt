@@ -53,6 +53,36 @@ object ImeDictionary {
         runCatching { file(ctx).writeText(json.encodeToString(type, m)) }
     }
 
+    // ---- the user's own words ----
+    @kotlinx.serialization.Serializable data class UserWord(val reading: String, val text: String)
+    private var words: List<UserWord>? = null
+    private val wordType = kotlinx.serialization.builtins.ListSerializer(UserWord.serializer())
+    private fun wordFile(ctx: Context) = File(dir(ctx), "words.json")
+
+    @Synchronized fun userWords(ctx: Context): List<UserWord> = words ?: runCatching { json.decodeFromString(wordType, wordFile(ctx).readText()) }.getOrDefault(emptyList()).also { words = it }
+    private fun saveWords(ctx: Context, l: List<UserWord>) { words = l; runCatching { wordFile(ctx).writeText(json.encodeToString(wordType, l)) } }
+
+    /** False when the reading isn't kana or is too long, or the word is empty. */
+    @Synchronized fun addWord(ctx: Context, reading: String, text: String): Boolean {
+        val r = hiragana(reading.trim())
+        if (text.isBlank() || r.isEmpty() || r.length > 20 || r.any { it !in 'ぁ'..'ゖ' && it != 'ー' }) return false
+        saveWords(ctx, (listOf(UserWord(r, text)) + userWords(ctx).filter { it != UserWord(r, text) }).take(1000)); return true
+    }
+    @Synchronized fun removeWord(ctx: Context, w: UserWord) = saveWords(ctx, userWords(ctx) - w)
+
+    fun hiragana(s: String) = s.map { if (it in 'ァ'..'ヶ') it - 0x60 else it }.joinToString("")
+
+    /** The user's words for the start of [reading], longest reading first, ahead of the dictionary's. */
+    fun mix(reading: String, own: List<UserWord>, list: List<KanaKanji.Candidate>): List<KanaKanji.Candidate> {
+        val whole = own.filter { it.reading == reading }.map { KanaKanji.Candidate(it.text, reading.length) }
+        val part = own.filter { it.reading.length < reading.length && it.reading.length > 1 && reading.startsWith(it.reading) }.sortedByDescending { it.reading.length }
+        // A word plus the rest converted: "おとなしは" → "音無は".
+        val joined = part.take(2).map { KanaKanji.Candidate(it.text + reading.drop(it.reading.length), reading.length) }
+        val alone = part.map { KanaKanji.Candidate(it.text, it.reading.length) }
+        val front = whole + joined
+        return (front + list.take(3) + alone + list.drop(3)).distinct()
+    }
+
     @Synchronized fun forget(ctx: Context) { learned = LinkedHashMap(); file(ctx).delete() }
     private const val MAX = 500
 }

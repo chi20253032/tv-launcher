@@ -86,6 +86,15 @@ class RemoteClient(private val ctx: Context, private val scope: CoroutineScope) 
             .onFailure { message.value = if (it is RemoteProtocol.UnknownPeer) "テレビ側で登録が消えています。もう一度つなぎ直してください" else "テレビにつながりません。同じ Wi-Fi か、テレビのリモコン設定を確認してください" }
     }
 
+    /** What the TV is playing, or null. Quiet: a TV that is off shows no error. */
+    suspend fun nowPlaying(tv: Peer, before: com.example.m3etvlauncher.core.NowPlaying.Track?): com.example.m3etvlauncher.core.NowPlaying.Track? = lock.withLock { withContext(Dispatchers.IO) {
+        val m = ask(tv, Request("now")).getOrNull()?.takeIf { it.ok }?.message?.takeIf { it.isNotBlank() } ?: return@withContext null
+        val t = runCatching { remoteJson.decodeFromString(RemoteTrack.serializer(), m) }.getOrNull() ?: return@withContext null
+        val art = if (before != null && before.title == t.title && before.artist == t.artist && before.art != null) before.art
+            else ask(tv, Request("art")).getOrNull()?.message?.takeIf { it.isNotBlank() }?.unb64()?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+        t.toTrack(art)
+    } }
+
     private fun ask(tv: Peer, r: Request): Result<Reply> {
         if (linked != tv.id) { link?.close(); link = null }
         // An idle connection may have ended: connect afresh once. Only a connection that was already open is retried.

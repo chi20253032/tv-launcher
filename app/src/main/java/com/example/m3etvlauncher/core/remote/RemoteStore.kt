@@ -11,7 +11,13 @@ import java.util.UUID
 /** Pairings and whether this TV listens. Holds keys, so it lives outside backups. */
 object RemoteStore {
     @Serializable
-    data class Data(val id: String = UUID.randomUUID().toString(), val enabled: Boolean = false, val phones: List<Peer> = emptyList(), val tvs: List<Peer> = emptyList())
+    data class Data(val id: String = UUID.randomUUID().toString(), val enabled: Boolean = false, val phones: List<Peer> = emptyList(), val tvs: List<Peer> = emptyList(),
+        /** The port used last, so phones find this TV again without a search. */
+        val port: Int = 0,
+        /** On the TV: show notifications phones send. Off until turned on. */
+        val showNotes: Boolean = false,
+        /** On the phone: apps whose notifications go to [noteTv]. */
+        val noteApps: Set<String> = emptySet(), val noteTv: String = "")
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val _data = MutableStateFlow<Data?>(null)

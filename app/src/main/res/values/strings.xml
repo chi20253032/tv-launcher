@@ -4,4 +4,6 @@
     <string name="volume_service_desc">音量キーを受け取り、M3E Launcher 独自の音量表示を出します。</string>
     <string name="dream_name">M3E スクリーンセーバー</string>
     <string name="ime_name">M3E キーボード</string>
+    <string name="share_to_tv">テレビで開く</string>
+    <string name="remote_tile">テレビのリモコン</string>
 </resources>

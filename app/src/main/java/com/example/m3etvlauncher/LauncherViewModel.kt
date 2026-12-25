@@ -40,6 +40,8 @@ data class HomeUi(
     val tvApps: List<AppEntry> = emptyList(),
     val otherApps: List<AppEntry> = emptyList(),
     val hiddenApps: List<AppEntry> = emptyList(),
+    /** Apps behind the lock; not part of [all]. */
+    val lockedApps: List<AppEntry> = emptyList(),
     val prefs: Prefs = Prefs(),
 )
 
@@ -67,6 +69,8 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val ui: StateFlow<HomeUi> = combine(apps, prefsRepo.prefs) { list, prefs ->
         if (list == null) return@combine HomeUi(loading = true, prefs = prefs)
         val p = prefs.profile
+        val everything = list
+        @Suppress("NAME_SHADOWING") val list = everything.filter { it.packageName !in p.locked }
         val byPkg = list.associateBy { it.packageName }
         val allowed: (AppEntry) -> Boolean = { !p.kids || it.packageName in p.allowed }
         val visible = list.filter { it.packageName !in p.hidden && allowed(it) }
@@ -76,6 +80,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             favorites = p.favorites.mapNotNull { byPkg[it] }.filter(allowed),
             tvApps = com.example.m3etvlauncher.data.orderBy(visible.filter { it.isTvApp }, p.appOrder) { it.packageName },
             otherApps = com.example.m3etvlauncher.data.orderBy(visible.filter { !it.isTvApp }, p.appOrder) { it.packageName },
+            lockedApps = if (p.kids) emptyList() else everything.filter { it.packageName in p.locked },
             hiddenApps = list.filter { it.packageName in p.hidden },
             prefs = prefs,
         )
@@ -290,11 +295,15 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             com.example.m3etvlauncher.data.KeyAction.Screensaver -> runShell { com.example.m3etvlauncher.core.Privileges.startScreensaver(getApplication()) }
             com.example.m3etvlauncher.data.KeyAction.App -> if (b.pkg.isNotBlank()) launch(b.pkg) else return false
             com.example.m3etvlauncher.data.KeyAction.NotificationShade -> com.example.m3etvlauncher.core.PhoneActions.expandNotifications(getApplication())
+            com.example.m3etvlauncher.data.KeyAction.Guide -> go(Route.Guide)
+            com.example.m3etvlauncher.data.KeyAction.Remote -> if (!ui.value.prefs.profile.kids) go(Route.Remote) else return false
             com.example.m3etvlauncher.data.KeyAction.Sleep -> shell("input keyevent 223", "画面オフ")
         }
         return true
     }
 
+    fun toast(t: String) = android.widget.Toast.makeText(getApplication(), t, android.widget.Toast.LENGTH_LONG).show()
+    fun setLocked(pkg: String, on: Boolean) = editProfile { it.copy(locked = if (on) it.locked + pkg else it.locked - pkg) }
     fun toggleHidden(pkg: String) = viewModelScope.launch { prefsRepo.toggleHidden(pkg) }
     fun updatePrefs(t: (Prefs) -> Prefs) = viewModelScope.launch { prefsRepo.update(t) }
 

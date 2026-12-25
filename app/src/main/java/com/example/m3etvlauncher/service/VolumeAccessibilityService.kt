@@ -54,6 +54,7 @@ import android.os.Looper
 class VolumeAccessibilityService : AccessibilityService() {
     private val owners = ComposeOwners()
     private var view: ComposeView? = null
+    private var notes: ComposeView? = null
     private val handler = Handler(Looper.getMainLooper())
     private var visible by mutableStateOf(false)
     private var level by mutableIntStateOf(0)
@@ -87,6 +88,14 @@ class VolumeAccessibilityService : AccessibilityService() {
         }
         runCatching { wm.addView(cv, lp) }
         view = cv
+        // Messages from the phone, over whatever app is open.
+        val nv = ComposeView(this).apply {
+            owners.attach(this)
+            setContent { LauncherTheme(ThemeSeed.Dynamic) { com.example.m3etvlauncher.ui.components.NoteBubble() } }
+        }
+        val nlp = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.END or Gravity.TOP }
+        if (runCatching { wm.addView(nv, nlp) }.isSuccess) { notes = nv; com.example.m3etvlauncher.core.remote.OnScreen.overlay = true }
     }
 
     private val phone by lazy { !packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) }

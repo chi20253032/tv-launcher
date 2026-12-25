@@ -77,6 +77,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.m3etvlauncher.LauncherViewModel
 import com.example.m3etvlauncher.core.Route
 import com.example.m3etvlauncher.data.AppEntry
+import com.example.m3etvlauncher.data.layoutNow
+import com.example.m3etvlauncher.data.withLayout
 import com.example.m3etvlauncher.service.NotificationService
 import com.example.m3etvlauncher.ui.home.AppMenu
 import kotlinx.coroutines.delay
@@ -155,6 +157,7 @@ fun PhoneHome(vm: LauncherViewModel) {
     var menuFor by remember { mutableStateOf<AppEntry?>(null) }
     var homeMenu by remember { mutableStateOf(false) }
     var widgetPicker by remember { mutableStateOf(false) }
+    var layouts by remember { mutableStateOf(false) }
     var widgetMenu by remember { mutableStateOf<com.example.m3etvlauncher.data.PhoneWidget?>(null) }
     val now by produceState(Date()) { while (true) { value = Date(); delay(1_000) } }
     val p = ui.prefs
@@ -266,6 +269,11 @@ fun PhoneHome(vm: LauncherViewModel) {
                 Text("完了（ドラッグで移動・重ねてフォルダ・端へで隣のページ・下へでドック）", maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (!land) searchPill(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp))
+            val playing by com.example.m3etvlauncher.core.NowPlaying.track.collectAsStateWithLifecycle()
+            if (!land && !editing && p.phoneNowPlaying) playing?.let { t ->
+                com.example.m3etvlauncher.ui.components.NowPlayingCard(t, Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp),
+                    onOpen = { if (!com.example.m3etvlauncher.core.NowPlaying.open(ctx)) vm.launch(t.pkg) }) { com.example.m3etvlauncher.core.NowPlaying.send(it) }
+            }
             // The grid fits the space: columns from the width (or the setting), rows from the height; nothing is cut off.
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val cols = if (p.phoneColumns > 0 && !land) p.phoneColumns else (maxWidth / 92.dp).toInt().coerceIn(4, 8)
@@ -405,6 +413,7 @@ fun PhoneHome(vm: LauncherViewModel) {
             com.example.m3etvlauncher.ui.components.MenuAction("ホームを編集", Icons.Rounded.Apps) { editing = true },
             com.example.m3etvlauncher.ui.components.MenuAction("ウィジェットを追加…", Icons.Rounded.Apps) { widgetPicker = true },
             com.example.m3etvlauncher.ui.components.MenuAction("配置をバックアップ", Icons.Rounded.Settings) { vm.backupNow() },
+            com.example.m3etvlauncher.ui.components.MenuAction("配置を保存・切り替え…", Icons.Rounded.Apps) { layouts = true },
             com.example.m3etvlauncher.ui.components.MenuAction("ページを追加", Icons.Rounded.Apps) {
                 val tokens = slots.map { it?.packageName ?: GAP }.toMutableList()
                 while (tokens.size < pageEnd) tokens += GAP
@@ -419,6 +428,7 @@ fun PhoneHome(vm: LauncherViewModel) {
             com.example.m3etvlauncher.ui.components.MenuAction("ホームの設定", Icons.Rounded.Settings) { vm.go(Route.LauncherSettings) },
         ),
     )
+    if (layouts) LayoutsDialog(vm, p) { layouts = false }
     if (widgetPicker) {
         val list = remember { com.example.m3etvlauncher.core.Widgets.providers(ctx) }
         com.example.m3etvlauncher.ui.components.ChoiceDialog("ウィジェットを追加", list, null,
@@ -544,7 +554,11 @@ fun PhoneDrawer(vm: LauncherViewModel, closable: Boolean = true) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val work = remember { workApps(ctx) }
     var tab by remember { mutableStateOf(0) }
-    val groups = remember(apps) { apps.groupBy { drawerSection(it.label) } }
+    val byKind = ui.prefs.drawerByKind
+    val groups = remember(apps, byKind) {
+        if (!byKind) apps.groupBy { drawerSection(it.label) }
+        else apps.groupBy { a -> kindOf(runCatching { ctx.packageManager.getApplicationInfo(a.packageName, 0).category }.getOrDefault(-1), a.packageName) }.toSortedMap(compareBy { KINDS.indexOf(it) })
+    }
     // Pull down from the top of the list: the drawer follows the finger and closes past a quarter of the screen.
     var drop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     val dScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -593,6 +607,7 @@ fun PhoneDrawer(vm: LauncherViewModel, closable: Boolean = true) {
             }
             return@Column
         }
+        if (q.isBlank()) DrawerBar(vm, byKind, ui.lockedApps)
         UniversalResults(vm, q)
         if (q.isBlank()) {
             val ctx2 = androidx.compose.ui.platform.LocalContext.current
@@ -625,7 +640,7 @@ fun PhoneDrawer(vm: LauncherViewModel, closable: Boolean = true) {
             }
         }
         // Letter rail: tap or drag along it to jump to a section.
-        if (q.isBlank() && headerIndex.size > 1) {
+        if (q.isBlank() && !byKind && headerIndex.size > 1) {
             val letters = headerIndex.keys.toList()
             var railH by remember { mutableStateOf(1) }
             fun jump(y: Float) {
@@ -732,5 +747,30 @@ fun AdaptiveHome(vm: LauncherViewModel) {
                 Box(Modifier.weight(1f - split).fillMaxHeight()) { PhoneDrawer(vm, closable = false) }
             }
         } else PhoneHome(vm)
+    }
+}
+
+/** Saved home layouts: use one, save the current one, or remove one. */
+@Composable
+private fun LayoutsDialog(vm: LauncherViewModel, p: com.example.m3etvlauncher.data.Prefs, onDismiss: () -> Unit) {
+    var naming by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf<com.example.m3etvlauncher.data.PhoneLayout?>(null) }
+    val l = picked
+    when {
+        naming -> com.example.m3etvlauncher.ui.components.TextInputDialog("今の配置を保存", "配置 ${p.phoneLayouts.size + 1}", "名前",
+            onConfirm = { n -> vm.updatePrefs { it.copy(phoneLayouts = it.phoneLayouts + it.layoutNow(n.ifBlank { "配置" })) } }, onDismiss = onDismiss)
+        l != null -> com.example.m3etvlauncher.ui.components.M3EDialog(onDismissRequest = onDismiss, title = { Text(l.name) },
+            text = { Text("この配置に切り替えますか？ 今の配置は、保存していなければ失われます。") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { vm.updatePrefs { it.withLayout(l) }; onDismiss() }) { Text("切り替える") } },
+            dismissButton = { Row {
+                androidx.compose.material3.TextButton(onClick = { vm.updatePrefs { pr -> pr.copy(phoneLayouts = pr.phoneLayouts.map { if (it.id == l.id) pr.layoutNow(l.name, l.id) else it }) }; onDismiss() }) { Text("今の配置で上書き") }
+                androidx.compose.material3.TextButton(onClick = { vm.updatePrefs { pr -> pr.copy(phoneLayouts = pr.phoneLayouts.filter { it.id != l.id }) }; onDismiss() }) { Text("削除") }
+            } })
+        else -> com.example.m3etvlauncher.ui.components.M3EDialog(onDismissRequest = onDismiss, title = { Text("ホームの配置") }, text = {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                p.phoneLayouts.forEach { x -> com.example.m3etvlauncher.ui.components.SettingRow(x.name, "アプリ ${x.favorites.count { !it.startsWith(GAP) }} ・ ウィジェット ${x.widgets.size}") { picked = x } }
+                com.example.m3etvlauncher.ui.components.SettingRow("＋ 今の配置を保存", trailing = null) { naming = true }
+            }
+        }, confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("閉じる") } })
     }
 }

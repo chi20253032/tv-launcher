@@ -4,6 +4,7 @@ import com.example.m3etvlauncher.data.atHour
 import kotlinx.coroutines.launch
 import androidx.lifecycle.lifecycleScope
 import android.content.Intent
+import androidx.compose.foundation.layout.fillMaxSize
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import androidx.activity.ComponentActivity
@@ -73,6 +74,9 @@ class MainActivity : ComponentActivity() {
         if (r.resultCode == RESULT_OK) saveWidget(id, info) else com.example.m3etvlauncher.core.Widgets.delete(this, id)
         pendingWidget = null
     }
+
+    private var lockAnswer: ((Boolean) -> Unit)? = null
+    private val askLock = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> lockAnswer?.invoke(r.resultCode == RESULT_OK); lockAnswer = null }
 
     private var iconFor: String? = null
     private val pickIconImage = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -157,6 +161,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) openFrom(intent)
+        com.example.m3etvlauncher.core.DeviceLock.confirmCredential = { i, f -> lockAnswer = f; runCatching { askLock.launch(i) }.onFailure { lockAnswer = null; f(false) } }
         // Compose draws its own focus states; the platform's default rectangular highlight must not.
         window.decorView.defaultFocusHighlightEnabled = false
         window.decorView.post {
@@ -221,6 +227,7 @@ class MainActivity : ComponentActivity() {
                         (androidx.compose.animation.slideInHorizontally(spatial) { it / 5 * dir } + fadeIn(fx) + scaleIn(fx, initialScale = 0.96f)) togetherWith
                             (androidx.compose.animation.slideOutHorizontally(spatial) { -it / 8 * dir } + fadeOut(fx))
                     }
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
                 androidx.navigation3.ui.NavDisplay(
                     backStack = vm.stack,
                     onBack = { vm.back() },
@@ -240,7 +247,7 @@ class MainActivity : ComponentActivity() {
                         Route.Notifications -> NotificationsScreen(vm)
                         Route.QuickSettings -> QuickSettingsScreen(vm)
                         Route.Inputs -> InputsScreen(vm)
-                        is Route.LiveTv -> LiveTvScreen(vm, r.inputId, r.passthrough)
+                        is Route.LiveTv -> LiveTvScreen(vm, r.inputId, r.passthrough, r.channelId)
                         Route.Recents -> RecentsScreen(vm)
                         Route.AllApps -> if (phone) com.example.m3etvlauncher.ui.phone.PhoneDrawer(vm) else AllAppsScreen(vm)
                         is Route.AppInfo -> AppInfoScreen(vm, r.pkg)
@@ -266,11 +273,18 @@ class MainActivity : ComponentActivity() {
                         is Route.Folder -> com.example.m3etvlauncher.ui.settings.FolderScreen(vm, r.id)
                         Route.Buttons -> com.example.m3etvlauncher.ui.settings.ButtonsScreen(vm)
                         Route.QrBackup -> com.example.m3etvlauncher.ui.settings.QrBackupScreen(vm)
+                        Route.Guide -> com.example.m3etvlauncher.ui.screens.GuideScreen(vm)
+                        Route.Automation -> com.example.m3etvlauncher.ui.settings.AutomationScreen(vm)
+                        is Route.RuleEdit -> com.example.m3etvlauncher.ui.settings.RuleEditScreen(vm, r.id)
+                        Route.UserWords -> com.example.m3etvlauncher.ui.settings.UserWordsScreen(vm)
                         Route.Remote -> com.example.m3etvlauncher.ui.settings.RemoteScreen(vm)
                         Route.SettingsSearch -> com.example.m3etvlauncher.ui.settings.SettingsSearchScreen(vm)
                     }
                     } } },
                 )
+                if (!com.example.m3etvlauncher.core.remote.OnScreen.overlay) com.example.m3etvlauncher.ui.components.NoteBubble(androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopEnd))
+                com.example.m3etvlauncher.ui.components.SentPicture()
+                }
               }
               }
             }
@@ -317,8 +331,14 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) homePressed++
+        openFrom(intent)
         if (intent.action == Intent.ACTION_SEARCH || intent.action == Intent.ACTION_ASSIST) vm.go(Route.Search)
     }
+
+    /** Screens our own tile and reminders open. */
+    private fun openFrom(i: Intent?) { if (i?.getStringExtra(EXTRA_OPEN) == "remote") vm.go(Route.Remote) else if (i?.getStringExtra(EXTRA_OPEN) == "guide") vm.go(Route.Guide) }
+
+    companion object { const val EXTRA_OPEN = "open" }
 
     override fun onResume() {
         super.onResume()

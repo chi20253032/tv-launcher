@@ -25,6 +25,8 @@ data class Profile(
     val name: String,
     val favorites: List<String> = emptyList(),
     val hidden: Set<String> = emptySet(),
+    /** Kept behind the phone's own lock: in no list or search until unlocked. */
+    val locked: Set<String> = emptySet(),
     val kids: Boolean = false,
     val allowed: Set<String> = emptySet(),   // kids mode: only these apps
     val avatar: Int = 0,
@@ -86,7 +88,7 @@ enum class CardSize(val label: String, val scale: Float) { Small("小（多く�
 enum class KeyAction(val label: String) {
     None("なし"), Search("検索"), Notifications("通知"), QuickSettings("クイック設定"), Settings("設定"),
     AllApps("すべてのアプリ"), Inputs("入力切替"), Screensaver("スクリーンセーバー"), Home("ホーム"), App("アプリを起動"),
-    NotificationShade("通知パネルを開く"), Sleep("画面オフ"),
+    NotificationShade("通知パネルを開く"), Sleep("画面オフ"), Guide("番組表"), Remote("スマホリモコン"),
 }
 
 @Serializable
@@ -114,6 +116,8 @@ fun moveInOrder(visible: List<String>, pkg: String, delta: Int): List<String> {
 
 /** Home rows in display order; users can reorder and hide them. */
 enum class HomeRow(val label: String) {
+    /** What is playing now, with buttons; only there while something plays. */
+    NowPlaying("再生中"),
     WatchNext("続きを見る"), Favorites("お気に入り"),
     /** Apps usually opened around this time of day. */
     Suggested("この時間によく使うアプリ"), Folders("フォルダ"), Recent("最近使ったアプリ"), Trending("話題の作品"),
@@ -137,6 +141,15 @@ enum class BackdropStyle(val label: String) { Mesh("メッシュ"), Gradient("�
 data class PhoneWidget(val id: Int, val rows: Int = 2, val stacked: Boolean = false,
     /** Its place on the phone home: page and cell; -1 = wherever it fits. [span]: width in cells, 0 = the full width. */
     val page: Int = 0, val col: Int = -1, val row: Int = -1, val span: Int = 0)
+
+/** A saved phone home: apps with their places, folders, dock and widgets. */
+@Serializable
+data class PhoneLayout(val id: String = UUID.randomUUID().toString(), val name: String, val favorites: List<String> = emptyList(), val folders: List<AppFolder> = emptyList(),
+    val dock: List<String> = emptyList(), val widgets: List<PhoneWidget> = emptyList())
+
+/** The home as it is now, to be saved as [name]. */
+fun Prefs.layoutNow(name: String, id: String = UUID.randomUUID().toString()) = PhoneLayout(id, name, profile.favorites, profile.folders, phoneDock, phoneWidgets)
+fun Prefs.withLayout(l: PhoneLayout): Prefs = copy(phoneDock = l.dock, phoneWidgets = l.widgets, profiles = profiles.map { if (it.id == profile.id) it.copy(favorites = l.favorites, folders = l.folders) else it })
 
 /** Widgets grouped into stacks, in order: a widget marked stacked joins the group before it. */
 fun List<PhoneWidget>.stacks(): List<List<PhoneWidget>> = fold(mutableListOf<MutableList<PhoneWidget>>()) { acc, w ->
@@ -245,6 +258,10 @@ data class Prefs(
     val phoneDoubleTapSleep: Boolean = true,
     val phoneShowWallpaper: Boolean = true,
     val phoneWidgets: List<PhoneWidget> = emptyList(),
+    val phoneNowPlaying: Boolean = true,
+    val drawerByKind: Boolean = false,
+    /** Phone home layouts saved to switch between. */
+    val phoneLayouts: List<PhoneLayout> = emptyList(),
     val iconPack: String = "",
     val themedIcons: Boolean = false,
     /** Per-app icon: package -> "builtin:<shape>" or "original" (overrides the icon pack for that app). */
@@ -257,6 +274,9 @@ data class Prefs(
     val phoneGestures: Map<String, KeyBinding> = emptyMap(),
     /** Apps in the phone dock, in order; empty = the first five home apps. */
     val phoneDock: List<String> = emptyList(),
+    /** Rules the user made (core.Automation) and programmes to be told about. */
+    val rules: List<com.example.m3etvlauncher.core.Rule> = emptyList(),
+    val reminders: List<com.example.m3etvlauncher.core.Reminder> = emptyList(),
 ) {
     fun gesture(key: String): KeyBinding = phoneGestures[key] ?: when (key) {
         "swipe_up" -> KeyBinding(KeyAction.AllApps)

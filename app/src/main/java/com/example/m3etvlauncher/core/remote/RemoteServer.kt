@@ -7,6 +7,7 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.PersistableBundle
 import com.example.m3etvlauncher.core.App
+import com.example.m3etvlauncher.core.NowPlaying
 import com.example.m3etvlauncher.core.ThemeShare
 import com.example.m3etvlauncher.service.LauncherIme
 import com.example.m3etvlauncher.shizuku.ShizukuManager
@@ -45,7 +46,10 @@ class RemoteServer(private val ctx: Context) : RemoteProtocol.Host {
 
     fun start() {
         if (socket != null) return
-        val s = ServerSocket(0); socket = s; Companion.port = s.localPort
+        val last = RemoteStore.get(ctx).port
+        val s = runCatching { ServerSocket(last) }.getOrElse { ServerSocket(0) }; socket = s
+        if (s.localPort != last) RemoteStore.update(ctx) { it.copy(port = s.localPort) }
+        Companion.port = s.localPort
         thread(name = "remote", isDaemon = true) {
             while (!s.isClosed) {
                 val c = runCatching { s.accept() }.getOrNull() ?: break
@@ -93,10 +97,34 @@ class RemoteServer(private val ctx: Context) : RemoteProtocol.Host {
                     val next = ThemeShare.apply(App.instance.prefs.current(), r.value)
                     if (next == null) Reply(false, "テーマを読み込めませんでした") else { App.instance.prefs.update { ThemeShare.apply(it, r.value) ?: it }; Reply(true, "テーマを送りました") }
                 }
+                "now" -> Reply(true, NowPlaying.track.value?.let { t ->
+                    remoteJson.encodeToString(RemoteTrack.serializer(), RemoteTrack(t.title.take(200), t.artist.take(200), t.playing, t.positionNow(), t.duration, t.speed, t.canPrev, t.canNext, t.canSeek)) }.orEmpty())
+                "art" -> Reply(true, NowPlaying.track.value?.art?.let { runCatching { jpeg(scaled(it, 256), 75).takeIf { j -> j.size < 40_000 }?.b64() }.getOrNull() }.orEmpty())
+                "media" -> NowPlaying.Command.entries.firstOrNull { it.name == r.value }?.let { c ->
+                    if (withContext(Dispatchers.Main) { NowPlaying.send(c) }) Reply(true) else Reply(false, "再生中のものがありません") } ?: Reply(false, "未対応の操作です")
+                "open" -> when {
+                    App.instance.prefs.current().profile.kids -> Reply(false, "テレビがキッズプロフィールのため開けません")
+                    else -> webLink(r.value)?.let { if (OnScreen.openLink(ctx, it)) Reply(true, "テレビで開きました") else Reply(false, "テレビで開けませんでした。テレビ側で Shizuku を起動してください") } ?: Reply(false, "Web のリンクではありません")
+                }
+                "picture_begin" -> { if (App.instance.prefs.current().profile.kids) Reply(false, "テレビがキッズプロフィールのため表示できません") else { picture.begin(); Reply(true) } }
+                "picture_part" -> if (r.value.unb64()?.let(picture::add) == true) Reply(true) else Reply(false, "写真が大きすぎます")
+                "picture_end" -> {
+                    val b = picture.end()?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+                    if (b == null) Reply(false, "写真を読み込めませんでした") else {
+                        OnScreen.picture.value = b
+                        if (OnScreen.bringForward(ctx)) Reply(true, "テレビに表示しました") else { OnScreen.picture.value = null; Reply(false, "テレビ側でホームを開くか、Shizuku を起動してください") }
+                    }
+                }
+                "note" -> if (!RemoteStore.get(ctx).showNotes) Reply(false, "テレビ側で通知の表示がオフです") else {
+                    val n = remoteJson.decodeFromString(RemoteNote.serializer(), r.value)
+                    OnScreen.show(ctx, OnScreen.Note(n.app.take(60), n.title.take(120), n.text.take(300))); Reply(true)
+                }
                 else -> Reply(false, "未対応の操作です")
             }
         } ?: Reply(false, "テレビが応答しませんでした")
     }
+
+    private val picture = PictureParts()
 
     private suspend fun key(code: Int): Reply {
         if (!ShizukuManager.ready) return Reply(false, "テレビ側で Shizuku を起動してください")

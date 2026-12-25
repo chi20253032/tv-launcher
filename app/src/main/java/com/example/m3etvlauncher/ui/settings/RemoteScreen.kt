@@ -111,6 +111,7 @@ private fun TvRemote(vm: LauncherViewModel) {
             RemoteStore.update(ctx) { it.copy(enabled = v) }; RemoteService.sync(ctx)
         } }
         if (on && shizuku != ShizukuState.Ready) item { SettingRow("Shizuku が使えません", "ボタン操作には Shizuku が必要です。文字入力は M3E キーボードでも使えます", trailing = null) { vm.go(com.example.m3etvlauncher.core.Route.LauncherSettings) } }
+        if (on) item { SwitchRow("スマホの通知を画面の隅に出す", "スマホ側で選んだアプリの通知だけが出ます", checked = data?.showNotes == true) { v -> RemoteStore.update(ctx) { it.copy(showNotes = v) } } }
         val phones = data?.phones.orEmpty()
         if (phones.isNotEmpty()) header("許可したスマホ")
         phones.forEach { p -> item(key = p.id) {
@@ -156,9 +157,17 @@ private fun PhoneRemote(vm: LauncherViewModel) {
         if (fresh.isEmpty()) item { Text("探しています…", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         fresh.forEach { f -> item(key = "f" + f.id) { SettingRow(f.name, "押すとつなぎます", Icons.Rounded.Tv) { client.pair(f) { chosen = it.id } } } }
         if (tvs.isNotEmpty()) item { SettingRow("登録したテレビをすべて消す", "もう一度つなぎ直すときに使います", trailing = null) { RemoteStore.update(ctx) { it.copy(tvs = emptyList()) }; client.close(); client.discover() } }
-    } else Remote(tv, message, onBack = { vm.back() }, onList = { chosen = "" },
+    } else {
+        var track by remember { mutableStateOf<com.example.m3etvlauncher.core.NowPlaying.Track?>(null) }
+        // Asks every few seconds while this screen is up; the picture only when the title changed.
+        LaunchedEffect(tv.id) { while (true) { track = client.nowPlaying(tv, track); delay(3_000) } }
+        var notes by remember { mutableStateOf(false) }
+        if (notes) { NoteApps(ui.all, tv) { notes = false }; return }
+        Remote(tv, message, onBack = { vm.back() }, onList = { chosen = "" },
         onKey = { client.send(tv, Request("key", it.name)) }, onText = { client.send(tv, Request("text", it)) },
-        onTheme = { client.send(tv, Request("theme", ThemeShare.export(ui.prefs))) })
+        onTheme = { client.send(tv, Request("theme", ThemeShare.export(ui.prefs))) },
+        track = track, onMedia = { client.send(tv, Request("media", it.name)) }, onNotes = { notes = true })
+    }
     code?.let { c ->
         M3EDialog(onDismissRequest = {}, title = { Text("番号を確認") }, text = { Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
             Text("テレビに同じ番号が出ていたら、テレビで「許可」を押してください。違うときは「許可しない」を選んでください。")
@@ -170,9 +179,12 @@ private fun PhoneRemote(vm: LauncherViewModel) {
 /** The remote itself. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun Remote(tv: Peer, message: String?, onBack: () -> Unit, onList: () -> Unit, onKey: (RemoteKey) -> Unit, onText: (String) -> Unit, onTheme: () -> Unit) {
+internal fun Remote(tv: Peer, message: String?, onBack: () -> Unit, onList: () -> Unit, onKey: (RemoteKey) -> Unit, onText: (String) -> Unit, onTheme: () -> Unit,
+    track: com.example.m3etvlauncher.core.NowPlaying.Track? = null, onMedia: (com.example.m3etvlauncher.core.NowPlaying.Command) -> Unit = {}, onNotes: () -> Unit = {}) {
     val c = MaterialTheme.colorScheme
+    var pad by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     SettingsPage(tv.name, onBack = onBack, subtitle = message) {
+        track?.let { t -> item(key = "now") { com.example.m3etvlauncher.ui.components.NowPlayingCard(t, Modifier.fillMaxWidth(), onCommand = onMedia) } }
         item { Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             var text by remember { mutableStateOf("") }
             fun send() { if (text.isNotEmpty()) { onText(text); text = "" } }
@@ -185,7 +197,9 @@ internal fun Remote(tv: Peer, message: String?, onBack: () -> Unit, onList: () -
                 Key(Icons.Rounded.PowerSettingsNew, "画面オフ") { onKey(RemoteKey.Sleep) }
                 Key(Icons.Rounded.Tv, "画面オン") { onKey(RemoteKey.Wake) }
             }
-            Box(Modifier.widthIn(max = 280.dp).fillMaxWidth().aspectRatio(1f).clip(MaterialShapes.Cookie12Sided.toShape()).background(c.surfaceContainerHigh)) {
+            TextButton(onClick = { pad = !pad }, modifier = Modifier.testTag("pad_switch")) { Text(if (pad) "方向ボタンにする" else "タッチパッドにする") }
+            if (pad) TouchPad(onKey)
+            else Box(Modifier.widthIn(max = 280.dp).fillMaxWidth().aspectRatio(1f).clip(MaterialShapes.Cookie12Sided.toShape()).background(c.surfaceContainerHigh)) {
                 val m = 74.dp
                 Key(Icons.Rounded.KeyboardArrowUp, "上", Modifier.align(Alignment.TopCenter).padding(top = 10.dp), m, Color.Transparent, repeat = true) { onKey(RemoteKey.Up) }
                 Key(Icons.Rounded.KeyboardArrowDown, "下", Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp), m, Color.Transparent, repeat = true) { onKey(RemoteKey.Down) }
@@ -210,6 +224,7 @@ internal fun Remote(tv: Peer, message: String?, onBack: () -> Unit, onList: () -
             }
         } }
         item { SettingRow("このスマホのテーマをテレビに送る", "色・背景・内蔵アイコンをテレビにも使います", trailing = null) { onTheme() } }
+        item { SettingRow("スマホの通知をテレビに出す", "選んだアプリの通知だけを送ります") { onNotes() } }
         item { SettingRow("別のテレビ", "登録したテレビの一覧") { onList() } }
     }
 }
@@ -236,4 +251,43 @@ private fun Key(icon: ImageVector?, label: String, modifier: Modifier = Modifier
         val on = if (color == c.primary && !down) c.onPrimary else c.onSurface
         if (icon != null) Icon(icon, null, Modifier.size(size * 0.45f), tint = on) else Text(label, color = on, style = MaterialTheme.typography.titleLarge)
     }
+}
+
+/** Which apps' notifications go to the TV. None until picked. */
+@Composable
+private fun NoteApps(apps: List<com.example.m3etvlauncher.data.AppEntry>, tv: Peer, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val data by RemoteStore.data.collectAsStateWithLifecycle()
+    val connected by com.example.m3etvlauncher.service.NotificationService.connected.collectAsStateWithLifecycle()
+    val on = data?.noteApps.orEmpty()
+    androidx.activity.compose.BackHandler { onBack() }
+    SettingsPage("テレビに出す通知", onBack = onBack, subtitle = if (connected) "選んだアプリの通知の文がテレビに出ます。テレビ側でも「スマホの通知を画面の隅に出す」をオンにしてください" else "通知の読み取りの許可が必要です") {
+        if (!connected) item { SettingRow("通知の読み取りを許可する") { runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } } }
+        apps.sortedBy { if (it.packageName in on) 0 else 1 }.forEach { a -> item(key = a.packageName) {
+            SwitchRow(a.label, checked = a.packageName in on) { v -> RemoteStore.update(ctx) { d -> d.copy(noteTv = tv.id, noteApps = if (v) d.noteApps + a.packageName else d.noteApps - a.packageName) } }
+        } }
+    }
+}
+
+/** Slide to move, tap for OK. Each step of the finger is one press of an arrow. */
+@Composable
+internal fun TouchPad(onKey: (RemoteKey) -> Unit) {
+    val send by rememberUpdatedState(onKey)
+    val haptic = LocalHapticFeedback.current
+    val c = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxWidth().aspectRatio(1.3f).clip(RoundedCornerShape(32.dp)).background(c.surfaceContainerHigh).testTag("touch_pad")
+        .semantics { contentDescription = "タッチパッド" }
+        .pointerInput(Unit) { detectTapGestures { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); send(RemoteKey.Ok) } }
+        .pointerInput(Unit) {
+            val step = 44.dp.toPx(); var x = 0f; var y = 0f
+            androidx.compose.foundation.gestures.detectDragGestures(onDragStart = { x = 0f; y = 0f }) { ch, d ->
+                ch.consume(); x += d.x; y += d.y
+                fun go(k: RemoteKey) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); send(k) }
+                // The stronger direction wins, and the other starts over, so a slanted slide goes straight.
+                while (kotlin.math.abs(x) >= step || kotlin.math.abs(y) >= step) {
+                    if (kotlin.math.abs(x) >= kotlin.math.abs(y)) { go(if (x > 0) RemoteKey.Right else RemoteKey.Left); x -= step * kotlin.math.sign(x); y = 0f }
+                    else { go(if (y > 0) RemoteKey.Down else RemoteKey.Up); y -= step * kotlin.math.sign(y); x = 0f }
+                }
+            }
+        }, contentAlignment = Alignment.Center) { Text("すべらせて移動 ・ 軽く押して決定", color = c.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
 }

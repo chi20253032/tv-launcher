@@ -173,6 +173,7 @@ fun InputsScreen(vm: LauncherViewModel) {
     var iconFor by remember { mutableStateOf<InputItem?>(null) }
     var pick by remember { mutableStateOf(false) }
     SettingsPage("入力切替", onBack = { vm.back() }, subtitle = if (inputs.isEmpty()) "この端末には切り替えられる入力がありません" else null) {
+        item(key = "guide") { SettingRow("番組表", "放送中と、このあとの番組", Icons.Rounded.LiveTv) { vm.go(Route.Guide) } }
         item(key = "hdmi_prompt") {
             com.example.m3etvlauncher.ui.components.SwitchRow("つないだら切り替えを提案", "HDMI機器の電源が入ったときに聞きます", prefs.hdmiPrompt) { v -> vm.updatePrefs { it.copy(hdmiPrompt = v) } }
         }
@@ -209,7 +210,8 @@ val INPUT_ICONS = linkedMapOf(
 
 /** Full-screen TvView tuned to a passthrough input or the tuner's channels; falls back to the system TV app. */
 @Composable
-fun LiveTvScreen(vm: LauncherViewModel, inputId: String, passthrough: Boolean) {
+fun LiveTvScreen(vm: LauncherViewModel, inputId: String, passthrough: Boolean, channelId: Long = -1) {
+    val target: Uri = when { passthrough -> TvContract.buildChannelUriForPassthroughInput(inputId); channelId >= 0 -> TvContract.buildChannelUri(channelId); else -> TvContract.buildChannelsUriForInput(inputId) }
     val ctx = LocalContext.current
     var failed by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(Color.Black).focusable()) {
@@ -219,9 +221,7 @@ fun LiveTvScreen(vm: LauncherViewModel, inputId: String, passthrough: Boolean) {
                     override fun onConnectionFailed(inputId: String?) { failed = true }
                     override fun onDisconnected(inputId: String?) { failed = true }
                 })
-                val uri: Uri = if (passthrough) TvContract.buildChannelUriForPassthroughInput(inputId)
-                else TvContract.buildChannelsUriForInput(inputId)
-                runCatching { tune(inputId, uri) }.onFailure { failed = true }
+                runCatching { tune(inputId, target) }.onFailure { failed = true }
             }
         }, modifier = Modifier.fillMaxSize())
         if (failed) Text(
@@ -232,8 +232,7 @@ fun LiveTvScreen(vm: LauncherViewModel, inputId: String, passthrough: Boolean) {
     LaunchedEffect(failed) {
         if (failed) {
             delay(1200)
-            vm.launchIntent(Intent(Intent.ACTION_VIEW,
-                if (passthrough) TvContract.buildChannelUriForPassthroughInput(inputId) else TvContract.buildChannelsUriForInput(inputId)))
+            vm.launchIntent(Intent(Intent.ACTION_VIEW, target))
             vm.back()
         }
     }

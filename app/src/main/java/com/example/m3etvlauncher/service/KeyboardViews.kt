@@ -117,13 +117,18 @@ private val phoneNum = listOf("1234567890", "@#%&*-+=()", "!?\"':;/,_")
 
 /** Touch keyboard: kana by flicking, letters and symbols on rows that share the width. */
 @Composable
-internal fun PhoneKeyboard(mode: KbMode, shift: Boolean, composing: Boolean, candidates: List<String>, onCandidate: (Int) -> Unit, onAction: (KbAction) -> Unit) {
+internal fun PhoneKeyboard(mode: KbMode, shift: Boolean, composing: Boolean, candidates: List<String>, onCandidate: (Int) -> Unit, side: Int = 0, clips: List<String> = emptyList(), onAction: (KbAction) -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().navigationBarsPadding(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.fillMaxWidth().navigationBarsPadding(), contentAlignment = when { side < 0 -> Alignment.TopStart; side > 0 -> Alignment.TopEnd; else -> Alignment.TopCenter }) {
             // On a tablet or in landscape the keys stop growing instead of spreading across the screen.
-            Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(4.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                CandidateBar(candidates, -1, onCandidate)
-                if (mode == KbMode.Kana) KanaPad(composing, onAction) else Letters(mode, shift, onAction)
+            Column(Modifier.widthIn(max = if (side == 0) 640.dp else 400.dp).fillMaxWidth(if (side == 0) 1f else 0.8f).padding(4.dp).testTag("keys"), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (candidates.isEmpty()) ToolBar(onAction) else CandidateBar(candidates, -1, onCandidate)
+                when (mode) {
+                    KbMode.Kana -> KanaPad(composing, onAction)
+                    KbMode.Emoji -> EmojiPad(onAction)
+                    KbMode.Clip -> ClipPad(clips, onAction)
+                    else -> Letters(mode, shift, onAction)
+                }
             }
         }
     }
@@ -168,7 +173,7 @@ private fun Letters(mode: KbMode, shift: Boolean, onAction: (KbAction) -> Unit) 
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
-        KbMode.entries.filter { it != mode }.forEach { SideKey(it.label, KbAction.Mode(it), Modifier.weight(1.5f).height(h), onAction) }
+        listOf(KbMode.Abc, KbMode.Kana, KbMode.Num).filter { it != mode }.forEach { SideKey(it.label, KbAction.Mode(it), Modifier.weight(1.5f).height(h), onAction) }
         TouchKey(".", Modifier.weight(1f).height(h), MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface) { onAction(KbAction.Text(".")) }
         SideKey("空白", KbAction.Space, Modifier.weight(3.5f).height(h), onAction)
         SideKey("⏎", KbAction.Enter, Modifier.weight(1.8f).height(h), onAction, strong = true)
@@ -247,4 +252,54 @@ private fun FlickKey(f: Flick, modifier: Modifier, onText: (String) -> Unit) {
             }
         }
     }
+}
+
+/** Shown in place of the candidates while nothing is being converted. */
+@Composable
+private fun ToolBar(onAction: (KbAction) -> Unit) = Row(Modifier.fillMaxWidth().height(44.dp).testTag("tools"), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    listOf(Triple("😀", "絵文字", KbAction.Mode(KbMode.Emoji)), Triple("📋", "コピー履歴", KbAction.Mode(KbMode.Clip)), Triple("⇆", "片手用に寄せる", KbAction.Side)).forEach { (t, d, a) ->
+        Box(Modifier.height(38.dp).clip(RoundedCornerShape(12.dp)).clickable { onAction(a) }.semantics { contentDescription = d }.testTag("tool_$t").padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+            Text(t, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        }
+    }
+}
+
+@Composable
+private fun PadFooter(onAction: (KbAction) -> Unit, extra: @Composable () -> Unit = {}) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    listOf(KbMode.Abc, KbMode.Kana).forEach { SideKey(it.label, KbAction.Mode(it), Modifier.weight(1f).height(50.dp), onAction) }
+    extra()
+    SideKey("⌫", KbAction.Delete, Modifier.weight(1f).height(50.dp), onAction)
+}
+
+@Composable
+private fun EmojiPad(onAction: (KbAction) -> Unit) {
+    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Adaptive(44.dp), Modifier.fillMaxWidth().height(160.dp).testTag("emoji")) {
+        items(Emoji.all.size) { i -> val e = Emoji.all[i]
+            Box(Modifier.height(44.dp).clip(RoundedCornerShape(12.dp)).clickable { onAction(KbAction.Text(e)) }, contentAlignment = Alignment.Center) { Text(e, style = MaterialTheme.typography.headlineSmall) } }
+    }
+    PadFooter(onAction)
+}
+
+@Composable
+private fun ClipPad(clips: List<String>, onAction: (KbAction) -> Unit) {
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().height(160.dp).testTag("clips"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (clips.isEmpty()) item { Text("コピーしたものはありません。コピーから 1 時間だけここに残り、保存はしません", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        items(clips.size) { i ->
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest).clickable { onAction(KbAction.Text(clips[i])) }.padding(12.dp)) {
+                Text(clips[i], maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+            }
+        }
+    }
+    PadFooter(onAction) { if (clips.isNotEmpty()) SideKey("履歴を消す", KbAction.ClipClear, Modifier.height(50.dp).widthIn(min = 96.dp), onAction) }
+}
+
+/** Emoji every supported Android version can draw. */
+internal object Emoji {
+    val all: List<String> = ("😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😌 😍 😘 😗 😙 😚 😋 😜 😝 😛 🤑 🤗 🤓 😎 🤡 🤠 😏 😒 😞 😔 😟 😕 🙁 😣 😖 😫 😩 " +
+        "😤 😠 😡 😶 😐 😑 😯 😦 😧 😮 😲 😵 😳 😱 😨 😰 😢 😥 🤤 😭 😓 😪 😴 🙄 🤔 🤥 😬 🤐 🤢 🤧 😷 🤒 🤕 😈 👿 👻 💀 👽 🤖 🎃 " +
+        "👍 👎 👌 ✌ 🤞 🤘 🤙 👈 👉 👆 👇 ☝ ✋ 👋 👏 🙌 👐 🙏 🤝 💪 ❤ 💛 💚 💙 💜 🖤 💔 💕 💞 💓 💗 💖 💘 💝 ✨ ⭐ 🌟 💫 🔥 💯 " +
+        "🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🐔 🐧 🐦 🐤 🦆 🌸 🌹 🌻 🌷 🍀 🍁 🍂 🌲 🌈 ☀ ⛅ ☁ ☔ ❄ ⛄ ⚡ 🌙 🌊 🍎 🍊 " +
+        "🍋 🍌 🍉 🍇 🍓 🍑 🍅 🌽 🍞 🧀 🍔 🍟 🍕 🍝 🍜 🍣 🍙 🍚 🍛 🍢 🍡 🍦 🍰 🎂 🍫 🍬 🍩 🍪 ☕ 🍵 🍺 🍻 🥂 🍷 ⚽ ⚾ 🏀 🎾 🎮 🎲 " +
+        "🎵 🎶 🎤 🎧 🎸 🎹 🎬 📷 📺 📱 💻 ⌚ ⏰ 💡 🔋 🔍 🔑 🔒 📌 ✂ 📖 📝 ✏ 📅 ✉ 📦 🎁 🎉 🎊 🎈 🚗 🚌 🚃 🚄 ✈ 🚢 🚲 🏠 🏢 🏥 " +
+        "⭕ ❌ ❗ ❓ ⚠ 🚫 ✅ ➡ ⬅ ⬆ ⬇ 🔁 🆗 🆕 🆓 🔴 🔵 ⚪ ⚫ 🏁 🎌 🇯🇵 💤 💢 💦 💨 💬 💭 👀 👑 👓 👕 👗 👟 🎩 💄 💍 💎 💰 💴").split(" ")
 }

@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
+import com.example.m3etvlauncher.core.ClipHistory
 import com.example.m3etvlauncher.core.Composer
 import com.example.m3etvlauncher.core.DeviceKind
 import com.example.m3etvlauncher.core.ImeDictionary
@@ -50,7 +51,7 @@ class LauncherIme : InputMethodService() {
     private var regionSeen = false
     private var lookup: Job? = null
     private val phone by lazy { !DeviceKind.isTvDevice(this) }
-    private val composer = Composer { r -> ImeDictionary.converter?.candidates(r, ImeDictionary.learned(this)) ?: listOf(KanaKanji.Candidate(r, r.length), KanaKanji.Candidate(KanaKanji.katakana(r), r.length)) }
+    private val composer = Composer { r -> ImeDictionary.converter?.candidates(r, ImeDictionary.learned(this))?.let { ImeDictionary.mix(r, ImeDictionary.userWords(this), it) } ?: listOf(KanaKanji.Candidate(r, r.length), KanaKanji.Candidate(KanaKanji.katakana(r), r.length)) }
     /** Our own visibility flag: isInputViewShown can read false on some TVs while the keyboard is on screen. */
     @Volatile private var visible = false
     private var inputView: View? = null
@@ -59,6 +60,8 @@ class LauncherIme : InputMethodService() {
         super.onCreate()
         owners.create(); owners.resume(); current = this
         scope.launch(Dispatchers.IO) { ImeDictionary.load(this@LauncherIme) }
+        side = getSharedPreferences("ime", MODE_PRIVATE).getInt("side", 0)
+        getSystemService(android.content.ClipboardManager::class.java)?.addPrimaryClipChangedListener(clipChanged)
     }
 
     override fun onCreateInputView(): View {
@@ -67,12 +70,20 @@ class LauncherIme : InputMethodService() {
             owners.attach(this)
             setContent {
                 LauncherTheme(ThemeSeed.Dynamic) {
-                    if (phone) PhoneKeyboard(mode, shift, composing, bar, onCandidate = { tick(); pickCandidate(it) }) { tick(); act(it) }
+                    if (phone) PhoneKeyboard(mode, shift, composing, bar, side = side, clips = clipList, onCandidate = { tick(); pickCandidate(it) }) { tick(); act(it) }
                     else KeyboardView(layout(), row, col, bar, onCandidate = ::pickCandidate) { r, c -> row = r; col = c; press() }
                 }
             }
         }.also { inputView = it }
     }
+
+    /** One-handed on a phone: -1 left, 1 right, 0 full width. */
+    private var side by mutableIntStateOf(0)
+    private val clips = ClipHistory()
+    private var clipList by mutableStateOf<List<String>>(emptyList())
+    private val clipChanged = android.content.ClipboardManager.OnPrimaryClipChangedListener { clips.take(this, secret); clipList = clips.list() }
+    /** Which page of emoji the TV grid shows. */
+    private var emojiPage by mutableIntStateOf(0)
 
     private fun tick() { inputView?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
 
@@ -94,7 +105,7 @@ class LauncherIme : InputMethodService() {
         if (!restarting) { row = 1; col = 0 }
         mode = when (info?.inputType?.and(InputType.TYPE_MASK_CLASS)) {
             InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE -> KbMode.Num
-            else -> if (secret) KbMode.Abc else mode
+            else -> if (secret || mode == KbMode.Emoji || mode == KbMode.Clip) KbMode.Abc else mode
         }
     }
 
@@ -122,10 +133,14 @@ class LauncherIme : InputMethodService() {
 
     /** The current grid: character rows plus the special-key row. */
     private fun layout(): List<List<KbKey>> {
-        val chars = when (mode) { KbMode.Abc -> abcRows; KbMode.Kana -> kanaRows; KbMode.Num -> numRows }.map { r ->
+        val chars = when (mode) { KbMode.Abc -> abcRows; KbMode.Kana -> kanaRows; KbMode.Num -> numRows
+            KbMode.Emoji -> Emoji.all.chunked(40).let { it[emojiPage.coerceIn(0, it.lastIndex)] }.chunked(10)
+            KbMode.Clip -> clipList.take(8).map { listOf(it) }.ifEmpty { listOf(listOf("")) }
+        }.map { r ->
             r.map { k ->
                 when {
                     k == "゛" -> KbKey(k, KbAction.Voice)
+                    mode == KbMode.Clip -> KbKey(k.replace('\n', ' ').take(60).ifEmpty { "コピーしたものはありません" }, KbAction.Text(k))
                     mode == KbMode.Abc && shift -> KbKey(k.uppercase(), KbAction.Text(k.uppercase()))
                     mode == KbMode.Kana && small -> (smallKana[k[0]]?.toString() ?: k).let { KbKey(it, KbAction.Text(it)) }
                     else -> KbKey(k, KbAction.Text(k))
@@ -135,6 +150,8 @@ class LauncherIme : InputMethodService() {
         val special = buildList {
             KbMode.entries.filter { it != mode }.forEach { add(KbKey(it.label, KbAction.Mode(it), 1.4f)) }
             if (mode == KbMode.Abc) add(KbKey(if (shift) "abc" else "ABC⇧", KbAction.Shift, 1.4f))
+            if (mode == KbMode.Emoji) add(KbKey("次の絵文字", KbAction.EmojiNext, 2f))
+            if (mode == KbMode.Clip && clipList.isNotEmpty()) add(KbKey("履歴を消す", KbAction.ClipClear, 2f))
             if (mode == KbMode.Kana) add(KbKey(if (small) "大" else "小", KbAction.Small, 1f))
             add(KbKey(if (composing) "変換" else "空白", KbAction.Space, 3f))
             add(KbKey("⌫", KbAction.Delete, 1.4f))
@@ -168,7 +185,8 @@ class LauncherIme : InputMethodService() {
         lookup = scope.launch {
             val (words, more) = withContext(Dispatchers.Default) {
                 val c = ImeDictionary.load(this@LauncherIme) ?: return@withContext emptyList<KanaKanji.Candidate>() to emptyList<String>()
-                c.candidates(reading, ImeDictionary.learned(this@LauncherIme)) to c.predict(reading)
+                ImeDictionary.mix(reading, ImeDictionary.userWords(this@LauncherIme), c.candidates(reading, ImeDictionary.learned(this@LauncherIme))) to
+                    (ImeDictionary.userWords(this@LauncherIme).filter { it.reading.startsWith(reading) && it.reading != reading }.map { it.text } + c.predict(reading)).distinct()
             }
             if (composer.reading != reading) return@launch
             if (words.isNotEmpty()) composer.offer(reading, words)
@@ -198,6 +216,9 @@ class LauncherIme : InputMethodService() {
         val ic = currentInputConnection
         when (a) {
             is KbAction.Text -> if (mode == KbMode.Kana && !secret) apply(composer.type(a.text)) else { finishTyping(); ic?.commitText(a.text, 1) }
+            KbAction.EmojiNext -> { emojiPage = (emojiPage + 1) % ((Emoji.all.size + 39) / 40) }
+            KbAction.ClipClear -> { clips.clear(); clipList = emptyList(); row = 0; col = 0 }
+            KbAction.Side -> { side = when (side) { 0 -> 1; 1 -> -1; else -> 0 }; getSharedPreferences("ime", MODE_PRIVATE).edit().putInt("side", side).apply() }
             KbAction.Voice -> mark(Kana::voice)
             KbAction.Cycle -> mark(Kana::cycle)
             KbAction.Space -> if (composer.active) apply(composer.next()) else ic?.commitText(if (mode == KbMode.Kana) "　" else " ", 1)
@@ -209,7 +230,7 @@ class LauncherIme : InputMethodService() {
             KbAction.Close -> requestHideSelf(0)
             KbAction.Shift -> shift = !shift
             KbAction.Small -> small = !small
-            is KbAction.Mode -> { finishTyping(); mode = a.mode; row = 1.coerceAtMost(layout().lastIndex); col = 0 }
+            is KbAction.Mode -> { finishTyping(); if (a.mode == KbMode.Clip) clipList = clips.list(); mode = a.mode; row = if (mode == KbMode.Clip) 0 else 1.coerceAtMost(layout().lastIndex); col = 0 }
         }
         // On a phone, shift is for one letter.
         if (phone && shift && a is KbAction.Text) shift = false
@@ -290,10 +311,10 @@ class LauncherIme : InputMethodService() {
 
     companion object { @Volatile var current: LauncherIme? = null; private set }
 
-    override fun onDestroy() { if (current === this) current = null; scope.cancel(); owners.destroy(); super.onDestroy() }
+    override fun onDestroy() { if (current === this) current = null; getSystemService(android.content.ClipboardManager::class.java)?.removePrimaryClipChangedListener(clipChanged); scope.cancel(); owners.destroy(); super.onDestroy() }
 }
 
-enum class KbMode(val label: String) { Abc("ABC"), Kana("かな"), Num("123") }
+enum class KbMode(val label: String) { Abc("ABC"), Kana("かな"), Num("123"), Emoji("😀"), Clip("📋") }
 
 sealed interface KbAction {
     data class Text(val text: String) : KbAction
@@ -308,6 +329,10 @@ sealed interface KbAction {
     data object Close : KbAction
     data object Shift : KbAction
     data object Small : KbAction
+    data object EmojiNext : KbAction
+    data object ClipClear : KbAction
+    /** One-handed: right, left, off. */
+    data object Side : KbAction
 }
 
 data class KbKey(val label: String, val action: KbAction, val weight: Float = 1f)
