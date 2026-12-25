@@ -337,7 +337,7 @@ jobs:
           script: |
             adb install -r -g app/build/outputs/apk/debug/app-debug.apk || touch tests_failed
             adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || touch tests_failed
-            adb logcat -G 4M; (nohup adb logcat -s ScreensTest:* AndroidRuntime:E > live.txt 2>&1 &)
+            adb logcat -G 4M; (nohup adb logcat -s ScreensTest:* AndroidRuntime:E > live.txt 2>&1 &); (nohup adb logcat -b main,system,events,crash "*:W" ActivityManager:I am_kill:I am_crash:I am_proc_died:I > events.txt 2>&1 &)
             timeout 480 adb shell am instrument -w -r -e class com.example.m3etvlauncher.ScreensTest com.example.m3etvlauncher.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1; grep -q "^OK (" instrument.txt || { echo "retrying once"; adb shell am force-stop com.example.m3etvlauncher; timeout 480 adb shell am instrument -w -r -e class com.example.m3etvlauncher.ScreensTest com.example.m3etvlauncher.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1; }; grep -q "^OK (" instrument.txt || touch tests_failed
             adb pull /sdcard/Android/data/com.example.m3etvlauncher/files/shots shots || true
             adb logcat -d -t 20000 > all.txt || true
@@ -349,7 +349,10 @@ jobs:
           grep -E "FAILURES|^OK|Tests run|INSTRUMENTATION_STATUS: stack|shortMsg" -A10 instrument.txt | head -150 || true
           grep -E "HANG|^ *at |ScreensTest: (start|end)|\.kt:|\.java:" live.txt | cut -c1-220 | head -700 || true
           if [ -f tests_failed ]; then
-            echo "--- busiest log tags"; awk '{print $5" "$6}' all.txt | sort | uniq -c | sort -rn | head -15; tail -40 all.txt | cut -c1-300; cat top.txt || true
+            echo "--- busiest log tags"; awk '{print $5" "$6}' all.txt | sort | uniq -c | sort -rn | head -15; cat top.txt || true
+            echo "--- JavaBinder"; grep " JavaBinder" all.txt | cut -d' ' -f3- | sed 's/  */ /g; s/^[^ ]* //' | sort | uniq -c | sort -rn | head -40 | cut -c1-300
+            echo "--- first"; grep -m1 -B60 -A30 " JavaBinder" events.txt | cut -c1-300 || true
+            echo "--- ends"; grep -E "am_kill|am_crash|am_proc_died|Watchdog|lowmemorykiller|FATAL|has died|Killing" events.txt | tail -60 | cut -c1-260
           fi
           for f in shots/*.jpg; do [ -f "$f" ] || continue; echo "===SHOT $(basename "$f")==="; base64 -w0 "$f"; echo; echo "===END==="; done
       - name: Fail if tests failed

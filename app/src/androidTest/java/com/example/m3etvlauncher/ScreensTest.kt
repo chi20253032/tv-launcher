@@ -43,18 +43,28 @@ import java.io.File
 class ScreensTest {
     @get:Rule val rule = createAndroidComposeRule<MainActivity>()
 
-    /** When a test hangs, says where: the main and test threads' stacks go to the log every 20 seconds after two minutes. */
+    /** When a test hangs, also between tests, says where: the main and test threads' stacks go to the log after 90 quiet seconds. */
     @get:Rule val hang = org.junit.rules.TestRule { base, d -> object : org.junit.runners.model.Statement() {
         override fun evaluate() {
-            val test = Thread.currentThread(); val main = android.os.Looper.getMainLooper().thread
-            Log.i("ScreensTest", "start ${d.methodName}")
-            val w = kotlin.concurrent.thread(isDaemon = true) { runCatching {
-                Thread.sleep(120_000)
-                repeat(6) { for (t in listOf(main, test)) Log.e("ScreensTest", "HANG ${d.methodName} ${t.name} ${t.state}\n" + t.stackTrace.take(45).joinToString("\n")); Thread.sleep(20_000) }
-            } }
-            try { base.evaluate() } finally { w.interrupt(); Log.i("ScreensTest", "end ${d.methodName}") }
+            Watch.on("start ${d.methodName}")
+            try { base.evaluate() } finally { Watch.on("end ${d.methodName}") }
         }
     } }
+
+    private object Watch {
+        @Volatile private var at = 0L
+        @Volatile private var test: Thread? = null
+        fun on(what: String) {
+            Log.i("ScreensTest", what); at = System.nanoTime()
+            if (test == null) kotlin.concurrent.thread(isDaemon = true) { while (true) {
+                Thread.sleep(15_000)
+                val quiet = (System.nanoTime() - at) / 1_000_000_000
+                if (quiet in 90..200) for (t in listOf(android.os.Looper.getMainLooper().thread, test)) if (t != null)
+                    Log.e("ScreensTest", "HANG ${quiet}s ${t.name} ${t.state}\n" + t.stackTrace.take(45).joinToString("\n"))
+            } }
+            test = Thread.currentThread()
+        }
+    }
 
     private val shotDir: File by lazy {
         File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null), "shots").apply { mkdirs() }
