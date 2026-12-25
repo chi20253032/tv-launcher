@@ -78,6 +78,17 @@ class V7Test {
         h.clear(); assertTrue(h.list().isEmpty())
     }
 
+    /** Android 12 reports a change each time the clipboard is read: that must not lead to reading again. */
+    @Test fun readingTheClipboardDoesNotLoop() {
+        var t = 10_000L; val h = ClipHistory { t }
+        assertTrue(h.changed(false)); assertTrue(h.isNew(5)); assertFalse(h.isNew(5)); assertTrue(h.isNew(6))
+        var reads = 0
+        // What the device does: every reading is answered by another report 5 ms later, for ten seconds.
+        val f = ClipHistory::class.java.getDeclaredField("readAt").apply { isAccessible = true }
+        repeat(2_000) { if (h.changed(false)) { reads++; f.setLong(h, t) }; t += 5 }
+        assertTrue("read $reads times", reads <= 7)
+    }
+
     @Test fun savedLayoutBringsTheHomeBack() {
         val a = Prefs().let { p -> p.copy(phoneDock = listOf("x"), profiles = p.profiles.map { it.copy(favorites = listOf("a", "b")) }) }
         val saved = a.layoutNow("仕事")

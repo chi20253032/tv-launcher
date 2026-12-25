@@ -81,7 +81,7 @@ class LauncherIme : InputMethodService() {
     private var side by mutableIntStateOf(0)
     private val clips = ClipHistory()
     private var clipList by mutableStateOf<List<String>>(emptyList())
-    private val clipChanged = android.content.ClipboardManager.OnPrimaryClipChangedListener { if (keepClips()) clips.take(this, secret); clipList = clips.list() }
+    private val clipChanged = android.content.ClipboardManager.OnPrimaryClipChangedListener { if (clips.changed(secret) && keepClips()) { clips.take(this, secret); clipList = clips.list() } }
     private fun keepClips() = getSharedPreferences("ime", MODE_PRIVATE).getBoolean("clips", true).also { if (!it) clips.clear() }
     /** Which page of emoji the TV grid shows. */
     private var emojiPage by mutableIntStateOf(0)
@@ -231,7 +231,7 @@ class LauncherIme : InputMethodService() {
             KbAction.Close -> requestHideSelf(0)
             KbAction.Shift -> shift = !shift
             KbAction.Small -> small = !small
-            is KbAction.Mode -> { finishTyping(); if (a.mode == KbMode.Clip) { keepClips(); clipList = clips.list() }; mode = a.mode; row = if (mode == KbMode.Clip) 0 else 1.coerceAtMost(layout().lastIndex); col = 0 }
+            is KbAction.Mode -> { finishTyping(); if (a.mode == KbMode.Clip) { if (keepClips()) clips.take(this, secret); clipList = clips.list() }; mode = a.mode; row = if (mode == KbMode.Clip) 0 else 1.coerceAtMost(layout().lastIndex); col = 0 }
         }
         // On a phone, shift is for one letter.
         if (phone && shift && a is KbAction.Text) shift = false
