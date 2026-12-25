@@ -119,7 +119,7 @@ class LaunchAnimationTest {
         rule.waitUntil(10_000) { runCatching { rule.activity.hasWindowFocus() }.getOrDefault(false) }
         rule.runOnUiThread { vm.replace(Route.Home) }
         settle(2500)
-        val pkg = vm.ui.value.all.map { it.packageName }.first { it != ctx.packageName && LaunchAnim.bounds.containsKey(it) }
+        val pkg = vm.ui.value.all.map { it.packageName }.first { p -> p != ctx.packageName && LaunchAnim.bounds[p]?.let { it.width > 0f && it.height > 0f } == true }   // a card on the screen
         LaunchAnim.lastStartNanos = 0L
         rule.runOnUiThread { vm.launch(pkg) }
         rule.waitUntil(2_000) { LaunchAnim.lastStartNanos != 0L }

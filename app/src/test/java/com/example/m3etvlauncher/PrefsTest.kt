@@ -46,7 +46,7 @@ class PrefsTest {
 
     @Test fun rows_appendsRowsMissingFromOldSaves() {
         val p = Prefs(homeRows = listOf(RowSetting(HomeRow.OtherApps), RowSetting(HomeRow.Favorites)))
-        assertEquals(HomeRow.OtherApps, p.rows.first().row)
+        assertEquals(listOf(HomeRow.NowPlaying, HomeRow.OtherApps), p.rows.take(2).map { it.row })   // the playing card on top, the saved order after it
         assertEquals(HomeRow.entries.toSet(), p.rows.map { it.row }.toSet())
     }
 
