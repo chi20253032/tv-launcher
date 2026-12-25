@@ -235,7 +235,7 @@ class PhoneTest {
         rule.runOnUiThread { vm.setLocked(app.packageName, true) }; settle()
         assertTrue(vm.ui.value.all.none { it.packageName == app.packageName })
         assertEquals(listOf(app.packageName), vm.ui.value.lockedApps.map { it.packageName })
-        rule.onNodeWithTag("phone_home").performTouchInput { swipeUp() }; settle(1500)
+        rule.onNodeWithTag("phone_home").performTouchInput { swipeUp(startY = bottom * 0.7f, endY = bottom * 0.2f) }; settle(1500)
         rule.onNodeWithTag("locked_space").assertExists()
         rule.onNodeWithTag("by_kind").performClick(); settle()
         assertTrue(vm.ui.value.prefs.drawerByKind)
