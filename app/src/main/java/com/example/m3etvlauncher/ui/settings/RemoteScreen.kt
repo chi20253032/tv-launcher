@@ -73,6 +73,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.m3etvlauncher.LauncherViewModel
 import com.example.m3etvlauncher.core.ThemeShare
 import com.example.m3etvlauncher.core.remote.Peer
@@ -161,7 +162,8 @@ private fun PhoneRemote(vm: LauncherViewModel) {
     } else {
         var track by remember { mutableStateOf<com.example.m3etvlauncher.core.NowPlaying.Track?>(null) }
         // Asks every few seconds while this screen is up; the picture only when the title changed.
-        LaunchedEffect(tv.id) { while (true) { track = client.nowPlaying(tv, track); delay(3_000) } }
+        val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+        LaunchedEffect(tv.id) { owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) { while (true) { track = client.nowPlaying(tv, track); delay(3_000) } } }
         var notes by remember { mutableStateOf(false) }
         if (notes) { NoteApps(ui.all, tv) { notes = false }; return }
         Remote(tv, message, onBack = { vm.back() }, onList = { chosen = "" },

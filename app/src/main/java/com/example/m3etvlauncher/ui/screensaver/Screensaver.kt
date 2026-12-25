@@ -91,7 +91,7 @@ fun ScreensaverContent() {
                 style = MaterialTheme.typography.displayLarge)
             val w = weather
             Text(
-                SimpleDateFormat(com.example.m3etvlauncher.core.tr("M月d日 (E)"), com.example.m3etvlauncher.core.Lang.locale).format(now) + (if (w != null) "   ${w.emoji} ${w.tempC.toInt()}° ${prefs.weatherCity}" else ""),
+                SimpleDateFormat(com.example.m3etvlauncher.core.tr("M月d日 (E)"), com.example.m3etvlauncher.core.Lang.locale).format(now) + (if (w != null) "   ${w.emoji} ${w.tempC.toInt()}° ${com.example.m3etvlauncher.core.tr(prefs.weatherCity)}" else ""),
                 color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.headlineSmall,
             )
         }

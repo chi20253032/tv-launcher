@@ -252,7 +252,7 @@ fun PhoneHome(vm: LauncherViewModel) {
             Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp, top = if (land) 4.dp else 12.dp), verticalAlignment = if (land) Alignment.CenterVertically else Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(now), style = (if (land) MaterialTheme.typography.titleLarge else MaterialTheme.typography.displayMedium).merge(shadow), color = onWall)
-                    Text(SimpleDateFormat(com.example.m3etvlauncher.core.tr("M月d日 (E)"), com.example.m3etvlauncher.core.Lang.locale).format(now) + (weather?.let { "  ${it.emoji} ${it.tempC.toInt()}° ${p.weatherCity}" } ?: ""),
+                    Text(SimpleDateFormat(com.example.m3etvlauncher.core.tr("M月d日 (E)"), com.example.m3etvlauncher.core.Lang.locale).format(now) + (weather?.let { "  ${it.emoji} ${it.tempC.toInt()}° ${com.example.m3etvlauncher.core.tr(p.weatherCity)}" } ?: ""),
                         style = MaterialTheme.typography.titleMedium.merge(shadow), color = onWall.copy(alpha = 0.9f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (land) searchPill(Modifier.weight(1.4f).padding(end = 8.dp))

@@ -93,6 +93,7 @@ class V7Test {
         assertEquals("Delete \"Game \$1\"?", table["「Game \$1」を削除しますか？"])
         assertEquals("Mon, Tue", table["月・火"])
         assertEquals("Change the volume: 30%, Turn the screen off", table["音量を変える: 30%、画面を消す"])
+        assertEquals("8:00 (Weekdays) → Change the volume: 60%", table["8:00（平日）→ 音量を変える: 60%"])
         assertEquals("知らない言葉", table["知らない言葉"])
     }
 

@@ -203,6 +203,12 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
         // The top bar stays fixed above the rows (inside the TV safe area) instead of scrolling away,
         // which cut the clock off at the top edge on dense screens.
         val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        // The list keeps its place when a row appears above it, which would hide the card: show it if we are at the top.
+        LaunchedEffect(playing != null) {
+            if (playing == null) return@LaunchedEffect
+            androidx.compose.runtime.withFrameNanos { }
+            if (listState.firstVisibleItemIndex <= 1) listState.animateScrollToItem(0)
+        }
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         // Back on Home: scroll to the top and focus the first card, instead of doing nothing.
         androidx.activity.compose.BackHandler(enabled = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
@@ -515,7 +521,7 @@ private fun TopBar(vm: LauncherViewModel, onVoice: () -> Unit) {
                 Text(date, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 weather?.let {
                     Text(
-                        "   ${it.emoji} ${it.tempC.toInt()}°  ${ui.prefs.weatherCity} ${it.max.toInt()}°/${it.min.toInt()}°",
+                        "   ${it.emoji} ${it.tempC.toInt()}°  ${com.example.m3etvlauncher.core.tr(ui.prefs.weatherCity)} ${it.max.toInt()}°/${it.min.toInt()}°",
                         style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),

@@ -67,7 +67,10 @@ class V7ScreensTest {
             val t = NowPlaying.track.value!!
             assertTrue(t.playing && t.canNext && t.canSeek && !t.canPrev && t.positionNow() in 30_000..60_000)
             settle()
-            rule.waitUntil(10_000) { rule.onAllNodesWithTag("now_playing").fetchSemanticsNodes().isNotEmpty() || run { sh("input keyevent 20"); settle(400); false } }
+            rule.waitUntil(10_000) { rule.onAllNodesWithTag("now_playing").fetchSemanticsNodes().isNotEmpty() || run { settle(400); false } }
+            settle()
+            val card = rule.onAllNodesWithTag("now_playing").fetchSemanticsNodes().first().boundsInRoot
+            assertTrue("the card is outside the screen: $card", card.top >= 0 && card.height > 60 && card.bottom <= ctx.resources.displayMetrics.heightPixels)
             shot("v7_now_playing")
             rule.runOnUiThread { NowPlaying.send(NowPlaying.Command.PlayPause) }
             waitFor("pause did not arrive") { paused }
@@ -121,16 +124,17 @@ class V7ScreensTest {
     /** No Japanese is left on the screens in English. */
     @Test fun englishCoversTheScreens() {
         home()
-        runBlocking { App.instance.prefs.update { it.copy(language = AppLanguage.En) } }
+        val made = AutoRule(name = "Night", days = setOf(2, 3), actions = listOf(RuleAction(DoKind.Volume, "10"), RuleAction(DoKind.Theme, "Dark")))
+        runBlocking { App.instance.prefs.update { it.copy(language = AppLanguage.En, rules = listOf(made)) } }
         try {
             waitFor("English did not load") { Lang.english }
             val jp = Regex("[ぁ-んァ-ヶ一-龠]"); val left = mutableSetOf<String>()
-            for (r in routes) {
+            for (r in routes + Route.RuleEdit(made.id)) {
                 rule.runOnUiThread { rule.activity.vm.replace(Route.Home); if (r != Route.Home) rule.activity.vm.go(r) }; settle()
                 nodes(!isRoot(), false).flatMap(::words).filter { jp.containsMatchIn(it) && it !in setOf("日本語", "简体中文", "繁體中文") }.forEach { left += "$r: $it" }
                 if (r in listOf(Route.Home, Route.Settings, Route.LauncherSettings, Route.Guide)) shot("v7_en_${r::class.simpleName}")
             }
             assertTrue("still Japanese:\n" + left.joinToString("\n"), left.isEmpty())
-        } finally { runBlocking { App.instance.prefs.update { it.copy(language = AppLanguage.Auto) } } }
+        } finally { runBlocking { App.instance.prefs.update { it.copy(language = AppLanguage.Auto, rules = emptyList()) } } }
     }
 }

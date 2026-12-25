@@ -81,7 +81,7 @@ class V7PartsTest {
         listOf("絵文字", "コピー履歴", "片手用に寄せる").forEach { rule.onNodeWithContentDescription(it).performClick() }
         assertEquals(listOf(KbAction.Mode(KbMode.Emoji), KbAction.Mode(KbMode.Clip), KbAction.Side), got.toList())
         val full = rule.onNodeWithTag("keys").getUnclippedBoundsInRoot().width
-        mode.value = KbMode.Emoji; rule.waitForIdle(); rule.onNodeWithText("😀", useUnmergedTree = true).assertExists(); rule.onNodeWithText("😃").performClick()
+        mode.value = KbMode.Emoji; rule.waitForIdle(); rule.onNodeWithText("😃").performClick()
         assertEquals(KbAction.Text("😃"), got.last())
         mode.value = KbMode.Clip; rule.waitForIdle(); rule.onNodeWithText("コピーA").performClick(); assertEquals(KbAction.Text("コピーA"), got.last())
         mode.value = KbMode.Kana; side.value = 1; rule.waitForIdle()

@@ -309,6 +309,7 @@ data class Prefs(
             val prev = HomeRow.entries.take(r.ordinal).lastOrNull { p -> out.any { it.row == p } }
             val next = HomeRow.entries.drop(r.ordinal + 1).firstOrNull { n -> out.any { it.row == n } }
             val at = when {
+                r == HomeRow.NowPlaying -> 0   // only there while something plays, so it belongs on top
                 prev != null -> out.indexOfFirst { it.row == prev } + 1
                 next != null -> out.indexOfFirst { it.row == next }
                 else -> out.size

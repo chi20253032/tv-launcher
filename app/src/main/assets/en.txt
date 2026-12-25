@@ -1143,3 +1143,5 @@ Shizuku なしで M3E キーボードを有効にする	Enables the M3E Keyboard
 絵文字、コピー履歴、単語の登録、片手用の配置を追加しました	Emoji, copied text, your own words and a one-handed layout
 英語表示と読み上げ	English and TalkBack
 設定から表示を英語にできます。読み上げでも使いやすくしました	The app can be shown in English, and works better with spoken feedback
+{}（{}）	{} ({})
+{}（{}）→ {}	{} ({}) → {}
