@@ -360,8 +360,8 @@ jobs:
         run: test ! -f tests_failed
 
   phone:
-    # Phones and tablets on a recent Android: the phone home, drawer and motion.
-    if: always() && needs.build.result == 'success' && (needs.meta.outputs.full == 'true' || contains(inputs.only, 'PhoneTest'))
+    # Phones on a recent Android: the companion app, and that the phone keeps its own home.
+    if: always() && needs.build.result == 'success' && (needs.meta.outputs.full == 'true' || contains(inputs.only, 'CompanionTest'))
     needs: [meta, build, beta]
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -412,17 +412,19 @@ jobs:
             adb install -r -g app/build/outputs/apk/debug/app-debug.apk || touch tests_failed
             adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || touch tests_failed
             adb shell cmd package set-home-activity com.example.m3etvlauncher/.MainActivity || true
-            adb shell am instrument -w -r -e class com.example.m3etvlauncher.PhoneTest com.example.m3etvlauncher.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1; grep -q "^OK (" instrument.txt || touch tests_failed
+            adb shell am instrument -w -r -e class com.example.m3etvlauncher.CompanionTest,com.example.m3etvlauncher.V8PartsTest com.example.m3etvlauncher.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1; grep -q "^OK (" instrument.txt || touch tests_failed
+            adb pull /sdcard/Android/data/com.example.m3etvlauncher/files/shots shots || true
       - name: Print results
         if: always()
         run: |
           grep -E "FAILURES|^OK|Tests run|INSTRUMENTATION_STATUS: stack|shortMsg" -A10 instrument.txt | head -150 || true
+          for f in shots/*.jpg; do [ -f "$f" ] || continue; echo "===SHOT $(basename "$f")==="; base64 -w0 "$f"; echo; echo "===END==="; done
       - name: Fail if tests failed
         run: test ! -f tests_failed
 
   tablet:
-    # Tablets: the two-pane home: the phone home, drawer and motion.
-    if: always() && needs.build.result == 'success' && (needs.meta.outputs.full == 'true' || contains(inputs.only, 'TabletTest'))
+    # Tablets: the companion with the remote beside the other panes.
+    if: always() && needs.build.result == 'success' && (needs.meta.outputs.full == 'true' || contains(inputs.only, 'CompanionTest'))
     needs: [meta, build, beta]
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -473,17 +475,19 @@ jobs:
             adb install -r -g app/build/outputs/apk/debug/app-debug.apk || touch tests_failed
             adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || touch tests_failed
             adb shell cmd package set-home-activity com.example.m3etvlauncher/.MainActivity || true
-            adb shell am instrument -w -r -e class com.example.m3etvlauncher.TabletTest com.example.m3etvlauncher.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1; grep -q "^OK (" instrument.txt || touch tests_failed
+            adb shell am instrument -w -r -e class com.example.m3etvlauncher.CompanionTest,com.example.m3etvlauncher.V8PartsTest com.example.m3etvlauncher.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1; grep -q "^OK (" instrument.txt || touch tests_failed
+            adb pull /sdcard/Android/data/com.example.m3etvlauncher/files/shots shots || true
       - name: Print results
         if: always()
         run: |
           grep -E "FAILURES|^OK|Tests run|INSTRUMENTATION_STATUS: stack|shortMsg" -A10 instrument.txt | head -150 || true
+          for f in shots/*.jpg; do [ -f "$f" ] || continue; echo "===SHOT $(basename "$f")==="; base64 -w0 "$f"; echo; echo "===END==="; done
       - name: Fail if tests failed
         run: test ! -f tests_failed
 
   foldable:
-    # Foldables, unfolded: the two-pane home: the phone home, drawer and motion.
-    if: always() && needs.build.result == 'success' && (needs.meta.outputs.full == 'true' || contains(inputs.only, 'Foldable'))
+    # Foldables: the companion.
+    if: always() && needs.build.result == 'success' && (needs.meta.outputs.full == 'true' || contains(inputs.only, 'CompanionTest'))
     needs: [meta, build, beta]
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -534,11 +538,13 @@ jobs:
             adb install -r -g app/build/outputs/apk/debug/app-debug.apk || touch tests_failed
             adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || touch tests_failed
             adb shell cmd package set-home-activity com.example.m3etvlauncher/.MainActivity || true
-            adb shell am instrument -w -r -e class com.example.m3etvlauncher.TabletTest com.example.m3etvlauncher.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1; grep -q "^OK (" instrument.txt || touch tests_failed
+            adb shell am instrument -w -r -e class com.example.m3etvlauncher.CompanionTest,com.example.m3etvlauncher.V8PartsTest com.example.m3etvlauncher.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1; grep -q "^OK (" instrument.txt || touch tests_failed
+            adb pull /sdcard/Android/data/com.example.m3etvlauncher/files/shots shots || true
       - name: Print results
         if: always()
         run: |
           grep -E "FAILURES|^OK|Tests run|INSTRUMENTATION_STATUS: stack|shortMsg" -A10 instrument.txt | head -150 || true
+          for f in shots/*.jpg; do [ -f "$f" ] || continue; echo "===SHOT $(basename "$f")==="; base64 -w0 "$f"; echo; echo "===END==="; done
       - name: Fail if tests failed
         run: test ! -f tests_failed
 
@@ -572,6 +578,8 @@ jobs:
             adb wait-for-device; adb root; sleep 5; adb wait-for-device; sleep 20; adb shell wm dismiss-keyguard; adb shell input keyevent 82
             adb install -r -g app/build/outputs/apk/debug/app-debug.apk
             adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            # A phone image: count it as a TV, or only the companion would run.
+            adb shell "run-as com.example.m3etvlauncher sh -c 'mkdir -p shared_prefs && echo \"<map><boolean name=\\\"tv\\\" value=\\\"true\\\" /></map>\" > shared_prefs/device.xml'"
             adb shell cmd package set-home-activity com.example.m3etvlauncher/.MainActivity || true
             adb shell am instrument -w com.example.m3etvlauncher.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1 || true
             for i in 1 2 3 4 5; do adb shell am force-stop com.example.m3etvlauncher; adb shell am start -W -n com.example.m3etvlauncher/.MainActivity; sleep 4; for k in 20 20 22 22 21 19 4; do adb shell input keyevent $k; sleep 1; done; adb shell pkill -SIGUSR1 -f com.example.m3etvlauncher || true; sleep 3; done

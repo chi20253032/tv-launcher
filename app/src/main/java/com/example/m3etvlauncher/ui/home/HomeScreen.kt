@@ -164,21 +164,22 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
 
     Box(Modifier.fillMaxSize().background(colors.surfaceContainerLowest)) {
         // Backdrop: blurred banner of the focused app (API 31+ blur), plus scrim.
-        when (prefs.backgroundMode) {
+        val bg = if (prefs.ultraLight) BackgroundMode.None else prefs.backgroundMode
+        when (bg) {
             BackgroundMode.Generated -> GeneratedBackdrop(focused, prefs.backdropStyle, prefs.backdropMotion && !prefs.calmMotion,
                 colors.surfaceContainerLowest, Modifier.fillMaxSize(), dark = prefs.effectiveThemeMode != com.example.m3etvlauncher.data.ThemeMode.Light,
                 palette = prefs.paletteStyle, manual = focused?.let { prefs.appSeeds[it.packageName] })
             else -> Unit
         }
         // Resting on an app for a moment fades its banner in over the generated backdrop, like a preview.
-        if (prefs.backgroundMode == BackgroundMode.Generated && !prefs.noBlur) {
+        if (bg == BackgroundMode.Generated && prefs.backdropStyle != com.example.m3etvlauncher.data.BackdropStyle.Sky && !prefs.noBlur) {
             val resting by produceState<AppEntry?>(null, focused) { value = null; kotlinx.coroutines.delay(1500); value = focused }
             Crossfade(resting?.banner, label = "preview") { b ->
                 if (b != null) Image(b, null, contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize().alpha(0.22f).let { if (Build.VERSION.SDK_INT >= 31) it.blur(40.dp) else it }.testTag("banner_preview"))
             }
         }
-        when (prefs.backgroundMode) {
+        when (bg) {
             BackgroundMode.Banner -> if (!prefs.noBlur) Crossfade(focused?.banner, label = "backdrop") { b ->
                 if (b != null) Image(
                     b, null, contentScale = ContentScale.Crop,
@@ -215,7 +216,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
             scope.launch { listState.animateScrollToItem(0); firstFocus.requestWhenReady() }
         }
         // On low screens the rows need the space more.
-        val showHero = prefs.heroPanel && androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 500
+        val showHero = prefs.heroPanel && !prefs.ultraLight && androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 500
         val hero = media ?: focused?.let { Hero(it.label, "", it.banner, icon = it.icon) }
         if (showHero && !prefs.noBlur) HeroImage(hero?.image, Modifier.align(Alignment.TopEnd))
         androidx.compose.runtime.CompositionLocalProvider(LocalCardScale provides prefs.cardSize.scale) {
@@ -228,7 +229,9 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
             modifier = Modifier.weight(1f).testTag("home_list"),
         ) {
 
-            prefs.rows.filter { it.visible }.forEach { rs ->
+            prefs.rows.filter { it.visible && !(prefs.ultraLight && it.row in setOf(HomeRow.WatchNext, HomeRow.Channels, HomeRow.Trending)) }.forEach { rs ->
+                // Every row may have a card size of its own.
+                fun row(title: String, key: String, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) = sizedRow(title, key, rs.size?.scale, content)
                 when (rs.row) {
                     HomeRow.NowPlaying -> playing?.let { t -> row("再生中", "now") { item(key = "now") {
                         com.example.m3etvlauncher.ui.components.NowPlayingCard(t, Modifier.width(480.dp), onOpen = { if (!com.example.m3etvlauncher.core.NowPlaying.open(tvCtx)) vm.launch(t.pkg) },
@@ -252,7 +255,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                       if (!prefs.profile.kids) prefs.profile.folders.filter { it.asRow }.forEach { f ->
                         val members = f.apps.mapNotNull { pkg -> ui.all.firstOrNull { it.packageName == pkg } }
                         if (members.isNotEmpty()) row(f.name, "custom_" + f.id) {
-                          val scale = (f.cardSize ?: prefs.cardSize).scale
+                          val scale = (f.cardSize ?: rs.size ?: prefs.cardSize).scale
                           items(members, key = { "c" + f.id + it.packageName }) { app ->
                             androidx.compose.runtime.CompositionLocalProvider(LocalCardScale provides scale) {
                                 if (app.banner != null) BannerCard(app, { vm.launch(app.packageName) }, { menuFor = app }) { onApp(app) }
@@ -310,7 +313,7 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
                         items(ws, key = { "w" + it.id }) { w ->
                             // Long press: bigger, smaller or remove. Width follows the size.
                             androidx.compose.material3.Card(Modifier.width((220 + 100 * w.rows).dp), shape = MaterialTheme.shapes.extraLarge) {
-                                com.example.m3etvlauncher.ui.phone.WidgetView(w, onLongPress = { tvWidgetMenu = w })
+                                com.example.m3etvlauncher.ui.components.WidgetView(w, onLongPress = { tvWidgetMenu = w })
                             }
                         }
                         item(key = "w_add") {
@@ -354,11 +357,13 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
     menuFor?.let { app -> AppMenu(vm, app, ui.prefs.profile.favorites.contains(app.packageName), ui.prefs.profile.kids) { menuFor = null } }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.row(
+private fun androidx.compose.foundation.lazy.LazyListScope.sizedRow(
     title: String,
     key: String,
+    scale: Float?,
     content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
 ) = item(key = "row_$key") {
+    androidx.compose.runtime.CompositionLocalProvider(LocalCardScale provides (scale ?: LocalCardScale.current)) {
     // Each row rises into place with a spatial spring the first time it appears (as the list loads or scrolls).
     val calm = com.example.m3etvlauncher.ui.components.LocalCalmMotion.current
     val appear = remember { androidx.compose.animation.core.Animatable(if (calm) 1f else 0f) }
@@ -377,6 +382,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.row(
             horizontalArrangement = Arrangement.spacedBy(24.dp),
             content = content,
         )
+    }
     }
 }
 
@@ -443,7 +449,6 @@ fun AppMenu(vm: LauncherViewModel, app: AppEntry, isFav: Boolean, kids: Boolean,
     }
     // Row the app sits in, for left/right moves of non-favorites.
     val rowList = (if (app.isTvApp) ui.tvApps else ui.otherApps).map { it.packageName }
-    val phone = com.example.m3etvlauncher.ui.phone.LocalPhoneUi.current
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val shortcuts = remember(app.packageName) { com.example.m3etvlauncher.core.Shortcuts.forApp(ctx, app.packageName) }
     ContextMenuDialog(
@@ -452,12 +457,6 @@ fun AppMenu(vm: LauncherViewModel, app: AppEntry, isFav: Boolean, kids: Boolean,
         actions = buildList {
             add(MenuAction("開く", Icons.Rounded.PlayArrow) { vm.launch(app.packageName) })
             shortcuts.forEach { sc -> add(MenuAction((sc.shortLabel ?: sc.longLabel ?: sc.id).toString(), Icons.AutoMirrored.Rounded.ArrowForward) { com.example.m3etvlauncher.core.Shortcuts.start(ctx, sc) }) }
-            if (phone && !kids) {
-                val inDock = app.packageName in ui.prefs.phoneDock
-                add(MenuAction(if (inDock) "ドックから外す" else "ドックに追加", Icons.Rounded.Apps) {
-                    vm.editPhoneDock { d -> if (inDock) d - app.packageName else (d + app.packageName).takeLast(5) }
-                })
-            }
             add(MenuAction(if (isFav) "お気に入りから外す" else "お気に入りに追加",
                 if (isFav) Icons.Rounded.StarBorder else Icons.Rounded.Star) { vm.toggleFavorite(app.packageName) })
             if (isFav) {
@@ -473,15 +472,9 @@ fun AppMenu(vm: LauncherViewModel, app: AppEntry, isFav: Boolean, kids: Boolean,
                 else add(MenuAction("フォルダに追加…", Icons.Rounded.Apps, keepOpen = true) { folderPick = true })
                 add(MenuAction("このアプリの色…", Icons.Rounded.Palette, keepOpen = true) { colorPick = true })
                 add(MenuAction("アイコンを変更…", Icons.Rounded.Apps, keepOpen = true) { iconPick = true })
-                if (!phone) {
-                    add(MenuAction("自分の行に追加…", Icons.Rounded.Apps, keepOpen = true) { rowPick = true })
-                    if (ui.prefs.profile.customRows.any { app.packageName in it.apps })
-                        add(MenuAction("自分の行から外す", Icons.Rounded.Delete) { editRows { l -> l.map { it.copy(apps = it.apps - app.packageName) }.filter { it.apps.isNotEmpty() } } })
-                }
-                if (phone) add(MenuAction("ロックする（指紋などで開く）", Icons.Rounded.VisibilityOff) {
-                    if (com.example.m3etvlauncher.core.DeviceLock.available(ctx)) { vm.setLocked(app.packageName, true); vm.toast("アプリ一覧の「ロック中」から開けます。通知やAndroidの設定にはこれまでどおり出ます") }
-                    else vm.toast("先に、スマホの画面ロックを設定してください")
-                })
+                add(MenuAction("自分の行に追加…", Icons.Rounded.Apps, keepOpen = true) { rowPick = true })
+                if (ui.prefs.profile.customRows.any { app.packageName in it.apps })
+                    add(MenuAction("自分の行から外す", Icons.Rounded.Delete) { editRows { l -> l.map { it.copy(apps = it.apps - app.packageName) }.filter { it.apps.isNotEmpty() } } })
                 add(MenuAction("非表示", Icons.Rounded.VisibilityOff) { vm.toggleHidden(app.packageName) })
                 add(MenuAction("強制停止", Icons.Rounded.StopCircle) { vm.shell("am force-stop ${app.packageName}", "強制停止") })
                 add(MenuAction("キャッシュ削除", Icons.Rounded.CleaningServices) { vm.shell("pm clear --cache-only ${app.packageName} 2>/dev/null || pm trim-caches 999G", "キャッシュ削除") })
@@ -500,6 +493,7 @@ val MENU_ITEMS = listOf("お気に入り", "移動", "ドック", "フォルダ"
 private fun TopBar(vm: LauncherViewModel, onVoice: () -> Unit) {
     val now by produceState(Date()) { while (true) { value = Date(); delay(1_000) } }
     val weather by vm.weather.collectAsStateWithLifecycle()
+    LaunchedEffect(weather) { weather?.let { Sky.weather = it.code } }
     val net by vm.net.collectAsStateWithLifecycle()
     val ui by vm.ui.collectAsStateWithLifecycle()
     val notifs by NotificationService.items.collectAsStateWithLifecycle()
@@ -597,6 +591,14 @@ private fun KidsLockedScreen(vm: LauncherViewModel) {
             style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         androidx.compose.material3.Button(onClick = { vm.go(Route.Profiles) }, modifier = Modifier.focusRequester(focus)) {
             Text("プロフィールを切り替える（PIN）")
+        }
+        // A parent's phone gets the request and answers it there.
+        val phones by com.example.m3etvlauncher.core.remote.RemoteStore.data.collectAsStateWithLifecycle()
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        LaunchedEffect(Unit) { com.example.m3etvlauncher.core.remote.RemoteStore.get(ctx) }
+        if (ui.prefs.profile.dailyLimitMin > 0 && phones?.enabled == true && phones?.phones.orEmpty().any { it.parent }) {
+            val now by com.example.m3etvlauncher.core.remote.TvNow.now.collectAsStateWithLifecycle()
+            androidx.compose.material3.Button(enabled = now.ask == null, onClick = { com.example.m3etvlauncher.core.remote.TvNow.ask(ui.prefs.profile.name, 30) }) { Text(if (now.ask == null) "おうちの人に「あと 30 分」とお願いする" else "おうちの人のスマホに送りました") }
         }
         if (ui.prefs.profile.dailyLimitMin > 0) {
             var ask by remember { mutableStateOf(false) }

@@ -64,7 +64,6 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
     var bgDialog by remember { mutableStateOf(false) }
     var styleDialog by remember { mutableStateOf(false) }
     var paletteDialog by remember { mutableStateOf(false) }
-    var gestureDialog by remember { mutableStateOf<String?>(null) }
     var menuItemsDialog by remember { mutableStateOf(false) }
     var iconPackDialog by remember { mutableStateOf(false) }
     var tintDialog by remember { mutableStateOf(false) }
@@ -77,9 +76,6 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
     var bedDialog by remember { mutableStateOf(false) }
     var cardDialog by remember { mutableStateOf(false) }
     var modeDialog by remember { mutableStateOf(false) }
-    var uiModeDialog by remember { mutableStateOf(false) }
-    var phoneColsDialog by remember { mutableStateOf(false) }
-    val isPhone = com.example.m3etvlauncher.ui.phone.LocalPhoneUi.current
     val sleepTimeout = rememberSetting("system", "screen_off_timeout", "画面オフまで")
     val ssTimeoutLabel = (sleepTimeout.value.value?.toLongOrNull())?.let { "${it / 60_000} 分" } ?: "端末の設定"
     var found by remember { mutableStateOf<List<com.example.m3etvlauncher.core.Backup.Found>?>(null) }
@@ -183,7 +179,6 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         item { SettingRow("元に戻す", "無効化したランチャーを有効に戻します", Icons.Rounded.Restore, enabled = ready && !busy, trailing = null) { vm.restore() } }
 
         header("見た目")
-        item { SettingRow("表示の言語", prefs.language.label) { pickLanguage = true } }
         item { SettingRow("表示の言語", prefs.language.label, Icons.Rounded.Language) { pickLanguage = true } }
         item { SettingRow("テーマ", prefs.themeSeed.label, Icons.Rounded.Palette) { themeDialog = true } }
         if (prefs.themeSeed == ThemeSeed.Custom) item { SettingRow("好きな色", com.example.m3etvlauncher.ui.components.PRESET_COLORS.firstOrNull { it.second == prefs.customSeed }?.first ?: "カスタム") { customColorDialog = true } }
@@ -197,16 +192,6 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         } }
         item { SettingRow("長押しメニューの項目", if (prefs.menuHidden.isEmpty()) "すべて表示" else "${prefs.menuHidden.size} 個を非表示") { menuItemsDialog = true } }
         item { SwitchRow("アプリを開くアニメーション", "アイコンの形が広がってアプリが開きます", prefs.launchAnimation) { v -> vm.updatePrefs { it.copy(launchAnimation = v) } } }
-        if (isPhone) {
-            header("スマホのホーム")
-            item { SwitchRow("再生中のものを表示", "再生中の曲や動画を、検索の下に出します（通知の読み取りの許可が必要）", checked = prefs.phoneNowPlaying) { v -> vm.updatePrefs { it.copy(phoneNowPlaying = v) } } }
-            item { SwitchRow("壁紙を表示", checked = prefs.phoneShowWallpaper) { v -> vm.updatePrefs { it.copy(phoneShowWallpaper = v) } } }
-            item { SettingRow("アプリの列数", if (prefs.phoneColumns == 0) "画面に合わせる" else "${prefs.phoneColumns} 列") { phoneColsDialog = true } }
-            item { SwitchRow("テーマアイコン", "対応アプリのアイコンをテーマの色にします（Android 13 以降）", prefs.themedIcons) { v -> vm.updatePrefs { it.copy(themedIcons = v) } } }
-            listOf("swipe_up" to "上にスワイプ", "swipe_down" to "下にスワイプ", "double_tap" to "ダブルタップ", "pinch_in" to "ピンチイン", "pinch_out" to "ピンチアウト", "two_down" to "2本指で下へ", "two_up" to "2本指で上へ").forEach { (k, name) ->
-                item(key = "g_$k") { SettingRow(name, prefs.gesture(k).action.label + if (k == "double_tap") " ・ 画面オフは Shizuku が必要です" else "") { gestureDialog = k } }
-            }
-        }
         item {
             val tctx = androidx.compose.ui.platform.LocalContext.current
             SettingRow("テーマをコピー・共有", "色・背景・内蔵アイコンを文字にして、別の端末に貼り付けられます") {
@@ -235,20 +220,20 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         if (prefs.iconPack.isNotBlank()) item {
             SwitchRow("テレビでもパックのアイコン", if (prefs.tvPackIcons) "バナーの代わりにパックのアイコンを表示" else "バナーのあるアプリはバナーを表示", prefs.tvPackIcons) { v -> vm.updatePrefs { it.copy(tvPackIcons = v) } }
         }
-        item { SettingRow("画面の種類", prefs.uiMode.label + " ・ テレビ用とスマホ用のホームを切り替えます") { uiModeDialog = true } }
-        if (!isPhone) item { SettingRow("背景", prefs.backgroundMode.label + if (prefs.backgroundMode == com.example.m3etvlauncher.data.BackgroundMode.Image) "（${prefs.backgroundUrl.ifBlank { "未設定" }}）" else "") { bgDialog = true } }
-        if (!isPhone && prefs.backgroundMode == com.example.m3etvlauncher.data.BackgroundMode.Generated) {
+        item { SettingRow("背景", prefs.backgroundMode.label + if (prefs.backgroundMode == com.example.m3etvlauncher.data.BackgroundMode.Image) "（${prefs.backgroundUrl.ifBlank { "未設定" }}）" else "") { bgDialog = true } }
+        if (prefs.backgroundMode == com.example.m3etvlauncher.data.BackgroundMode.Generated) {
             item { SettingRow("背景のスタイル", prefs.backdropStyle.label) { styleDialog = true } }
             item { SwitchRow("背景をゆっくり動かす", "省電力モードでは止まります", prefs.backdropMotion) { v -> vm.updatePrefs { it.copy(backdropMotion = v) } } }
         }
-        if (!isPhone) item { SettingRow("ホームの並び", "行の並べ替えと表示・非表示") { vm.go(com.example.m3etvlauncher.core.Route.HomeLayout) } }
-        if (!isPhone) item { SettingRow("カードの大きさ", prefs.cardSize.label + " ・ 小さくすると 1 列に多く並びます") { cardDialog = true } }
+        item { SettingRow("ホームの並び", "行の並べ替えと表示・非表示") { vm.go(com.example.m3etvlauncher.core.Route.HomeLayout) } }
+        item { SettingRow("カードの大きさ", prefs.cardSize.label + " ・ 小さくすると 1 列に多く並びます") { cardDialog = true } }
         item { SwitchRow("通知をアプリごとにまとめる", checked = prefs.groupNotifications) { v -> vm.updatePrefs { it.copy(groupNotifications = v) } } }
-        if (!isPhone) item { SettingRow("リモコンのボタン", "色ボタン・数字ボタンの割り当て") { vm.go(com.example.m3etvlauncher.core.Route.Buttons) } }
-        if (!isPhone) item { SwitchRow("選んだものを上に大きく表示", "ホームの上に、選んだ作品やアプリの名前・説明・画像を出します", checked = prefs.heroPanel) { v -> vm.updatePrefs { it.copy(heroPanel = v) } } }
-        if (!isPhone) item { SwitchRow("フォーカス時に動画プレビュー", checked = prefs.previewVideos) { v -> vm.updatePrefs { it.copy(previewVideos = v) } } }
+        item { SettingRow("リモコンのボタン", "色ボタン・数字ボタンの割り当て") { vm.go(com.example.m3etvlauncher.core.Route.Buttons) } }
+        item { SwitchRow("選んだものを上に大きく表示", "ホームの上に、選んだ作品やアプリの名前・説明・画像を出します", checked = prefs.heroPanel) { v -> vm.updatePrefs { it.copy(heroPanel = v) } } }
+        item { SwitchRow("フォーカス時に動画プレビュー", checked = prefs.previewVideos) { v -> vm.updatePrefs { it.copy(previewVideos = v) } } }
 
         header("省エネモード")
+        item { SwitchRow("超軽量モード", "背景・ぼかし・動画プレビュー・アニメーション・番組の行をすべて止めます。古いテレビや動きが重いときに", prefs.ultraLight) { v -> vm.updatePrefs { it.copy(ultraLight = v) } } }
         item { SwitchRow("省エネモード", "オンにすると下で選んだ項目を控えめにします（自動では切り替わりません）", checked = prefs.ecoMode) { v -> vm.updatePrefs { it.copy(ecoMode = v) } } }
         item { SwitchRow("背景のぼかしをやめる", checked = prefs.ecoBlur, enabled = prefs.ecoMode) { v -> vm.updatePrefs { it.copy(ecoBlur = v) } } }
         item { SwitchRow("動画プレビューを止める", checked = prefs.ecoVideo, enabled = prefs.ecoMode) { v -> vm.updatePrefs { it.copy(ecoVideo = v) } } }
@@ -262,7 +247,7 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         header("システム連携")
         item { SwitchRow("独自の音量表示", "ユーザー補助サービスで音量キーを処理します", checked = prefs.volumeOverlay, icon = Icons.Rounded.VolumeUp, enabled = ready) { v ->
             vm.updatePrefs { it.copy(volumeOverlay = v) }
-            vm.runShell { if (Privileges.enableVolumeOverlay(ctx, v)) "音量表示を${if (v) "有効" else "無効"}にしました" else "失敗しました" }
+            vm.runShell { if (Privileges.enableVolumeOverlay(ctx, v || prefs.buttons.isNotEmpty())) "音量表示を${if (v) "有効" else "無効"}にしました" else "失敗しました" }
         } }
         item { SettingRow("スクリーンセーバーを M3E にする", "時計と写真のスライドショー", Icons.Rounded.Slideshow, enabled = ready, trailing = null) {
             vm.runShell { if (Privileges.enableScreensaver(ctx)) "スクリーンセーバーを設定しました" else "失敗しました" }
@@ -275,6 +260,8 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
         header("スクリーンセーバー")
         item { SettingRow("写真の切り替え間隔", "${prefs.ssIntervalSec} 秒") { ssIntervalDialog = true } }
         item { SwitchRow("時計を表示", checked = prefs.ssClock) { v -> vm.updatePrefs { it.copy(ssClock = v) } } }
+        if (prefs.ssClock) item { SettingRow("時計のデザイン", prefs.ssClockStyle.label) { val all = com.example.m3etvlauncher.data.ClockStyle.entries; vm.updatePrefs { it.copy(ssClockStyle = all[(it.ssClockStyle.ordinal + 1) % all.size]) } } }
+        item { SwitchRow("思い出の写真を先に出す", "何年か前の今日ごろに撮った写真から始めます（端末の写真を使うとき）", checked = prefs.ssMemories) { v -> vm.updatePrefs { it.copy(ssMemories = v) } } }
         item { SwitchRow("天気を表示", checked = prefs.ssWeather) { v -> vm.updatePrefs { it.copy(ssWeather = v) } } }
         item { SwitchRow("画面焼け防止（時計の位置を少しずつずらす）", checked = prefs.ssShift) { v -> vm.updatePrefs { it.copy(ssShift = v) } } }
         item { SwitchRow("写真をシャッフル", checked = prefs.ssShuffle) { v -> vm.updatePrefs { it.copy(ssShuffle = v) } } }
@@ -320,8 +307,6 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
             "問題があれば「元に戻す」、または adb で `pm enable <パッケージ>` を実行してください。",
         onConfirm = { vm.takeOver(selected) }, onDismiss = { confirm = false },
     )
-    if (phoneColsDialog) ChoiceDialog("アプリの列数", listOf(0, 4, 5, 6, 7, 8), prefs.phoneColumns, { if (it == 0) "画面に合わせる" else "$it 列" }, { c -> vm.updatePrefs { it.copy(phoneColumns = c) } }, { phoneColsDialog = false })
-    if (uiModeDialog) ChoiceDialog("画面の種類", com.example.m3etvlauncher.data.UiMode.entries, prefs.uiMode, { it.label }, { m -> vm.updatePrefs { it.copy(uiMode = m) }; vm.home() }, { uiModeDialog = false })
     if (modeDialog) ChoiceDialog("明るさ", com.example.m3etvlauncher.data.ThemeMode.entries, prefs.themeMode, { it.label }, { m -> vm.updatePrefs { it.copy(themeMode = m) } }, { modeDialog = false })
     if (cardDialog) ChoiceDialog("カードの大きさ", com.example.m3etvlauncher.data.CardSize.entries, prefs.cardSize, { it.label }, { c -> vm.updatePrefs { it.copy(cardSize = c) } }, { cardDialog = false })
     if (pickLanguage) ChoiceDialog("表示の言語", com.example.m3etvlauncher.core.AppLanguage.entries, prefs.language, { it.label }, { l -> vm.updatePrefs { it.copy(language = l) } }, { pickLanguage = false })
@@ -361,11 +346,6 @@ fun LauncherSettingsScreen(vm: LauncherViewModel) {
             }
         },
         confirmButton = { androidx.compose.material3.TextButton(onClick = { menuItemsDialog = false }) { com.example.m3etvlauncher.ui.components.Text("閉じる") } })
-    gestureDialog?.let { k ->
-        ChoiceDialog("ジェスチャーの動作", com.example.m3etvlauncher.data.KeyAction.entries.filter { it != com.example.m3etvlauncher.data.KeyAction.App },
-            prefs.gesture(k).action, { it.label },
-            { a -> vm.updatePrefs { it.copy(phoneGestures = it.phoneGestures + (k to com.example.m3etvlauncher.data.KeyBinding(a))) } }, { gestureDialog = null })
-    }
     if (paletteDialog) ChoiceDialog("配色のスタイル", com.example.m3etvlauncher.core.PaletteStyle.entries, prefs.paletteStyle, { it.label },
         { v -> vm.updatePrefs { it.copy(paletteStyle = v) } }, { paletteDialog = false })
     if (contrastDialog) ChoiceDialog("コントラスト", com.example.m3etvlauncher.core.ContrastLevel.entries, prefs.contrastLevel, { it.label },

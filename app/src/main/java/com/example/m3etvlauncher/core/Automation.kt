@@ -200,6 +200,9 @@ object Automation {
 class AutomationReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
         val done = goAsync()
-        App.instance.scope.launch { try { Automation.tick(App.instance) } finally { done.finish() } }
+        App.instance.scope.launch { try {
+            // On a phone the home, keyboard and the like are handed back right after the update.
+            if (!DeviceKind.isTv(ctx)) { if (i.action == Intent.ACTION_MY_PACKAGE_REPLACED || i.action == Intent.ACTION_BOOT_COMPLETED) PhoneHome.release(ctx.applicationContext) } else Automation.tick(App.instance)
+        } finally { done.finish() } }
     }
 }

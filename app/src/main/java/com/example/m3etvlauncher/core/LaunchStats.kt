@@ -16,6 +16,14 @@ object LaunchStats {
     fun suggest(ctx: Context, n: Int, hour: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)): List<String> =
         rank(sp(ctx).all.mapNotNull { (k, v) -> (v as? Int)?.let { k to it } }, hour).take(n)
 
+    data class Habit(val pkg: String, val hour: Int, val times: Int) { val key get() = "$pkg@$hour" }
+    /** Apps opened again and again at one hour: at least 10 times, and at least half of all their openings. */
+    fun habits(ctx: Context): List<Habit> = habits(sp(ctx).all.mapNotNull { (k, v) -> (v as? Int)?.let { k to it } })
+    fun habits(counts: List<Pair<String, Int>>): List<Habit> = counts.groupBy { it.first.substringBeforeLast('@') }.mapNotNull { (pkg, l) ->
+        val top = l.maxByOrNull { it.second } ?: return@mapNotNull null
+        Habit(pkg, top.first.substringAfterLast('@').toIntOrNull() ?: return@mapNotNull null, top.second).takeIf { it.times >= 10 && it.times * 2 >= l.sumOf { x -> x.second } }
+    }.sortedByDescending { it.times }
+
     fun rank(counts: List<Pair<String, Int>>, hour: Int): List<String> {
         val score = HashMap<String, Double>()
         counts.forEach { (k, v) ->

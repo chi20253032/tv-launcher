@@ -21,10 +21,9 @@ import com.example.m3etvlauncher.data.GuideChannel
 import com.example.m3etvlauncher.data.GuideProgram
 import com.example.m3etvlauncher.service.KbAction
 import com.example.m3etvlauncher.service.KbMode
-import com.example.m3etvlauncher.service.PhoneKeyboard
 import com.example.m3etvlauncher.ui.components.NowPlayingCard
 import com.example.m3etvlauncher.ui.screens.GuideGrid
-import com.example.m3etvlauncher.ui.settings.TouchPad
+import com.example.m3etvlauncher.ui.companion.TouchPad
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -92,19 +91,5 @@ class V7PartsTest {
         rule.onNodeWithText("ニュースA").performClick(); rule.mainClock.advanceTimeBy(1000)
         rule.onNodeWithText("このチャンネルを見る").performClick(); rule.mainClock.advanceTimeBy(1000)
         assertEquals(1L, watched?.id)
-    }
-
-    @Test fun keyboardToolsEmojiClipsAndOneHand() {
-        val got = mutableListOf<KbAction>()
-        val mode = androidx.compose.runtime.mutableStateOf(KbMode.Abc); val side = androidx.compose.runtime.mutableStateOf(0)
-        rule.setContent { Box(Modifier.requiredWidth(360.dp)) { PhoneKeyboard(mode.value, false, false, emptyList(), {}, side = side.value, clips = listOf("コピーA")) { got += it } } }
-        listOf("絵文字", "コピー履歴", "片手用に寄せる").forEach { rule.onNodeWithContentDescription(it).performClick() }
-        assertEquals(listOf(KbAction.Mode(KbMode.Emoji), KbAction.Mode(KbMode.Clip), KbAction.Side), got.toList())
-        val full = rule.onNodeWithTag("keys").getUnclippedBoundsInRoot().width
-        mode.value = KbMode.Emoji; rule.waitForIdle(); rule.onNodeWithText("😃").performClick()
-        assertEquals(KbAction.Text("😃"), got.last())
-        mode.value = KbMode.Clip; rule.waitForIdle(); rule.onNodeWithText("コピーA").performClick(); assertEquals(KbAction.Text("コピーA"), got.last())
-        mode.value = KbMode.Kana; side.value = 1; rule.waitForIdle()
-        assertTrue(rule.onNodeWithTag("keys").getUnclippedBoundsInRoot().width < full)
     }
 }

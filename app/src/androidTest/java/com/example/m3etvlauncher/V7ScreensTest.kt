@@ -101,7 +101,7 @@ class V7ScreensTest {
     }
 
     private val routes = listOf(Route.Home, Route.Search, Route.QuickSettings, Route.Inputs, Route.AllApps, Route.Profiles, Route.PowerMenu, Route.Settings, Route.Network, Route.Bluetooth, Route.Display, Route.Sound,
-        Route.Apps, Route.Storage, Route.DateLanguage, Route.Accessibility, Route.Developer, Route.DeviceInfo, Route.LauncherSettings, Route.Keyboard, Route.HomeLayout, Route.Usage, Route.Remote, Route.Automation, Route.Guide, Route.UserWords, Route.History)
+        Route.Apps, Route.Storage, Route.DateLanguage, Route.Accessibility, Route.Developer, Route.DeviceInfo, Route.LauncherSettings, Route.Keyboard, Route.HomeLayout, Route.Usage, Route.Remote, Route.Automation, Route.Guide, Route.UserWords, Route.History, Route.Learned, Route.Macros, Route.PanelSetup, Route.SelfCheck, Route.SmartHome, Route.ThemeSets)
 
     private fun nodes(m: SemanticsMatcher, merged: Boolean) = rule.onAllNodes(m, useUnmergedTree = !merged).fetchSemanticsNodes()
     private fun words(n: SemanticsNode): List<String> = n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } + n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() +

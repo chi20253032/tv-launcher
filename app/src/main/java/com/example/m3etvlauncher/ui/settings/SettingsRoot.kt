@@ -1,6 +1,10 @@
 package com.example.m3etvlauncher.ui.settings
 
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SettingsRemote
+import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.HealthAndSafety
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.material.icons.Icons
@@ -54,6 +58,10 @@ fun SettingsRootScreen(vm: LauncherViewModel) {
         item { SettingRow("スマホリモコン", "同じ Wi-Fi のスマホからテレビを操作し、文字を打つ", Icons.Rounded.Phonelink) { vm.go(Route.Remote) } }
         item { SettingRow("自動化", "時刻やアプリをきっかけに、音量や画面を自動で変える", Icons.Rounded.AutoAwesome) { vm.go(Route.Automation) } }
         item { SettingRow("番組表", "放送中と、このあとの番組", Icons.Rounded.Tv) { vm.go(Route.Guide) } }
+        item { SettingRow("ボタンの割り当て", "リモコンのボタンを覚えさせる・マクロ・サイドパネル", Icons.Rounded.SettingsRemote) { vm.go(Route.Learned) } }
+        item { SettingRow("スマートホーム", "Home Assistant の照明やエアコンを操作", Icons.Rounded.Lightbulb) { vm.go(Route.SmartHome) } }
+        item { SettingRow("テーマセット", "見た目を保存して切り替える・共有する", Icons.Rounded.Palette) { vm.go(Route.ThemeSets) } }
+        item { SettingRow("自己診断", "うまく動かないときに調べて直します", Icons.Rounded.HealthAndSafety) { vm.go(Route.SelfCheck) } }
         item { SettingRow("プロフィール", icon = Icons.Rounded.Person) { vm.go(Route.Profiles) } }
         item { SettingRow("今日の利用時間", icon = Icons.Rounded.HourglassBottom) { vm.go(Route.Usage) } }
         item { SettingRow("変更履歴（元に戻す）", "ここで変えたシステム設定を戻せます", Icons.Rounded.History) { vm.go(Route.History) } }

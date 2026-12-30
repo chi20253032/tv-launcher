@@ -40,8 +40,6 @@ data class HomeUi(
     val tvApps: List<AppEntry> = emptyList(),
     val otherApps: List<AppEntry> = emptyList(),
     val hiddenApps: List<AppEntry> = emptyList(),
-    /** Apps behind the lock; not part of [all]. */
-    val lockedApps: List<AppEntry> = emptyList(),
     val prefs: Prefs = Prefs(),
 )
 
@@ -69,8 +67,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
     val ui: StateFlow<HomeUi> = combine(apps, prefsRepo.prefs) { list, prefs ->
         if (list == null) return@combine HomeUi(loading = true, prefs = prefs)
         val p = prefs.profile
-        val everything = list
-        @Suppress("NAME_SHADOWING") val list = everything.filter { it.packageName !in p.locked }
         val byPkg = list.associateBy { it.packageName }
         val allowed: (AppEntry) -> Boolean = { !p.kids || it.packageName in p.allowed }
         val visible = list.filter { it.packageName !in p.hidden && allowed(it) }
@@ -80,7 +76,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             favorites = p.favorites.mapNotNull { byPkg[it] }.filter(allowed),
             tvApps = com.example.m3etvlauncher.data.orderBy(visible.filter { it.isTvApp }, p.appOrder) { it.packageName },
             otherApps = com.example.m3etvlauncher.data.orderBy(visible.filter { !it.isTvApp }, p.appOrder) { it.packageName },
-            lockedApps = if (p.kids) emptyList() else everything.filter { it.packageName in p.locked },
             hiddenApps = list.filter { it.packageName in p.hidden },
             prefs = prefs,
         )
@@ -213,7 +208,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         val pr = prefsRepo.current()
         val cfg = com.example.m3etvlauncher.data.AppRepository.IconConfig(pr.iconPack, pr.themedIcons, pr.appIcons, pr.iconStyle, pr.customSeed, pr.tvPackIcons)
         // Visible first: the apps on the home screen get their fresh icons before the rest of the list is loaded.
-        val onScreen = (pr.profile.favorites + pr.phoneDock + _recentApps.value.map { it.packageName }).toSet()
+        val onScreen = (pr.profile.favorites + _recentApps.value.map { it.packageName }).toSet()
         val shown = apps.value
         if (shown != null && onScreen.isNotEmpty()) {
             val first = g.apps.loadApps(cfg, onScreen).associateBy { it.packageName }
@@ -269,12 +264,6 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun editProfile(f: (com.example.m3etvlauncher.data.Profile) -> com.example.m3etvlauncher.data.Profile) =
         updatePrefs { p -> p.copy(profiles = p.profiles.map { if (it.id == p.profile.id) f(it) else it }) }
-    /** Phone home layout edits live in their own model. */
-    val layout = com.example.m3etvlauncher.core.HomeLayoutModel(viewModelScope, prefsRepo) { ui.value }
-    fun editPhoneDock(f: (List<String>) -> List<String>) = layout.editPhoneDock(f)
-    fun reorderHome(visible: List<String>, pkg: String, to: Int, dock: List<String>) = layout.reorderHome(visible, pkg, to, dock)
-    fun setHomeSlots(tokens: List<String>, dock: List<String>, keepGaps: Boolean = false) = layout.setHomeSlots(tokens, dock, keepGaps)
-    fun mergeIntoFolder(target: String, dragged: String, dock: List<String>) = layout.mergeIntoFolder(target, dragged, dock)
     /** Save a backup right away (layout, folders, dock and settings). */
     fun backupNow() = runShell {
         val p = prefsRepo.prefs.first()
@@ -294,16 +283,16 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
             com.example.m3etvlauncher.data.KeyAction.Home -> home()
             com.example.m3etvlauncher.data.KeyAction.Screensaver -> runShell { com.example.m3etvlauncher.core.Privileges.startScreensaver(getApplication()) }
             com.example.m3etvlauncher.data.KeyAction.App -> if (b.pkg.isNotBlank()) launch(b.pkg) else return false
-            com.example.m3etvlauncher.data.KeyAction.NotificationShade -> com.example.m3etvlauncher.core.PhoneActions.expandNotifications(getApplication())
+            com.example.m3etvlauncher.data.KeyAction.NotificationShade -> com.example.m3etvlauncher.core.StatusBar.expandNotifications(getApplication())
             com.example.m3etvlauncher.data.KeyAction.Guide -> go(Route.Guide)
             com.example.m3etvlauncher.data.KeyAction.Remote -> if (!ui.value.prefs.profile.kids) go(Route.Remote) else return false
             com.example.m3etvlauncher.data.KeyAction.Sleep -> shell("input keyevent 223", "画面オフ")
+            else -> viewModelScope.launch { com.example.m3etvlauncher.core.Actions.run(getApplication(), b)?.let { toast(it) } }
         }
         return true
     }
 
     fun toast(t: String) = android.widget.Toast.makeText(getApplication(), com.example.m3etvlauncher.core.tr(t), android.widget.Toast.LENGTH_LONG).show()
-    fun setLocked(pkg: String, on: Boolean) = editProfile { it.copy(locked = if (on) it.locked + pkg else it.locked - pkg) }.also { viewModelScope.launch { kotlinx.coroutines.delay(500); refreshRecents() } }
     fun toggleHidden(pkg: String) = viewModelScope.launch { prefsRepo.toggleHidden(pkg) }
     fun updatePrefs(t: (Prefs) -> Prefs) = viewModelScope.launch { prefsRepo.update(t) }
 

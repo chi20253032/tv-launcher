@@ -11,6 +11,7 @@ object VoiceCommands {
         data class Mute(val on: Boolean) : Command
         /** A device switch through Shizuku. */
         data class Shell(val cmd: String, val label: String) : Command
+        data class Do(val action: com.example.m3etvlauncher.data.KeyAction) : Command
     }
 
     private val volume = Regex("^(音量|ボリューム)\\s*(を)?\\s*(\\d{1,3})\\s*(%|パーセント)?\\s*(に)?\\s*(して|する)?(ください)?[。.!！]?$")
@@ -27,8 +28,22 @@ object VoiceCommands {
             Regex("(bluetooth|ブルートゥース)を?(オフ|切|消|止)", RegexOption.IGNORE_CASE).containsMatchIn(n) -> Command.Shell("svc bluetooth disable", "Bluetooth オフ")
             Regex("(bluetooth|ブルートゥース)を?(オン|つけ|入れ|付け)", RegexOption.IGNORE_CASE).containsMatchIn(n) -> Command.Shell("svc bluetooth enable", "Bluetooth オン")
             Regex("(画面|テレビ)を?(消して|オフ|切って)|おやすみ").containsMatchIn(n) -> Command.Shell("input keyevent 223", "画面オフ")
+            Regex("^番組表(を?(開いて|見せて|出して|ひらいて))?$").containsMatchIn(n) -> Command.Do(com.example.m3etvlauncher.data.KeyAction.Guide)
+            Regex("^(設定|セッテイ)を?(開いて|ひらいて|見せて)$").containsMatchIn(n) -> Command.Do(com.example.m3etvlauncher.data.KeyAction.Settings)
+            Regex("^ホーム(に|へ)?(戻って|もどって|戻る)?$").containsMatchIn(n) -> Command.Do(com.example.m3etvlauncher.data.KeyAction.Home)
+            Regex("^(一時停止|止めて|とめて|再生して|続きを再生)(して)?$").containsMatchIn(n) -> Command.Do(com.example.m3etvlauncher.data.KeyAction.PlayPause)
             else -> null
         }
+    }
+
+    /** "YouTubeを開いて、音量を20にして": split where one request ends and the next begins. Each part must be a command of its own, or the whole stays one. */
+    fun parseAll(text: String, apps: List<Pair<String, String>>): List<Command> {
+        val parts = text.trim().split(Regex("(?<=て)(?:から|、|,|\\s)*(?:そして|それから|あと)?\\s*|、|(?:そして|それから)")).map { it.trim() }.filter { it.isNotEmpty() }
+        if (parts.size in 2..5) {
+            val each = parts.map { parse(it, apps) }
+            if (each.none { it is Command.Search }) return each
+        }
+        return listOf(parse(text, apps))
     }
 
     private val open = Regex("^(.+?)\\s*(を|)\\s*(開いて|ひらいて|開く|起動して|起動|つけて|見せて|再生)\\s*(ください)?[。.!！]?$")

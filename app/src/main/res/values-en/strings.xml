@@ -1,9 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="volume_service">M3E Volume display</string>
-    <string name="volume_service_desc">Receives the volume keys and shows M3E Launcher\'s own volume display.</string>
+    <string name="volume_service">M3E TV companion (buttons, volume, side panel)</string>
+    <string name="volume_service_desc">Handles the buttons you taught, the volume display, and the side panel over other apps. It does not read what is on the screen.</string>
     <string name="dream_name">M3E Screensaver</string>
     <string name="ime_name">M3E Keyboard</string>
     <string name="share_to_tv">Open on TV</string>
     <string name="remote_tile">TV remote</string>
+    <string name="remote_widget_desc">TV remote (arrows, volume, playback)</string>
+    <string name="k_off">Screen off</string>
+    <string name="k_up">Up</string>
+    <string name="k_down">Down</string>
+    <string name="k_left">Left</string>
+    <string name="k_right">Right</string>
+    <string name="k_ok">OK</string>
+    <string name="k_back">Back</string>
+    <string name="k_home">Home</string>
+    <string name="k_play">Play/pause</string>
+    <string name="k_volup">Volume up</string>
+    <string name="k_voldown">Volume down</string>
 </resources>

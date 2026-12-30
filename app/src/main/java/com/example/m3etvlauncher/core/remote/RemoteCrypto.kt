@@ -30,6 +30,8 @@ import javax.crypto.spec.SecretKeySpec
 object RemoteCrypto {
     const val VERSION = 1
     private const val MAX_FRAME = 64 * 1024
+    /** Between paired devices: pieces of files and pictures of the screen. */
+    private const val MAX_PAIRED = 1536 * 1024
     private val random = SecureRandom()
 
     fun nonce(n: Int = 32) = ByteArray(n).also(random::nextBytes)
@@ -58,9 +60,9 @@ object RemoteCrypto {
     }
 
     fun write(out: DataOutputStream, data: ByteArray) { out.writeInt(data.size); out.write(data); out.flush() }
-    fun read(inp: DataInputStream): ByteArray {
+    fun read(inp: DataInputStream, max: Int = MAX_FRAME): ByteArray {
         val n = inp.readInt()
-        if (n !in 1..MAX_FRAME) throw IOException("bad frame")
+        if (n !in 1..max) throw IOException("bad frame")
         return ByteArray(n).also(inp::readFully)
     }
 
@@ -75,6 +77,6 @@ object RemoteCrypto {
 
         private fun cipher(mode: Int, key: SecretKeySpec, n: Long) = Cipher.getInstance("AES/GCM/NoPadding").apply { init(mode, key, GCMParameterSpec(128, ByteBuffer.allocate(12).putInt(0).putLong(n).array())) }
         @Synchronized fun send(text: String) = write(out, cipher(Cipher.ENCRYPT_MODE, sendKey, sent++).doFinal(text.toByteArray()))
-        fun receive(): String = String(cipher(Cipher.DECRYPT_MODE, readKey, got++).doFinal(read(inp)))
+        fun receive(): String = String(cipher(Cipher.DECRYPT_MODE, readKey, got++).doFinal(read(inp, MAX_PAIRED)))
     }
 }

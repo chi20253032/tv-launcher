@@ -12,8 +12,6 @@ import com.example.m3etvlauncher.core.remote.webLink
 import com.example.m3etvlauncher.data.Guide
 import com.example.m3etvlauncher.data.GuideProgram
 import com.example.m3etvlauncher.data.Prefs
-import com.example.m3etvlauncher.data.layoutNow
-import com.example.m3etvlauncher.data.withLayout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -85,14 +83,6 @@ class V7Test {
         t += 5_000
         assertEquals(ClipHistory.MAX_A_SECOND, (1..1_000).count { h.reported() })
         assertTrue(h.isNew(5)); assertFalse(h.isNew(5)); assertTrue(h.isNew(6))
-    }
-
-    @Test fun savedLayoutBringsTheHomeBack() {
-        val a = Prefs().let { p -> p.copy(phoneDock = listOf("x"), profiles = p.profiles.map { it.copy(favorites = listOf("a", "b")) }) }
-        val saved = a.layoutNow("仕事")
-        val b = a.withLayout(com.example.m3etvlauncher.data.PhoneLayout(name = "空"))
-        assertTrue(b.profile.favorites.isEmpty() && b.phoneDock.isEmpty())
-        assertEquals(listOf("a", "b"), b.withLayout(saved).profile.favorites); assertEquals(listOf("x"), b.withLayout(saved).phoneDock)
     }
 
     private val table by lazy { Lang.Table(File("src/main/assets/en.txt").readLines()) }

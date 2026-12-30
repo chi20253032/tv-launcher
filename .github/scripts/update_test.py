@@ -78,21 +78,30 @@ def cert():
     return d.strip()
 
 
-def launch():
-    sh(f"am start -W -n {PKG}/.MainActivity")
-    time.sleep(4)
+def launch(ver):
+    # Since 8.0 this phone emulator shows the companion; before, the home.
+    sh(f"am start -W -n {PKG}/.{'CompanionActivity' if int(ver.split('.')[0]) >= 8 else 'MainActivity'}")
+    time.sleep(5)
 
 
-def onboard():
+def home():
+    return sh("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME").strip().splitlines()[-1]
+
+
+def onboard(ver):
     """Finish the first-run guide of the old version (data the update must keep)."""
-    launch()
+    launch(ver)
+    if int(ver.split(".")[0]) >= 8:
+        return
     for _ in range(12):
         ns = nodes()
         n = find(ns, r"(はじめる|スキップ|次へ|ホームへ)")
         if not n:
             break
         tap(n[1]); time.sleep(2)
-    shot(f"onboarded_{prev_ver}")
+    shot(f"onboarded_{ver}")
+    # The worst case for the update to 8.0: ours is the home.
+    sh(f"cmd package set-home-activity {PKG}/.MainActivity")
     if find(nodes(), r"(ようこそ|はじめる)"):
         failures.append("test setup: could not finish the first-run guide of the old version")
 
@@ -105,7 +114,7 @@ def check_after(tag, before):
     if before["firstInstall"] != a["firstInstall"]:
         failures.append(f"{tag}: app was reinstalled, not updated (data lost)")
     sh("logcat -c")
-    launch()
+    launch(latest_ver)
     ns = nodes()
     shot(f"{tag}_after_update")
     labels = [n[0] for n in ns if n[2] == PKG]
@@ -115,12 +124,17 @@ def check_after(tag, before):
     # Override size (portrait natural size) shown rotated to landscape: the screen width is the larger side.
     w, h = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
     width = max(w, h)
-    # 3.0+ shows the phone home on this phone emulator: it has Settings and the search bar instead of Power.
-    phone_home = bool(find(ns, r"アプリや作品を検索"))
-    for want in (("設定", "アプリや作品を検索") if phone_home else ("設定", "電源")):
+    # The app must have given the home back, and never leave the phone without one.
+    h = home(); print(f"[{tag}] home: {h}", flush=True)
+    if PKG in h or "No activity" in h:
+        failures.append(f"{tag}: the phone's own home did not come back ({h})")
+    close = find(ns, r"わかった")
+    if close:
+        tap(close[1]); time.sleep(2); ns = nodes(); shot(f"{tag}_companion")
+    for want in ("テレビとつなぐ", "QR コードを読み取る"):
         n = find(ns, want)
         if not n:
-            failures.append(f"{tag}: '{want}' button not on screen")
+            failures.append(f"{tag}: '{want}' not on screen")
         elif n[1][2] > width:
             failures.append(f"{tag}: '{want}' button cut off {n[1]}")
     crash = sh("logcat -d -b crash")
@@ -140,7 +154,7 @@ print("screen:", sh("wm size").strip(), sh("wm density").strip(), flush=True)
 print("== (a) adb install -r ==", flush=True)
 adb("uninstall", PKG)
 print(adb("install", prev_apk), flush=True)
-onboard()
+onboard(prev_ver)
 before = info(); cert_before = cert()
 r = adb("install", "-r", latest_apk)
 print(r, flush=True)
@@ -157,7 +171,7 @@ if older_apk and os.path.exists(older_apk) and older_ver:
     print(f"== (c) {older_ver} -> {latest_ver} with adb install -r ==", flush=True)
     adb("uninstall", PKG)
     print(adb("install", older_apk), flush=True)
-    onboard()
+    onboard(older_ver)
     before = info()
     r = adb("install", "-r", latest_apk)
     print(r, flush=True)
@@ -177,7 +191,7 @@ if "-beta" in latest_ver:
 print("== (b) Obtainium ==", flush=True)
 adb("uninstall", PKG)
 print(adb("install", prev_apk), flush=True)
-onboard()
+onboard(prev_ver)
 before = info()
 print(adb("install", "-r", "-g", obtainium_apk), flush=True)
 sh(f"appops set {OBT} REQUEST_INSTALL_PACKAGES allow")

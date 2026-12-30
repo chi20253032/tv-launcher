@@ -167,12 +167,14 @@ private typealias App = com.example.m3etvlauncher.core.App
 /** Searchable index of the launcher's own settings: (item, where it lives, route). */
 val SETTINGS_INDEX: List<Triple<String, String, com.example.m3etvlauncher.core.Route>> = run {
     fun on(route: com.example.m3etvlauncher.core.Route, where: String, vararg items: String) = items.map { Triple(it, where, route) }
-    on(Route.LauncherSettings, "ランチャー設定", "テーマ", "明るさ", "画面の種類", "スマホ", "背景", "カードの大きさ", "通知をアプリごとにまとめる", "リモコンのボタン", "動画プレビュー",
+    on(Route.LauncherSettings, "ランチャー設定", "テーマ", "明るさ", "背景", "カードの大きさ", "通知をアプリごとにまとめる", "リモコンのボタン", "動画プレビュー",
         "省エネモード", "Shizuku", "権限をまとめて付与", "Shizuku 診断", "標準のランチャー", "元のランチャーを開く", "天気の地域", "TMDB API キー",
         "スクリーンセーバー", "写真の切り替え間隔", "キッズの就寝時間", "PIN", "バックアップ", "自動バックアップ", "QR でバックアップ", "復元", "初回ガイド") +
     on(Route.Remote, "スマホリモコン", "スマホリモコン", "スマホからテレビに文字入力", "スマホの通知をテレビに出す", "タッチパッド") +
     on(Route.Automation, "自動化", "自動化", "時刻で音量を変える", "ルーティン") +
     on(Route.Guide, "番組表", "番組表") +
+    on(Route.Learned, "ボタンの割り当て", "ボタンを覚えさせる", "番組表ボタンを置き換える", "長押し") + on(Route.Macros, "マクロ", "マクロ", "操作を録画する") + on(Route.PanelSetup, "サイドパネル", "サイドパネル") +
+    on(Route.SelfCheck, "自己診断", "自己診断", "更新前の設定に戻す") + on(Route.SmartHome, "スマートホーム", "スマートホーム", "Home Assistant") + on(Route.ThemeSets, "テーマセット", "テーマセット", "テーマを共有") +
     on(Route.UserWords, "キーボード", "単語の登録", "ユーザー辞書") +
     on(Route.HomeLayout, "ホームの並び", "ホームの並び", "行の表示・非表示") +
     on(Route.Profiles, "プロフィール", "プロフィール", "キッズ", "利用時間", "アプリごとの時間", "使えるアプリ") +
@@ -193,24 +195,17 @@ val SETTINGS_INDEX: List<Triple<String, String, com.example.m3etvlauncher.core.R
     on(Route.ShizukuDiag, "Shizuku 診断", "診断", "コマンドの記録")
 }
 
-/** Settings that only exist on one kind of home, so search doesn't offer them on the other. */
-private val PHONE_ONLY = setOf("スマホ")
-private val TV_ONLY = setOf("背景", "カードの大きさ", "リモコンのボタン", "動画プレビュー")
-fun forDevice(phone: Boolean, e: Triple<String, String, com.example.m3etvlauncher.core.Route>) =
-    if (phone) e.first !in TV_ONLY && e.third != com.example.m3etvlauncher.core.Route.Buttons else e.first !in PHONE_ONLY
-
-fun searchSettings(q: String, phone: Boolean = false): List<Triple<String, String, com.example.m3etvlauncher.core.Route>> {
+fun searchSettings(q: String): List<Triple<String, String, com.example.m3etvlauncher.core.Route>> {
     val t = q.trim().lowercase()
     if (t.isEmpty()) return emptyList()
-    return SETTINGS_INDEX.filter { forDevice(phone, it) && (t in it.first.lowercase() || t in it.second.lowercase() || t in com.example.m3etvlauncher.core.tr(it.first).lowercase()) }
+    return SETTINGS_INDEX.filter { t in it.first.lowercase() || t in it.second.lowercase() || t in com.example.m3etvlauncher.core.tr(it.first).lowercase() }
         .sortedBy { if (it.first.lowercase().startsWith(t)) 0 else 1 }
 }
 
 @Composable
 fun SettingsSearchScreen(vm: LauncherViewModel) {
     var q by remember { mutableStateOf("") }
-    val phoneUi = com.example.m3etvlauncher.ui.phone.LocalPhoneUi.current
-    val results = remember(q, phoneUi) { searchSettings(q, phoneUi) }
+    val results = remember(q) { searchSettings(q) }
     SettingsPage("設定を検索", onBack = { vm.back() }, subtitle = if (q.isBlank()) "例: DNS、スリープ、キーボード" else "${results.size} 件") {
         item(key = "q") {
             androidx.compose.material3.OutlinedTextField(q, { q = it }, singleLine = true, label = { Text("検索") },

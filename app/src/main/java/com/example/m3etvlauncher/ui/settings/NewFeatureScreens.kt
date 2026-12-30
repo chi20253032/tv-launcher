@@ -39,7 +39,7 @@ fun HomeLayoutScreen(vm: LauncherViewModel) {
     var moving by remember { mutableStateOf<HomeRow?>(null) }
     fun save(list: List<RowSetting>) = vm.updatePrefs { it.copy(homeRows = list) }
 
-    SettingsPage("ホームの並び", onBack = { vm.back() }, subtitle = "行を選ぶと表示を切り替えます。上下ボタンで並べ替えます。") {
+    SettingsPage("ホームの並び", onBack = { vm.back() }, subtitle = "行を選ぶと表示を切り替えます。順番とカードの大きさは行ごとに変えられます。") {
         rows.forEachIndexed { i, rs ->
             item(key = rs.row.name) {
                 SettingRow(rs.row.label, if (rs.visible) "表示" else "非表示", trailing = { Switch(checked = rs.visible, onCheckedChange = null) }) {
@@ -47,17 +47,18 @@ fun HomeLayoutScreen(vm: LauncherViewModel) {
                 }
             }
             item(key = rs.row.name + "_move") {
-                SettingRow("「${rs.row.label}」を移動", "${i + 1} 番目", trailing = null) { moving = rs.row }
+                SettingRow("「${rs.row.label}」の位置と大きさ", "${i + 1} 番目 ・ " + (rs.size?.label ?: "大きさは共通"), trailing = null) { moving = rs.row }
             }
         }
         item { SettingRow("初期状態に戻す", icon = Icons.Rounded.Restore, trailing = null) { save(HomeRow.entries.map { RowSetting(it) }) } }
     }
     moving?.let { row ->
-        ChoiceDialog("「${row.label}」を…", listOf(-1, 1), null, { if (it < 0) "上へ" else "下へ" }, { d ->
+        ChoiceDialog("「${row.label}」を…", listOf("上へ", "下へ", "大きさは共通") + com.example.m3etvlauncher.data.CardSize.entries.map { it.label }, null, { it }, { w ->
             val list = rows.toMutableList()
             val i = list.indexOfFirst { it.row == row }
-            val j = (i + d).coerceIn(0, list.lastIndex)
-            list.add(j, list.removeAt(i))
+            val d = when (w) { "上へ" -> -1; "下へ" -> 1; else -> 0 }
+            if (d == 0) list[i] = list[i].copy(size = com.example.m3etvlauncher.data.CardSize.entries.firstOrNull { it.label == w })
+            else list.add((i + d).coerceIn(0, list.lastIndex), list.removeAt(i))
             save(list)
         }, { moving = null })
     }

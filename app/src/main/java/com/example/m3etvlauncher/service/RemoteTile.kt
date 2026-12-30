@@ -14,7 +14,7 @@ class RemoteTile : TileService() {
     @Suppress("DEPRECATION")
     @android.annotation.SuppressLint("StartActivityAndCollapseDeprecated")
     override fun onClick() {
-        val i = Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, "remote").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val i = Intent(this, if (com.example.m3etvlauncher.core.DeviceKind.isTv(this)) MainActivity::class.java else com.example.m3etvlauncher.CompanionActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, "remote").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(PendingIntent.getActivity(this, 7, i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         else startActivityAndCollapse(i)
     }

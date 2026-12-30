@@ -22,6 +22,8 @@ import com.example.m3etvlauncher.ui.theme.LauncherTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import com.example.m3etvlauncher.core.remote.TvField
+import com.example.m3etvlauncher.core.remote.TvNow
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -29,7 +31,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * The M3E keyboard: English, kana with kanji conversion, numbers and symbols.
- * On a TV it is a grid for the D-pad; on a phone, a flick pad for kana and a touch keyboard for the rest.
+ * A grid for the D-pad. (Phones had a flick version until 8.0.)
  *
  * IME windows never receive focus, so D-pad keys arrive in onKeyDown while the
  * input view is shown; we move our own selection cursor instead of relying on focus.
@@ -50,17 +52,14 @@ class LauncherIme : InputMethodService() {
     private var secret = false
     private var regionSeen = false
     private var lookup: Job? = null
-    private val phone by lazy { !DeviceKind.isTvDevice(this) }
     private val composer = Composer { r -> ImeDictionary.converter?.candidates(r, ImeDictionary.learned(this))?.let { ImeDictionary.mix(r, ImeDictionary.userWords(this), it) } ?: listOf(KanaKanji.Candidate(r, r.length), KanaKanji.Candidate(KanaKanji.katakana(r), r.length)) }
     /** Our own visibility flag: isInputViewShown can read false on some TVs while the keyboard is on screen. */
     @Volatile private var visible = false
-    private var inputView: View? = null
 
     override fun onCreate() {
         super.onCreate()
         owners.create(); owners.resume(); current = this
         scope.launch(Dispatchers.IO) { ImeDictionary.load(this@LauncherIme) }
-        side = getSharedPreferences("ime", MODE_PRIVATE).getInt("side", 0)
         getSystemService(android.content.ClipboardManager::class.java)?.addPrimaryClipChangedListener(clipChanged)
     }
 
@@ -70,15 +69,12 @@ class LauncherIme : InputMethodService() {
             owners.attach(this)
             setContent {
                 LauncherTheme(ThemeSeed.Dynamic) {
-                    if (phone) PhoneKeyboard(mode, shift, composing, bar, side = side, clips = clipList, onCandidate = { tick(); pickCandidate(it) }) { tick(); act(it) }
-                    else KeyboardView(layout(), row, col, bar, onCandidate = ::pickCandidate) { r, c -> row = r; col = c; press() }
+                    KeyboardView(layout(), row, col, bar, onCandidate = ::pickCandidate) { r, c -> row = r; col = c; press() }
                 }
             }
-        }.also { inputView = it }
+        }
     }
 
-    /** One-handed on a phone: -1 left, 1 right, 0 full width. */
-    private var side by mutableIntStateOf(0)
     private val clips = ClipHistory()
     private var clipList by mutableStateOf<List<String>>(emptyList())
     private val clipChanged = android.content.ClipboardManager.OnPrimaryClipChangedListener {
@@ -94,8 +90,6 @@ class LauncherIme : InputMethodService() {
     private fun keepClips() = getSharedPreferences("ime", MODE_PRIVATE).getBoolean("clips", true).also { if (!it) clips.clear() }
     /** Which page of emoji the TV grid shows. */
     private var emojiPage by mutableIntStateOf(0)
-
-    private fun tick() { inputView?.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
 
     override fun onStartInput(info: EditorInfo?, restarting: Boolean) {
         super.onStartInput(info, restarting)
@@ -113,6 +107,7 @@ class LauncherIme : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         if (!restarting) { row = 1; col = 0 }
+        tellPhone()
         mode = when (info?.inputType?.and(InputType.TYPE_MASK_CLASS)) {
             InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE -> KbMode.Num
             else -> if (secret || mode == KbMode.Emoji || mode == KbMode.Clip) KbMode.Abc else mode
@@ -121,6 +116,7 @@ class LauncherIme : InputMethodService() {
 
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        telling?.cancel(); telling = scope.launch { kotlinx.coroutines.delay(120); tellPhone() }
         if (!composer.active) return
         if (candidatesStart >= 0) regionSeen = true
         // The cursor was moved away, or the app dropped the underlined text: what was typed stays as it is.
@@ -139,6 +135,7 @@ class LauncherIme : InputMethodService() {
     override fun onFinishInputView(finishingInput: Boolean) {
         currentInputConnection?.finishComposingText(); composer.reset(); refresh()
         super.onFinishInputView(finishingInput); visible = false
+        telling?.cancel(); TvNow.field(TvField())
     }
 
     /** The current grid: character rows plus the special-key row. */
@@ -228,9 +225,7 @@ class LauncherIme : InputMethodService() {
             is KbAction.Text -> if (mode == KbMode.Kana && !secret) apply(composer.type(a.text)) else { finishTyping(); ic?.commitText(a.text, 1) }
             KbAction.EmojiNext -> { emojiPage = (emojiPage + 1) % ((Emoji.all.size + 39) / 40) }
             KbAction.ClipClear -> { clips.clear(); clipList = emptyList(); row = 0; col = 0 }
-            KbAction.Side -> { side = when (side) { 0 -> 1; 1 -> -1; else -> 0 }; getSharedPreferences("ime", MODE_PRIVATE).edit().putInt("side", side).apply() }
             KbAction.Voice -> mark(Kana::voice)
-            KbAction.Cycle -> mark(Kana::cycle)
             KbAction.Space -> if (composer.active) apply(composer.next()) else ic?.commitText(if (mode == KbMode.Kana) "　" else " ", 1)
             KbAction.Delete -> composer.delete()?.let(::apply) ?: run {
                 // A selection is removed whole; otherwise the character before the cursor (emoji are two units).
@@ -242,8 +237,6 @@ class LauncherIme : InputMethodService() {
             KbAction.Small -> small = !small
             is KbAction.Mode -> { finishTyping(); if (a.mode == KbMode.Clip) { if (keepClips()) clips.take(this, secret); clipList = clips.list() }; mode = a.mode; row = if (mode == KbMode.Clip) 0 else 1.coerceAtMost(layout().lastIndex); col = 0 }
         }
-        // On a phone, shift is for one letter.
-        if (phone && shift && a is KbAction.Text) shift = false
     }
 
     private fun mark(f: (Char) -> Char?) {
@@ -289,7 +282,7 @@ class LauncherIme : InputMethodService() {
         }
     }
 
-    private fun handles(keyCode: Int) = !phone && (visible || isInputViewShown) && keyCode in setOf(
+    private fun handles(keyCode: Int) = (visible || isInputViewShown) && keyCode in setOf(
         KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
         KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER, KeyEvent.KEYCODE_BACK,
     )
@@ -319,7 +312,28 @@ class LauncherIme : InputMethodService() {
         return ic.commitText(text, 1)
     }
 
-    companion object { @Volatile var current: LauncherIme? = null; private set }
+    private var telling: Job? = null
+    /** Lets a connected phone open its own keyboard for this field. A password's text stays here. */
+    private fun tellPhone() {
+        val t = if (secret) "" else currentInputConnection?.getExtractedText(android.view.inputmethod.ExtractedTextRequest().apply { hintMaxChars = MAX_FIELD }, 0)?.text?.toString().orEmpty()
+        TvNow.field(TvField(true, t.take(MAX_FIELD), currentInputEditorInfo?.hintText?.toString().orEmpty().take(100), secret))
+    }
+
+    /** Makes the field hold exactly [text], as edited on the phone. */
+    fun setFromRemote(text: String): Boolean {
+        if (!visible) return false
+        val ic = currentInputConnection ?: return false
+        finishTyping()
+        ic.beginBatchEdit()
+        // Selected text would stay behind, so the cursor goes to the end first.
+        val old = ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)?.text?.length ?: 0
+        ic.setSelection(old, old); ic.deleteSurroundingText(old, 0)
+        val ok = ic.commitText(text, 1); ic.endBatchEdit()
+        return ok
+    }
+    fun doneFromRemote(): Boolean { if (!visible) return false; finishTyping(); enter(); return true }
+
+    companion object { private const val MAX_FIELD = 5_000; @Volatile var current: LauncherIme? = null; private set }
 
     override fun onDestroy() { if (current === this) current = null; getSystemService(android.content.ClipboardManager::class.java)?.removePrimaryClipChangedListener(clipChanged); scope.cancel(); owners.destroy(); super.onDestroy() }
 }
@@ -333,16 +347,12 @@ sealed interface KbAction {
     data object Space : KbAction
     /** ゛: か → が → か. */
     data object Voice : KbAction
-    /** 小゛゜: every variant in turn. */
-    data object Cycle : KbAction
     data object Enter : KbAction
     data object Close : KbAction
     data object Shift : KbAction
     data object Small : KbAction
     data object EmojiNext : KbAction
     data object ClipClear : KbAction
-    /** One-handed: right, left, off. */
-    data object Side : KbAction
 }
 
 data class KbKey(val label: String, val action: KbAction, val weight: Float = 1f)

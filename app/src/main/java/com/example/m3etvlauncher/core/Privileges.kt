@@ -34,6 +34,11 @@ object Privileges {
         return results
     }
 
+    /** The overlay service is shared: volume display, taught buttons, side panel and the phone's pointer. */
+    fun overlayNeeded(p: com.example.m3etvlauncher.data.Prefs) = p.volumeOverlay || p.buttons.isNotEmpty()
+
+    fun overlayEnabled(ctx: Context) = runCatching { android.provider.Settings.Secure.getString(ctx.contentResolver, "enabled_accessibility_services") }.getOrNull().orEmpty().contains("${ctx.packageName}/")
+
     suspend fun enableVolumeOverlay(ctx: Context, enable: Boolean): Boolean {
         val comp = c(ctx, "com.example.m3etvlauncher.service.VolumeAccessibilityService")
         val cur = ShizukuManager.tryExec("settings get secure enabled_accessibility_services")?.out?.trim()
@@ -157,7 +162,7 @@ object Privileges {
         fun secure(k: String) = runCatching { android.provider.Settings.Secure.getString(cr, k) }.getOrNull().orEmpty()
         if (secure("enabled_input_methods").contains(imeId(ctx)) && secure("default_input_method").isNotEmpty() &&
             ctx.getSharedPreferences("keep", Context.MODE_PRIVATE).getBoolean("keyboard", false) && !isKeyboardSelected(ctx)) enableKeyboard(ctx)
-        if (prefs.volumeOverlay && !secure("enabled_accessibility_services").contains(ctx.packageName)) enableVolumeOverlay(ctx, true)
+        if (overlayNeeded(prefs) && !secure("enabled_accessibility_services").contains(ctx.packageName)) enableVolumeOverlay(ctx, true)
         if (ctx.getSharedPreferences("keep", Context.MODE_PRIVATE).getBoolean("screensaver", false) && !secure("screensaver_components").contains(ctx.packageName)) enableScreensaver(ctx)
     }
 }

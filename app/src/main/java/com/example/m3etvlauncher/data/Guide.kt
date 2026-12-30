@@ -14,13 +14,21 @@ data class GuideProgram(val title: String, val text: String, val start: Long, va
 data class GuideChannel(val id: Long, val inputId: String, val number: String, val name: String, val programs: List<GuideProgram>)
 
 /** The TV guide, from the channels and programmes the tuner or TV apps publish on this device. */
+@kotlinx.serialization.Serializable
+data class GuideNow(val id: Long, val number: String, val name: String, val on: String, val until: Long, val next: String, val nextAt: Long)
+
 object Guide {
     private const val MAX_CHANNELS = 80
 
+    private suspend fun rows() = App.instance.tv.query("content://android.media.tv/channel", listOf("_id", "input_id", "display_number", "display_name", "type", "browsable")).filter { it["type"] != "TYPE_PREVIEW" }
+
+    /** Some TVs never mark their channels as "browsable": when that would leave none, all of them count. */
+    fun usable(rows: List<Map<String, String>>) = rows.filter { it["browsable"] != "0" }.ifEmpty { rows }
+
+    /** Channels with their programmes; a channel without any stays in the list, so it can still be watched. */
     suspend fun load(from: Long, to: Long): List<GuideChannel> = withContext(Dispatchers.IO) {
         val tv = App.instance.tv
-        val chans = tv.query("content://android.media.tv/channel", listOf("_id", "input_id", "display_number", "display_name", "type", "browsable"))
-            .filter { it["type"] != "TYPE_PREVIEW" && it["browsable"] != "0" }
+        val chans = usable(rows())
             .sortedWith(compareBy({ numberKey(it["display_number"].orEmpty()) }, { it["display_number"] })).take(MAX_CHANNELS)
         val slots = Semaphore(6)
         coroutineScope { chans.map { c -> async { slots.withPermit {
@@ -32,7 +40,41 @@ object Guide {
                     val e = r["end_time_utc_millis"]?.toLongOrNull() ?: return@mapNotNull null
                     GuideProgram(r["title"].orEmpty().takeIf { it != "NULL" }.orEmpty(), r["short_description"].orEmpty().takeIf { it != "NULL" }.orEmpty(), s, e)
                 }, from, to))
-        } } }.awaitAll().filterNotNull() }.filter { it.programs.isNotEmpty() }
+        } } }.awaitAll().filterNotNull() }
+    }
+
+    /** The tuner a channel belongs to. */
+    suspend fun input(id: Long): String? = rows().firstOrNull { it["_id"] == id.toString() }?.get("input_id")
+
+    /** What is on now and next, for the phone. */
+    suspend fun now(): List<GuideNow> {
+        val t = System.currentTimeMillis()
+        return load(t, t + 4 * 3_600_000L).map { c -> val on = c.programs.firstOrNull { t in it.start until it.end }; val next = c.programs.firstOrNull { it.start > t }
+            GuideNow(c.id, c.number, c.name, on?.title.orEmpty(), on?.end ?: 0, next?.title.orEmpty(), next?.start ?: 0) }
+    }
+
+    enum class Trouble(val title: String, val text: String) {
+        Permission("番組情報を読む許可がありません", "下の「直す」で許可します（Shizuku が必要です）"),
+        NoTuner("このテレビは番組情報を他のアプリに出していません", "チューナーがないか、テレビのメーカーが番組表を自社のアプリだけで使っています。テレビ本来の番組表を開いてください"),
+        NoScan("チャンネルがまだ登録されていません", "テレビの設定でチャンネルスキャン（初期スキャン）をすると出ることがあります"),
+        NoPrograms("チャンネルはありますが、番組の情報が届いていません", "放送を 1 局ずつしばらく映すと届くことがあります。メーカーが番組名を出していないテレビでは、チャンネル一覧として使えます"),
+        None("番組表は正常です", ""),
+    }
+    data class Report(val trouble: Trouble, val lines: List<String>)
+
+    /** Looks at each thing the guide needs, so an empty guide explains itself. */
+    suspend fun diagnose(ctx: android.content.Context): Report = withContext(Dispatchers.IO) {
+        val granted = ctx.checkSelfPermission(com.example.m3etvlauncher.core.Privileges.TV_LISTINGS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val shell = com.example.m3etvlauncher.shizuku.ShizukuManager.ready
+        val inputs = runCatching { ctx.getSystemService(android.media.tv.TvInputManager::class.java)?.tvInputList }.getOrNull().orEmpty()
+        val tuners = inputs.filter { it.type == android.media.tv.TvInputInfo.TYPE_TUNER }
+        val all = rows(); val now = System.currentTimeMillis()
+        val programs = if (all.isEmpty()) 0 else load(now, now + 6 * 3_600_000L).sumOf { it.programs.size }
+        Report(
+            when { programs > 0 -> Trouble.None; all.isNotEmpty() -> Trouble.NoPrograms; !granted && !shell -> Trouble.Permission; tuners.isEmpty() -> Trouble.NoTuner; else -> Trouble.NoScan },
+            listOf("番組情報の許可: " + if (granted) "あり" else "なし", "Shizuku: " + if (shell) "使える" else "使えない", "放送の入力: ${tuners.size} 個（全部で ${inputs.size} 個）",
+                "チャンネル: ${all.size} 件（表示の対象 ${usable(all).size} 件）", "これから 6 時間の番組: $programs 件"),
+        )
     }
 
     /** "011-1" sorts by its first number. */

@@ -34,6 +34,8 @@ class App : Application() {
         startAutoBackup()
         CrashLog.install(this)
         Lang.start(this)
+        if (!DeviceKind.isTv(this)) return
+        scope.launch { SettingsUndo.onStart(this@App) }
         Automation.start(this)
         scope.launch { FullCompile.onStart(this@App) { prefs.current().fullCompile } }
     }

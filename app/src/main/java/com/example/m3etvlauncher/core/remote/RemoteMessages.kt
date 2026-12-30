@@ -50,6 +50,9 @@ object OnScreen {
     data class Note(val app: String, val title: String, val text: String, val at: Long = System.nanoTime())
     val note = MutableStateFlow<Note?>(null)
     val picture = MutableStateFlow<Bitmap?>(null)
+    /** A message from the family across the screen, until it is closed or a minute is over. */
+    val big = MutableStateFlow<Note?>(null)
+    val canDraw get() = FullCompile.visible.value || overlay
     /** Set while the overlay service can draw over other apps. */
     @Volatile var overlay = false
 

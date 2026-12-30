@@ -25,8 +25,6 @@ data class Profile(
     val name: String,
     val favorites: List<String> = emptyList(),
     val hidden: Set<String> = emptySet(),
-    /** Kept behind the phone's own lock: in no list or search until unlocked. */
-    val locked: Set<String> = emptySet(),
     val kids: Boolean = false,
     val allowed: Set<String> = emptySet(),   // kids mode: only these apps
     val avatar: Int = 0,
@@ -68,7 +66,7 @@ fun List<Profile>.scheduledFor(hour: Int, day: Int = 0): Profile? = firstOrNull 
         (if (p.autoFrom < p.autoTo) hour in p.autoFrom until p.autoTo else hour >= p.autoFrom || hour < p.autoTo)
 }
 
-/** Which home to show: decided from the device, or forced. */
+/** [Tv] makes a box that does not say it is a TV act as one. [Phone] is only read from old settings. */
 enum class UiMode(val label: String) { Auto("自動（端末に合わせる）"), Tv("テレビ"), Phone("スマホ・タブレット") }
 
 enum class ThemeMode(val label: String) { Dark("ダーク"), Light("ライト"), Black("ブラック（有機 EL 向け）"), Auto("時間帯で自動（朝昼ライト・夜ダーク・深夜ブラック）") }
@@ -89,10 +87,33 @@ enum class KeyAction(val label: String) {
     None("なし"), Search("検索"), Notifications("通知"), QuickSettings("クイック設定"), Settings("設定"),
     AllApps("すべてのアプリ"), Inputs("入力切替"), Screensaver("スクリーンセーバー"), Home("ホーム"), App("アプリを起動"),
     NotificationShade("通知パネルを開く"), Sleep("画面オフ"), Guide("番組表"), Remote("スマホリモコン"),
+    SidePanel("サイドパネル"), Macro("マクロを実行"), Smart("スマートホームを操作"), Mute("ミュート"), PlayPause("再生・一時停止"),
+    Pip("小窓にする（対応アプリ）"), Original("ボタン本来の動作"),
 }
 
 @Serializable
 data class KeyBinding(val action: KeyAction = KeyAction.None, val pkg: String = "")
+
+/** A remote button taught to the launcher; it works over other apps. [key]: "k183" (key code) or "s240" (scan code, when Android has no name for it). */
+@Serializable
+data class LearnedButton(val key: String, val name: String, val press: KeyBinding = KeyBinding(), val long: KeyBinding = KeyBinding(), val double: KeyBinding = KeyBinding(),
+    /** A different short press while this app (package) is on screen. */
+    val perApp: Map<String, KeyBinding> = emptyMap()) {
+    fun pressIn(pkg: String?): KeyBinding = perApp[pkg] ?: press
+}
+
+enum class StepKind(val label: String) { Key("ボタンを押す"), Wait("待つ"), Action("機能を実行"), App("アプリを開く"), Smart("スマートホームを操作") }
+/** [value]: a key code, milliseconds, a KeyAction name, a package or an entity id. */
+@Serializable data class MacroStep(val kind: StepKind, val value: String)
+@Serializable data class Macro(val id: String = UUID.randomUUID().toString(), val name: String = "", val steps: List<MacroStep> = emptyList())
+
+/** What the side panel over other apps shows, in this order unless the user changed it. */
+enum class PanelItem(val label: String) { Clock("時計"), NowPlaying("再生中"), Volume("音量"), Sleep("スリープタイマー"), Apps("アプリの切り替え"), Smart("スマートホーム"), Notifications("通知") }
+
+/** A saved look to switch between. [theme] is ThemeShare text. */
+@Serializable data class ThemeSet(val id: String = UUID.randomUUID().toString(), val name: String, val theme: String)
+
+enum class ClockStyle(val label: String) { Digital("デジタル"), Big("大きな数字"), Analog("アナログ"), Bubbles("M3E シェイプ") }
 
 /** Apps whose per-app limit is reached, given today's minutes per package. */
 fun appsOverLimit(limits: Map<String, Int>, todayMinutes: Map<String, Long>): Set<String> =
@@ -127,34 +148,17 @@ enum class HomeRow(val label: String) {
 }
 
 @Serializable
-data class RowSetting(val row: HomeRow, val visible: Boolean = true)
+data class RowSetting(val row: HomeRow, val visible: Boolean = true, /** null = the common card size */ val size: CardSize? = null)
 
 enum class BackgroundMode(val label: String) { Generated("アプリの色から生成"), Banner("フォーカス中のアプリの画像（ぼかし）"), Image("画像（URL）"), None("なし") }
 
 enum class TintScope(val label: String) { All("画面全体"), Accent("ボタンと枠の色だけ"), Backdrop("背景だけ") }
 
-enum class BackdropStyle(val label: String) { Mesh("メッシュ"), Gradient("グラデーション"), Shapes("シェイプ"), Solid("単色") }
+enum class BackdropStyle(val label: String) { Sky("空（天気・時間・季節で変わる）"), Mesh("メッシュ"), Gradient("グラデーション"), Shapes("シェイプ"), Solid("単色") }
 
-/** A widget on the phone home: its host id and height in rows (~100dp each). */
+/** A widget on the home screen: its host id and height in rows (~100dp each). Named for the phone home that had it first. */
 @Serializable
-/** [stacked]: shown in one swipeable stack together with the widget before it. */
-data class PhoneWidget(val id: Int, val rows: Int = 2, val stacked: Boolean = false,
-    /** Its place on the phone home: page and cell; -1 = wherever it fits. [span]: width in cells, 0 = the full width. */
-    val page: Int = 0, val col: Int = -1, val row: Int = -1, val span: Int = 0)
-
-/** A saved phone home: apps with their places, folders, dock and widgets. */
-@Serializable
-data class PhoneLayout(val id: String = UUID.randomUUID().toString(), val name: String, val favorites: List<String> = emptyList(), val folders: List<AppFolder> = emptyList(),
-    val dock: List<String> = emptyList(), val widgets: List<PhoneWidget> = emptyList())
-
-/** The home as it is now, to be saved as [name]. */
-fun Prefs.layoutNow(name: String, id: String = UUID.randomUUID().toString()) = PhoneLayout(id, name, profile.favorites, profile.folders, phoneDock, phoneWidgets)
-fun Prefs.withLayout(l: PhoneLayout): Prefs = copy(phoneDock = l.dock, phoneWidgets = l.widgets, profiles = profiles.map { if (it.id == profile.id) it.copy(favorites = l.favorites, folders = l.folders) else it })
-
-/** Widgets grouped into stacks, in order: a widget marked stacked joins the group before it. */
-fun List<PhoneWidget>.stacks(): List<List<PhoneWidget>> = fold(mutableListOf<MutableList<PhoneWidget>>()) { acc, w ->
-    if (w.stacked && acc.isNotEmpty()) acc.last() += w else acc += mutableListOf(w); acc
-}
+data class PhoneWidget(val id: Int, val rows: Int = 2)
 
 @Serializable
 data class WatchItem(val id: Int, val type: String, val title: String, val poster: String?)
@@ -252,17 +256,8 @@ data class Prefs(
     val appSeeds: Map<String, Int> = emptyMap(),
     val allAppsSort: AppSort = AppSort.Name,
     val uiMode: UiMode = UiMode.Auto,
-    /** Phone home: columns (0 = fit the screen), gestures. */
-    val phoneColumns: Int = 0,
-    val phoneSwipeDownNotifications: Boolean = true,
-    val phoneDoubleTapSleep: Boolean = true,
-    val phoneShowWallpaper: Boolean = true,
     val phoneWidgets: List<PhoneWidget> = emptyList(),
-    val phoneNowPlaying: Boolean = true,
-    val drawerByKind: Boolean = false,
     val language: com.example.m3etvlauncher.core.AppLanguage = com.example.m3etvlauncher.core.AppLanguage.Auto,
-    /** Phone home layouts saved to switch between. */
-    val phoneLayouts: List<PhoneLayout> = emptyList(),
     val iconPack: String = "",
     val themedIcons: Boolean = false,
     /** Per-app icon: package -> "builtin:<shape>" or "original" (overrides the icon pack for that app). */
@@ -271,28 +266,33 @@ data class Prefs(
     val iconStyle: String = "app",
     /** TV home with an icon pack: true shows the pack's icons in place of banners. */
     val tvPackIcons: Boolean = true,
-    /** Phone home gestures ("swipe_up", "swipe_down", "double_tap") -> action; missing keys use the defaults. */
-    val phoneGestures: Map<String, KeyBinding> = emptyMap(),
-    /** Apps in the phone dock, in order; empty = the first five home apps. */
-    val phoneDock: List<String> = emptyList(),
     /** Rules the user made (core.Automation) and programmes to be told about. */
     val rules: List<com.example.m3etvlauncher.core.Rule> = emptyList(),
     val reminders: List<com.example.m3etvlauncher.core.Reminder> = emptyList(),
+    /** Remote buttons that work over every app; none until taught. */
+    val buttons: List<LearnedButton> = emptyList(),
+    val macros: List<Macro> = emptyList(),
+    val panelItems: List<PanelItem> = PanelItem.entries,
+    val panelHidden: Set<PanelItem> = emptySet(),
+    /** Home Assistant entities pinned to the side panel. */
+    val smartPinned: List<String> = emptyList(),
+    val themeSets: List<ThemeSet> = emptyList(),
+    val ssClockStyle: ClockStyle = ClockStyle.Digital,
+    /** Screensaver: photos taken around this day in past years first. */
+    val ssMemories: Boolean = false,
+    /** Everything heavy off: no backdrop, previews, animations or programme rows. */
+    val ultraLight: Boolean = false,
+    /** Offer automation for apps opened at the same hour again and again. */
+    val suggestRules: Boolean = true,
+    /** Suggestions the user said no to. */
+    val refusedRules: Set<String> = emptySet(),
 ) {
-    fun gesture(key: String): KeyBinding = phoneGestures[key] ?: when (key) {
-        "swipe_up" -> KeyBinding(KeyAction.AllApps)
-        "swipe_down" -> KeyBinding(if (phoneSwipeDownNotifications) KeyAction.NotificationShade else KeyAction.None)
-        "double_tap" -> KeyBinding(if (phoneDoubleTapSleep) KeyAction.Sleep else KeyAction.None)
-        "pinch_in" -> KeyBinding(KeyAction.AllApps)
-        "two_down" -> KeyBinding(KeyAction.QuickSettings)
-        else -> KeyBinding(KeyAction.None)
-    }
     /** Theme mode in effect now (Auto resolved by the hour). */
     val effectiveThemeMode: ThemeMode get() = themeMode.atHour(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))
-    val noBlur: Boolean get() = ecoMode && ecoBlur
-    val noVideo: Boolean get() = ecoMode && ecoVideo
-    val calmMotion: Boolean get() = (ecoMode && ecoMotion) || motionLevel == MotionLevel.Calm
-    val slowRefresh: Boolean get() = ecoMode && ecoRefresh
+    val noBlur: Boolean get() = ultraLight || ecoMode && ecoBlur
+    val noVideo: Boolean get() = ultraLight || ecoMode && ecoVideo
+    val calmMotion: Boolean get() = ultraLight || (ecoMode && ecoMotion) || motionLevel == MotionLevel.Calm
+    val slowRefresh: Boolean get() = ultraLight || ecoMode && ecoRefresh
 
     /** True when [hour] falls in the kids bedtime window (which may wrap past midnight). */
     fun inBedtime(hour: Int): Boolean {
@@ -353,6 +353,14 @@ class PrefsRepository(private val context: Context) {
     }
 
     suspend fun current(): Prefs = prefs.first()
+
+    /** The saved text itself, with fields this version no longer knows. */
+    suspend fun raw(): String? = context.dataStore.data.first()[key]
+    /** Puts an earlier saved text back; false when it can't be read. */
+    suspend fun putRaw(text: String): Boolean {
+        if (runCatching { json.decodeFromString<Prefs>(text) }.isFailure) return false
+        context.dataStore.edit { it[key] = text }; return true
+    }
 
     suspend fun update(transform: (Prefs) -> Prefs) {
         context.dataStore.edit { p ->

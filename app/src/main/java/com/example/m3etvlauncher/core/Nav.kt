@@ -43,4 +43,12 @@ sealed interface Route {
     data object Automation : Route
     data class RuleEdit(val id: String) : Route
     data object UserWords : Route
+    data object Learned : Route
+    data class LearnedEdit(val key: String) : Route
+    data object Macros : Route
+    data class MacroEdit(val id: String) : Route
+    data object PanelSetup : Route
+    data object SelfCheck : Route
+    data object SmartHome : Route
+    data object ThemeSets : Route
 }

@@ -50,51 +50,38 @@ class LaunchAnimationTest {
         rule.waitForIdle()
     }
 
-    private val appIcon = SemanticsMatcher("phone app icon") {
-        it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("phone_app_") == true
-    }
-
-    @Suppress("unused") private fun overlayShown() = runCatching { rule.onAllNodes(SemanticsMatcher("overlay") {
-        it.config.getOrNull(SemanticsProperties.TestTag) == "launch_overlay" }).fetchSemanticsNodes().isNotEmpty() }.getOrDefault(false)
-
-    @Before fun phone() {
+    @Before fun tv() {
         rule.waitUntil(10_000) { rule.activity.hasWindowFocus() }
-        sh("wm size 1080x2340"); sh("wm density 420")
         sh("settings put global animator_duration_scale 1"); sh("settings put global window_animation_scale 1"); sh("settings put global transition_animation_scale 1")
-        runBlocking { App.instance.prefs.update { it.copy(onboardingDone = true, uiMode = UiMode.Phone, launchAnimation = true, ecoMode = false) } }
+        runBlocking { App.instance.prefs.update { it.copy(onboardingDone = true, uiMode = UiMode.Tv, launchAnimation = true, ecoMode = false) } }
         rule.activityRule.scenario.recreate()
         rule.waitUntil(10_000) { runCatching { rule.activity.hasWindowFocus() }.getOrDefault(false) }
-        instr.setInTouchMode(true)
         rule.runOnUiThread { vm.replace(Route.Home) }
         settle(2500)
     }
 
     @After fun reset() {
         sh("input keyevent 3")
-        sh("wm size reset"); sh("wm density reset")
         sh("settings put global animator_duration_scale 0"); sh("settings put global window_animation_scale 0"); sh("settings put global transition_animation_scale 0")
         runBlocking { App.instance.prefs.update { it.copy(uiMode = UiMode.Auto, launchAnimation = true) } }
     }
 
-    private fun firstOtherAppTag(): String {
-        val tags = rule.onAllNodes(appIcon).fetchSemanticsNodes().mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
-        return tags.first { !it.endsWith(ctx.packageName) }
-    }
-
-    /** The app starts right away (no waiting for a launcher animation) and grows out of its icon. */
-    @Test fun tapOpensAtOnceFromTheIcon() {
-        val tag = firstOtherAppTag()
-        val pkg = tag.removePrefix("phone_app_")
-        assertNotNull("icon position is known", LaunchAnim.bounds[pkg])
+    /** A card of another app that is on the screen now. */
+    private fun card() = vm.ui.value.all.map { it.packageName }.first { p -> p != ctx.packageName && LaunchAnim.bounds[p]?.let { it.width > 0f && it.height > 0f } == true }
+    private fun open(pkg: String): Long {
         LaunchAnim.lastStartNanos = 0L
         val t0 = System.nanoTime()
-        rule.onNodeWithTag(tag).performClick()
+        rule.runOnUiThread { vm.launch(pkg) }
         rule.waitUntil(2_000) { LaunchAnim.lastStartNanos != 0L }
-        val ms = (LaunchAnim.lastStartNanos - t0) / 1_000_000
-        assertTrue("app started ${ms}ms after the tap", ms < 200)
-        assertNotNull("window grows from the icon", LaunchAnim.lastOptions)
+        return (LaunchAnim.lastStartNanos - t0) / 1_000_000
+    }
+
+    /** The app starts right away (no waiting for a launcher animation), grows out of its card, and coming back runs the return motion. */
+    @Test fun opensAtOnceFromTheCardAndReturns() {
+        val pkg = card(); val ms = open(pkg)
+        assertTrue("app started ${ms}ms after the press", ms < 200)
+        assertNotNull("window grows from the card", LaunchAnim.lastOptions)
         repeat(5) { i -> Thread.sleep(40); screen("launch_anim_$i") }
-        // Coming back home runs the return motion.
         val before = LaunchAnim.returnTick.intValue
         // (The test device's home key may open another launcher, so come back to ours directly.)
         sh("am start -n ${ctx.packageName}/.MainActivity")
@@ -103,26 +90,10 @@ class LaunchAnimationTest {
         assertTrue(LaunchAnim.returnedPkg == pkg)
     }
 
-    @Test fun turnedOffOpensWithoutTheIconAnimation() {
+    @Test fun turnedOffOpensWithoutTheAnimation() {
         runBlocking { App.instance.prefs.update { it.copy(launchAnimation = false) } }
         settle(800)
-        LaunchAnim.lastStartNanos = 0L
-        rule.onNodeWithTag(firstOtherAppTag()).performClick()
-        rule.waitUntil(2_000) { LaunchAnim.lastStartNanos != 0L }
-        assertNull("no icon animation when turned off", LaunchAnim.lastOptions)
-    }
-
-    @Test fun tvCardsOpenFromTheCardToo() {
-        runBlocking { App.instance.prefs.update { it.copy(uiMode = UiMode.Tv) } }
-        sh("wm size reset"); sh("wm density reset")
-        rule.activityRule.scenario.recreate()
-        rule.waitUntil(10_000) { runCatching { rule.activity.hasWindowFocus() }.getOrDefault(false) }
-        rule.runOnUiThread { vm.replace(Route.Home) }
-        settle(2500)
-        val pkg = vm.ui.value.all.map { it.packageName }.first { p -> p != ctx.packageName && LaunchAnim.bounds[p]?.let { it.width > 0f && it.height > 0f } == true }   // a card on the screen
-        LaunchAnim.lastStartNanos = 0L
-        rule.runOnUiThread { vm.launch(pkg) }
-        rule.waitUntil(2_000) { LaunchAnim.lastStartNanos != 0L }
-        assertNotNull("TV card grows into the app", LaunchAnim.lastOptions)
+        open(card())
+        assertNull("no animation when turned off", LaunchAnim.lastOptions)
     }
 }

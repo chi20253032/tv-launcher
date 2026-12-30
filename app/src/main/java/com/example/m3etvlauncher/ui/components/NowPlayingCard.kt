@@ -101,7 +101,7 @@ private fun Btn(icon: ImageVector, label: String, onClick: () -> Unit) = FilledT
 private fun Modifier.onFocusEnter(f: () -> Unit) = onFocusChanged { if (it.hasFocus) f() }
 
 /** Seen from across the room: a ring and a little growth on the button the remote is on. */
-private fun Modifier.focusRing(shape: androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.CircleShape): Modifier = composed {
+internal fun Modifier.focusRing(shape: androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.CircleShape): Modifier = composed {
     var on by remember { mutableStateOf(false) }
     val k by androidx.compose.animation.core.animateFloatAsState(if (on) 1.12f else 1f, label = "ring")
     onFocusChanged { on = it.isFocused || it.hasFocus }.graphicsLayer { scaleX = k; scaleY = k }

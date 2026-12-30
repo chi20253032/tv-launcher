@@ -68,6 +68,41 @@ class ShellService : IShellService.Stub() {
         events.all { inject(android.view.KeyEvent.changeTimeRepeat(it, android.os.SystemClock.uptimeMillis(), 0)) }
     }.getOrDefault(false)
 
+    private var touchDown = 0L
+    override fun injectTouch(action: Int, x: Float, y: Float): Boolean = runCatching {
+        if (action !in 0..2) return false
+        val now = android.os.SystemClock.uptimeMillis()
+        if (action == 0) touchDown = now
+        val e = android.view.MotionEvent.obtain(touchDown, now, action, x, y, if (action == 1) 0f else 1f, 1f, 0, 1f, 1f, 0, 0).apply { source = android.view.InputDevice.SOURCE_TOUCHSCREEN }
+        inject(e).also { e.recycle() }
+    }.getOrDefault(false)
+
+    private val padDown = HashMap<Int, Long>()
+    override fun injectPad(code: Int, down: Boolean): Boolean = runCatching {
+        val now = android.os.SystemClock.uptimeMillis()
+        val since = if (down) now.also { padDown[code] = it } else padDown.remove(code) ?: now
+        inject(android.view.KeyEvent(since, now, if (down) 0 else 1, code, 0, 0, android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, android.view.InputDevice.SOURCE_GAMEPAD))
+    }.getOrDefault(false)
+
+    override fun capture(width: Int, quality: Int): ByteArray? = runCatching {
+        val p = ProcessBuilder("screencap").redirectErrorStream(false).start()
+        // Raw pixels: far quicker than having screencap make a PNG first.
+        val all = p.inputStream.use { it.readBytes() }; p.waitFor()
+        val head = java.nio.ByteBuffer.wrap(all).order(java.nio.ByteOrder.nativeOrder())
+        val w = head.getInt(0); val h = head.getInt(4); val format = head.getInt(8)
+        if (format != 1 || w !in 1..8192 || h !in 1..8192) return null
+        // Newer versions put the colour space after the format.
+        val at = all.size - w * h * 4
+        if (at !in 12..64) return null
+        val full = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        full.copyPixelsFromBuffer(java.nio.ByteBuffer.wrap(all, at, w * h * 4).slice())
+        val b = if (w <= width) full else android.graphics.Bitmap.createScaledBitmap(full, width, h * width / w, true)
+        // A binder reply holds less than 1 MB.
+        var q = quality; var out: ByteArray
+        do { out = java.io.ByteArrayOutputStream().also { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, q, it) }.toByteArray(); q -= 15 } while (out.size > 700_000 && q > 20)
+        out.takeIf { it.size <= 700_000 }
+    }.getOrNull()
+
     override fun setTimeZone(id: String): String = runCatching {
         val sm = Class.forName("android.os.ServiceManager")
         val binder = sm.getMethod("getService", String::class.java).invoke(null, "alarm") as IBinder

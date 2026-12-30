@@ -1,0 +1,4 @@
+<!-- Home Assistant inside the house usually has no certificate. SmartHome.kt refuses plain http to any address outside the home network. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

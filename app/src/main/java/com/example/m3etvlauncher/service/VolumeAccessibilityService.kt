@@ -8,6 +8,28 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.background
 import android.accessibilityservice.AccessibilityService
+import android.os.Build
+import android.view.View
+import android.widget.FrameLayout
+import com.example.m3etvlauncher.core.Actions
+import com.example.m3etvlauncher.core.App
+import com.example.m3etvlauncher.core.ButtonPress
+import com.example.m3etvlauncher.core.SidePanel
+import com.example.m3etvlauncher.core.buttonId
+import com.example.m3etvlauncher.core.isProtected
+import com.example.m3etvlauncher.core.remote.OnScreen
+import com.example.m3etvlauncher.core.remote.Pointer
+import com.example.m3etvlauncher.core.remote.TvNow
+import com.example.m3etvlauncher.data.KeyAction
+import com.example.m3etvlauncher.data.Prefs
+import com.example.m3etvlauncher.ui.components.PointerDot
+import com.example.m3etvlauncher.ui.components.SidePanelContent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import android.graphics.PixelFormat
 import android.media.AudioManager
 import android.view.Gravity
@@ -48,77 +70,105 @@ import android.os.Handler
 import android.os.Looper
 
 /**
- * Intercepts volume keys, changes the volume WITHOUT the system UI (flags = 0)
- * and shows our own M3E overlay instead.
+ * Everything the launcher does over other apps: its own volume display (changing the volume WITHOUT the system UI),
+ * buttons the user taught it, the side panel, messages, and the pointer a phone moves.
  */
 class VolumeAccessibilityService : AccessibilityService() {
     private val owners = ComposeOwners()
-    private var view: ComposeView? = null
-    private var notes: ComposeView? = null
+    private val views = mutableListOf<View>()
     private val handler = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var visible by mutableStateOf(false)
     private var level by mutableIntStateOf(0)
     private var max by mutableIntStateOf(15)
     private var muted by mutableStateOf(false)
     private val hide = Runnable { visible = false }
+    @Volatile private var prefs: Prefs? = null
+    private var panel: View? = null
+    private var cursor: View? = null
+    private val wm get() = getSystemService(WindowManager::class.java)
+
+    private fun compose(content: @androidx.compose.runtime.Composable () -> Unit) = ComposeView(this).apply { owners.attach(this); setContent { LauncherTheme(ThemeSeed.Dynamic, content = content) } }
+    private fun window(w: Int, h: Int, flags: Int) = WindowManager.LayoutParams(w, h, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, flags, PixelFormat.TRANSLUCENT)
 
     override fun onServiceConnected() {
         owners.create(); owners.resume()
-        val wm = getSystemService(WindowManager::class.java)
-        val cv = ComposeView(this).apply {
-            owners.attach(this)
-            setContent {
-                LauncherTheme(ThemeSeed.Dynamic) {
-                    AnimatedVisibility(visible, enter = fadeIn() + slideInHorizontally { it }, exit = fadeOut() + slideOutHorizontally { it }) {
-                        if (phone) PhoneVolume(level, max, muted) { v -> applyLevel(v) } else VolumePill(level, max, muted)
-                    }
-                }
+        val wrap = WindowManager.LayoutParams.WRAP_CONTENT
+        val still = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        val volume = compose {
+            AnimatedVisibility(visible, enter = fadeIn() + slideInHorizontally { it }, exit = fadeOut() + slideOutHorizontally { it }) { VolumePill(level, max, muted) }
+        }
+        if (runCatching { wm.addView(volume, window(wrap, wrap, still).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }) }.isSuccess) views += volume
+        // Messages from the phone, over whatever app is open.
+        val notes = compose { com.example.m3etvlauncher.ui.components.NoteBubble() }
+        if (runCatching { wm.addView(notes, window(wrap, wrap, still).apply { gravity = Gravity.END or Gravity.TOP }) }.isSuccess) { views += notes; OnScreen.overlay = true }
+        val big = compose { com.example.m3etvlauncher.ui.components.BigMessage(false) }
+        if (runCatching { wm.addView(big, window(wrap, wrap, still).apply { gravity = Gravity.CENTER_HORIZONTAL or Gravity.TOP }) }.isSuccess) views += big
+        SidePanel.available = true
+        scope.launch { App.instance.prefs.prefs.collect { prefs = it } }
+        scope.launch { SidePanel.open.collect { if (it) showPanel() else hidePanel() } }
+        scope.launch { Pointer.spot.collect { if (it != null) showCursor() else hideCursor() } }
+    }
+
+    // ---- side panel ----
+    private fun showPanel() {
+        if (panel != null) return
+        val inner = compose { SidePanelContent { SidePanel.open.value = false } }
+        // Back arrives at the window, not at a screen of ours.
+        val v = object : FrameLayout(this) {
+            override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+                if (e.keyCode == KeyEvent.KEYCODE_BACK) { if (e.action == KeyEvent.ACTION_UP) SidePanel.open.value = false; return true }
+                return super.dispatchKeyEvent(e)
+            }
+            override fun onTouchEvent(e: android.view.MotionEvent): Boolean { if (e.action == android.view.MotionEvent.ACTION_OUTSIDE) SidePanel.open.value = false; return super.onTouchEvent(e) }
+        }.apply { owners.attach(this); addView(inner) }
+        val lp = window((380 * resources.displayMetrics.density).toInt(), WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED).apply { gravity = Gravity.END }
+        if (runCatching { wm.addView(v, lp) }.isSuccess) panel = v else SidePanel.open.value = false
+    }
+    private fun hidePanel() { panel?.let { runCatching { wm.removeView(it) } }; panel = null }
+
+    // ---- pointer ----
+    private fun showCursor() {
+        if (cursor != null) return
+        val v = compose { PointerDot() }
+        val lp = window(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+        if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        if (runCatching { wm.addView(v, lp) }.isSuccess) cursor = v
+    }
+    private fun hideCursor() { cursor?.let { runCatching { wm.removeView(it) } }; cursor = null }
+
+    // ---- keys ----
+    private val held = HashSet<String>()
+    private val presses = HashMap<String, ButtonPress>()
+    private fun press(id: String, code: Int) = presses.getOrPut(id) {
+        ButtonPress(later = { ms, f -> val r = Runnable(f); handler.postDelayed(r, ms); { handler.removeCallbacks(r) } }) { b ->
+            scope.launch {
+                val bad = Actions.run(this@VolumeAccessibilityService, b, code) ?: return@launch
+                if (b.action != KeyAction.Original) OnScreen.show(this@VolumeAccessibilityService, OnScreen.Note("リモコンのボタン", "", bad))
             }
         }
-        val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            // On a phone the slider can be dragged, so it takes touches; on a TV nothing is touched.
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or (if (phone) WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL else WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE),
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            // Phones: up by the volume keys on the right edge, like the system panel. TVs: centred on the right.
-            gravity = if (phone) Gravity.END or Gravity.TOP else Gravity.END or Gravity.CENTER_VERTICAL
-            if (phone) y = (resources.displayMetrics.heightPixels * 0.18f).toInt()
-        }
-        runCatching { wm.addView(cv, lp) }
-        view = cv
-        // Messages from the phone, over whatever app is open.
-        val nv = ComposeView(this).apply {
-            owners.attach(this)
-            setContent { LauncherTheme(ThemeSeed.Dynamic) { com.example.m3etvlauncher.ui.components.NoteBubble() } }
-        }
-        val nlp = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.END or Gravity.TOP }
-        if (runCatching { wm.addView(nv, nlp) }.isSuccess) { notes = nv; com.example.m3etvlauncher.core.remote.OnScreen.overlay = true }
-    }
-
-    private val phone by lazy { !packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK) }
-    private var stream = AudioManager.STREAM_MUSIC
-
-    /** On a phone with nothing playing the keys change the ringer, as the system does; otherwise media. */
-    private fun stream(): Int {
-        val am = getSystemService(AudioManager::class.java)
-        return if (phone && !am.isMusicActive && am.mode == AudioManager.MODE_NORMAL) AudioManager.STREAM_RING else AudioManager.STREAM_MUSIC
-    }
-
-    private fun read(am: AudioManager) {
-        level = am.getStreamVolume(stream); max = am.getStreamMaxVolume(stream); muted = am.isStreamMute(stream)
-    }
-
-    private fun applyLevel(v: Int) {
-        val am = getSystemService(AudioManager::class.java)
-        runCatching { am.setStreamVolume(stream, v.coerceIn(0, max), 0) }
-        read(am)
-        handler.removeCallbacks(hide); handler.postDelayed(hide, 2000)
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
+        val down = event.action == KeyEvent.ACTION_DOWN; val first = down && event.repeatCount == 0
+        if (event.keyCode != 0 && event.keyCode == Actions.passThrough) { if (!down) Actions.passThrough = 0; return false }
+        val id = buttonId(event.keyCode, event.scanCode)
+        // Teaching a button: the next press is only looked at.
+        if (Teach.waiting.value && id != null && !isProtected(id)) { if (!down) Teach.taught(id, event.keyCode); return true }
+        if (first && Actions.recording.value != null) Actions.record(event.keyCode)
+        val b = id?.let { i -> prefs?.buttons?.firstOrNull { it.key == i } }
+        if (b != null && Actions.recording.value == null && !isProtected(b.key)) {
+            if (first) { held += b.key; press(b.key, event.keyCode).down(b) }
+            else if (!down) { if (held.remove(b.key)) press(b.key, event.keyCode).up(b, TvNow.now.value.app) else return false }
+            return true
+        }
+        return volumeKey(event)
+    }
+
+    private fun volumeKey(event: KeyEvent): Boolean {
+        // The service may be on for its other jobs only.
+        if (prefs?.volumeOverlay != true) return false
         val dir = when (event.keyCode) {
             KeyEvent.KEYCODE_VOLUME_UP -> AudioManager.ADJUST_RAISE
             KeyEvent.KEYCODE_VOLUME_DOWN -> AudioManager.ADJUST_LOWER
@@ -126,25 +176,39 @@ class VolumeAccessibilityService : AccessibilityService() {
             else -> return false
         }
         if (event.action == KeyEvent.ACTION_DOWN) {
-            val am = getSystemService(AudioManager::class.java)
-            stream = stream()
-            am.adjustStreamVolume(stream, dir, 0)
-            read(am)
+            val am = getSystemService(AudioManager::class.java); val s = AudioManager.STREAM_MUSIC
+            am.adjustStreamVolume(s, dir, 0)
+            level = am.getStreamVolume(s); max = am.getStreamMaxVolume(s); muted = am.isStreamMute(s)
             visible = true
             handler.removeCallbacks(hide); handler.postDelayed(hide, 2000)
         }
         return true
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        val pkg = event?.packageName?.toString() ?: return
+        // Keyboards, dialogs of the system and our own overlays are not "the app on screen".
+        if (event.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED || pkg == "com.android.systemui" || pkg == "android" || event.className?.startsWith("android.inputmethodservice") == true) return
+        if (pkg == packageName && !com.example.m3etvlauncher.core.FullCompile.visible.value) return
+        TvNow.app(pkg)
+    }
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
-        com.example.m3etvlauncher.core.remote.OnScreen.overlay = false
-        listOfNotNull(view, notes).forEach { runCatching { getSystemService(WindowManager::class.java).removeView(it) } }
+        OnScreen.overlay = false; SidePanel.available = false; SidePanel.open.value = false; Pointer.spot.value = null
+        scope.cancel(); hidePanel(); hideCursor()
+        views.forEach { runCatching { wm.removeView(it) } }
         owners.destroy()
         super.onDestroy()
     }
+}
+
+/** Waits for the button the user wants to teach. */
+object Teach {
+    val waiting = MutableStateFlow(false)
+    val got = MutableStateFlow<Pair<String, Int>?>(null)
+    fun start() { got.value = null; waiting.value = true }
+    fun taught(id: String, code: Int) { waiting.value = false; got.value = id to code }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -170,28 +234,3 @@ private fun VolumePill(level: Int, max: Int, muted: Boolean) {
         }
     }
 }
-
-/** Phone volume: a tall narrow slider by the volume keys; drag or tap it to set the level. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@androidx.compose.runtime.Composable
-internal fun PhoneVolume(level: Int, max: Int, muted: Boolean, onSet: (Int) -> Unit) {
-    val frac = if (muted || max == 0) 0f else level / max.toFloat()
-    Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = 6.dp, shadowElevation = 4.dp, modifier = Modifier.padding(end = 12.dp).testTag("volume")) {
-        Column(Modifier.padding(8.dp).width(48.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.width(44.dp).height(180.dp)
-                .roundClip()) {
-                val h = constraints.maxHeight.toFloat()
-                fun at(y: Float) = onSet(kotlin.math.round((1f - (y / h).coerceIn(0f, 1f)) * max).toInt())
-                androidx.compose.foundation.layout.Box(Modifier.matchParentSize().testTag("volume_slider").background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                    .pointerInput(max) { detectTapGestures { at(it.y) } }
-                    .pointerInput(max) { detectVerticalDragGestures { ch, _ -> ch.consume(); at(ch.position.y) } })
-                androidx.compose.foundation.layout.Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(frac)
-                    .background(MaterialTheme.colorScheme.primary))
-            }
-            Icon(if (muted || level == 0) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp, null, Modifier.padding(bottom = 4.dp))
-        }
-    }
-}
-
-private fun Modifier.roundClip() = this.then(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp)))

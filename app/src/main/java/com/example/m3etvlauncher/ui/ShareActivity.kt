@@ -41,7 +41,7 @@ class ShareActivity : ComponentActivity() {
                     when {
                         said != null -> Text(said!!)
                         link == null && picture == null -> Text("送れるのは Web のリンクと写真だけです")
-                        tvs.isEmpty() -> Text("登録したテレビがありません。設定 → スマホリモコンで、先にテレビとつないでください")
+                        tvs.isEmpty() -> Text("登録したテレビがありません。M3E Launcher を開いて、先にテレビとつないでください")
                         else -> tvs.forEach { t -> SettingRow(t.name) { tv = t } }
                     }
                 }

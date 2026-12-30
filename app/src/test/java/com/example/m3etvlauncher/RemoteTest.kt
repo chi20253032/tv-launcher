@@ -24,7 +24,10 @@ class RemoteTest {
         override fun peer(id: String) = peers.firstOrNull { it.id == id }
         override fun allow(name: String, code: String): Boolean { this.code = code; return answer }
         override fun paired(p: Peer) { peers.removeIf { it.id == p.id }; peers += p }
-        override fun handle(r: Request): Reply { got += r; return Reply(true, r.value) }
+        override fun handle(p: Peer, r: Request): Reply { got += r; return Reply(true, r.value) }
+        @Volatile var token: ByteArray? = null; @Volatile var used = 0
+        override fun qrToken() = token
+        override fun qrUsed() { used++; token = null }
         fun socket() = Socket(server.inetAddress, server.localPort)
     }
 
@@ -61,5 +64,18 @@ class RemoteTest {
         RemoteProtocol.pairPhone(middle.socket(), "phone1", "Pixel") { shown = it }
         RemoteProtocol.pairPhone(tv.socket(), "phone1", "Pixel") {}
         assertTrue(shown != tv.code)
+    }
+
+    /** The QR code works once, only with its own token, and leaves nothing behind when it is wrong. */
+    @Test fun qrPairsOnceAndOnlyWithItsToken() {
+        val tv = Tv(); val t = ByteArray(16) { it.toByte() }; tv.token = t
+        assertThrows(Exception::class.java) { RemoteProtocol.pairByQr(tv.socket(), "p1", "Pixel", ByteArray(16)) }
+        assertTrue(tv.peers.isEmpty())
+        tv.token = t
+        val peer = RemoteProtocol.pairByQr(tv.socket(), "p1", "Pixel", t)
+        assertEquals("ok", RemoteProtocol.open(tv.socket(), peer, "p1").ask(Request("text", "ok")).message)
+        assertTrue(tv.used >= 1 && tv.token == null)
+        assertThrows(Exception::class.java) { RemoteProtocol.pairByQr(tv.socket(), "p2", "Other", t) }
+        assertEquals(listOf("p1"), tv.peers.map { it.id })
     }
 }

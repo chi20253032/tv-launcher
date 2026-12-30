@@ -1145,3 +1145,436 @@ Shizuku なしで M3E キーボードを有効にする	Enables the M3E Keyboard
 設定から表示を英語にできます。読み上げでも使いやすくしました	The app can be shown in English, and works better with spoken feedback
 {}（{}）	{} ({})
 {}（{}）→ {}	{} ({}) → {}
+この動画はテレビで再生できない形式です	The TV can't play this video's format
+わかった	Got it
+スリープタイマー: {} に消えます	Sleep timer: off at {}
+アプリの切り替え	Switch apps
+スマートホーム	Smart home
+押すと実行	Press to run
+確認中…	Checking…
+音量 {}	Volume {}
+下げる	Down
+上げる	Up
+スマホは連携アプリに	Phones are now companions
+スマホ・タブレット版はホームをやめて、テレビのリモコンになりました。QR コードを読むだけでつながります	On phones and tablets the app is no longer a home screen but a remote for the TV. Just scan the QR code to connect
+スマホから何でも	Do anything from your phone
+文字入力、アプリの起動、写真・動画・ファイルの送信、テレビ画面の表示、ゲームパッド、声の操作	Typing, starting apps, sending photos, videos and files, seeing the TV screen, gamepad and voice control
+リモコンのボタンを覚えさせる	Teach the remote's buttons
+余っているボタンに好きな動作を割り当てられます。長押しと 2 回押しも使えます	Give spare buttons any action you like. Long and double presses work too
+サイドパネルとマクロ	Side panel and macros
+動画の上に音量やタイマーを出せます。いくつもの操作を 1 回で実行できます	Bring up volume and timers over a video. Run several actions with one press
+番組表の「なぜ空？」	"Why empty?" in the guide
+番組が出ない理由を調べて、直せるものはその場で直します	Finds out why no programmes show and fixes what it can on the spot
+調子を確かめる	Health check
+止まっている機能を見つけて、まとめて直します	Finds features that have stopped and fixes them together
+家族	Family
+子どもの「あと 30 分」を保護者のスマホで許可できます。「ごはんだよ」も大きく出せます	Parents can allow "30 more minutes" from their phone. "Dinner's ready" can fill the TV screen
+天気と季節で変わる空の背景、時計のデザイン、思い出の写真、テーマの保存、超軽量モード	A sky background that follows weather and season, clock designs, photo memories, saved themes and an ultra-light mode
+登録したテレビがありません。M3E Launcher を開いて、先にテレビとつないでください	No TV is registered. Open M3E Launcher and connect to a TV first
+超軽量モード	Ultra-light mode
+背景・ぼかし・動画プレビュー・アニメーション・番組の行をすべて止めます。古いテレビや動きが重いときに	Turns off the background, blur, video previews, animations and programme rows. For older TVs or when things feel slow
+時計のデザイン	Clock design
+思い出の写真を先に出す	Show memories first
+何年か前の今日ごろに撮った写真から始めます（端末の写真を使うとき）	Starts with photos taken around today in earlier years (when using photos on this device)
+連携サービスがオフです	The companion service is off
+押すとオンにします（Shizuku が必要です）。使えないときは、テレビの設定 → ユーザー補助で「M3E テレビ連携」をオンにしてください	Press to turn it on (needs Shizuku). If that isn't possible, turn on "M3E TV companion" in the TV's Settings → Accessibility
+連携サービスをオンにしました	The companion service is on
+オンにできませんでした。Shizuku を起動してください	Couldn't turn it on. Please start Shizuku
+ボタンの割り当て	Button assignments
+リモコンのボタンを覚えさせると、動画アプリの途中でも使えます。決定・方向・戻る・ホーム・電源は変えられません	Teach the remote's buttons and they work even inside video apps. OK, arrows, Back, Home and Power can't be changed
+ボタンを覚えさせる	Teach a button
+押してから、リモコンの変えたいボタンを押します	Press this, then press the button you want to change
+番組表ボタンを置き換える	Replace the guide button
+短く押すと M3E の番組表、長押しでテレビ本来の番組表	Short press for the M3E guide, long press for the TV's own guide
+覚えたボタン	Taught buttons
+短押し: {} ・ 長押し: {} ・ 2 回: {}	Short: {} · Long: {} · Double: {}
+関連する設定	Related settings
+マクロ	Macros
+いくつかの操作を 1 つにまとめて、ボタンに割り当てます	Combine several actions and assign them to a button
+サイドパネル	Side panel
+動画の上に出すパネルの中身と順番	What the panel over videos shows, and in which order
+ホームでの色ボタン・数字ボタン	Colour and number buttons on Home
+ホーム画面を出している間だけの割り当て	Assignments used only while Home is showing
+リモコンのボタンを押してください	Press a button on the remote
+変えたいボタンを 1 回押します。反応がないボタンは、テレビがアプリに知らせていないため使えません。	Press the button you want to change once. Buttons that do nothing aren't reported to apps by the TV and can't be used.
+マクロがまだありません。先に「マクロ」の画面で作ってください	There are no macros yet. Create one on the "Macros" screen first
+機器が見つかりません。設定 → スマートホームで Home Assistant につないでください	No devices found. Connect to Home Assistant in Settings → Smart home
+機器	Device
+まだ使えません	Not usable yet
+ボタン	Button
+割り当てのない押し方は、ボタン本来の動作のままです	Presses without an assignment do what the button always did
+短く押したとき	On a short press
+ボタン本来の動作	The button's own action
+長く押したとき	On a long press
+2 回続けて押したとき	On a double press
+（短押しの反応が少しだけ遅くなります）	 (short presses react slightly later)
+このアプリの間だけ変える	Change only in this app
+短押し: {} ・ 押すと変更、長押しで削除	Short: {} · Press to change, hold to delete
+アプリを追加	Add an app
+たとえば動画アプリの間だけ別の動作にします	For example, a different action only while a video app is open
+このボタンの割り当てを消す	Clear this button's assignments
+元の動作に戻ります	It goes back to what it did before
+ボタンの名前	Button name
+録画した操作	Recorded actions
+ボタンが 1 つも記録されませんでした	No button was recorded
+いくつかの操作を順番に行います。ボタン・サイドパネル・スマホから呼び出せます	Runs several actions in order. Start them from a button, the side panel or a phone
+操作を録画する	Record actions
+録画中です。ホームボタンで終わります	Recording. Press Home to finish
+ホームに移るので、覚えさせたい操作をしてください。終わったら設定 → マクロに戻ります	You'll be taken to Home, so do what you want recorded. When finished, come back to Settings → Macros
+先に連携サービスをオンにしてください	Turn on the companion service first
+手で作る	Build by hand
+ボタン・待ち時間・アプリを並べます	Line up buttons, waits and apps
+新しいマクロ	New macro
+作ったマクロ	Your macros
+{} 個の手順	{} steps
+試す	Try it
+今すぐ実行します（ボタン操作には Shizuku が必要です）	Runs it now (button presses need Shizuku)
+実行しました	Done
+手順	Steps
+押すと並べ替え・削除	Press to reorder or delete
+手順を足す	Add a step
+このマクロを消す	Delete this macro
+待つ時間	Time to wait
+機能	Feature
+手順 {}	Step {}
+マクロの名前	Macro name
+マクロを消す	Delete macro
+「{}」を消しますか？	Delete "{}"?
+動画などの上に出すパネルです。開くには「ボタンの割り当て」でボタンを決めるか、スマホのリモコンを使います	A panel shown over videos and other apps. To open it, choose a button in "Button assignments" or use the phone remote
+今すぐ開いてみる	Open it now
+中身と順番	Contents and order
+「{}」を上へ	Move "{}" up
+おすすめ（よく使う時間から）	Suggestions (from the times you use apps)
+毎日 {} 時ごろに「{}」を開く	Around {}:00 every day, open "{}"
+これまでに {} 回、この時間に開いています。押すと作ります（長押しで今後出さない）	Opened {} times at this hour so far. Press to create it (hold to stop suggesting it)
+{} 時の自動起動	Automatic start at {}:00
+自己診断	Self-check
+確認しています…	Checking…
+問題は見つかりませんでした	No problems found
+{} 件に気になる点があります	{} things need attention
+もう一度調べる	Check again
+まとめて直す	Fix everything
+直せるものを順番に直します	Fixes what can be fixed, one after another
+「{}」を直しています…	Fixing "{}"…
+ ・ 押すと直します	 · Press to fix
+アップデート	Update
+更新前の設定に戻す	Go back to the settings before the update
+{} からの更新の直前に保存した設定です。アプリのバージョンは変わりません	Settings saved just before updating from {}. The app version stays the same
+今の設定は消えて、アップデート直前の設定になります。よろしいですか？	The current settings are replaced by those from just before the update. Continue?
+更新前の設定に戻しました	The settings from before the update are back
+戻せませんでした	Couldn't restore them
+家にある Home Assistant につないで、照明やエアコンをテレビから操作します	Connect to Home Assistant at home and control lights and air conditioning from the TV
+Home Assistant のアドレス	Home Assistant address
+例: 192.168.1.5:8123	e.g. 192.168.1.5:8123
+アクセストークン	Access token
+Home Assistant のプロフィール → 長期間有効なアクセストークンで作ります。スマホのリモコンから貼り付けると楽です	Create a long-lived access token in your Home Assistant profile. Pasting it from the phone remote is easiest
+登録済み（このテレビの中だけに保存し、バックアップには入れません）	Saved (kept only on this TV and never in backups)
+つないで確かめる	Connect and check
+つながりを消す	Disconnect
+機器（オンにしたものがサイドパネルに出ます）	Devices (those turned on appear in the side panel)
+シーン・スクリプト	Scenes and scripts
+アドレスが正しくありません	The address isn't valid
+トークン	Token
+テーマセット	Theme sets
+色・背景・アイコンの組み合わせを保存して、いつでも切り替えられます	Save combinations of colours, background and icons and switch between them any time
+今の見た目を保存	Save the current look
+もらったテーマを読み込む	Load a theme you were given
+「M3E-THEME」で始まる文字を貼り付けます	Paste the text that starts with "M3E-THEME"
+保存したテーマ	Saved themes
+押すと切り替え・共有・削除	Press to use, share or delete
+テーマの名前	Theme name
+例: 夜の青	e.g. Night blue
+テーマ {}	Theme {}
+テーマの文字	Theme text
+もらったテーマ	Theme from someone
+使う	Use
+文字をコピーして共有	Copy as text to share
+コピーしました	Copied
+許可しました。番組表を開き直してください	Allowed. Please reopen the guide
+許可できませんでした。Shizuku を起動してください	Couldn't allow it. Please start Shizuku
+直す	Fix
+テレビの番組表を開く	Open the TV's own guide
+長押し	Long press
+スマホに M3E Launcher を入れて開き、この QR コードを読み取ってください。新しいスマホは、この画面を開いている間だけつなげます	Install and open M3E Launcher on your phone and scan this QR code. New phones can connect only while this screen is open
+スマホとつなぐ QR コード	QR code to connect a phone
+準備中…	Getting ready…
+1. スマホを同じ Wi-Fi につなぐ\n2. スマホで M3E Launcher を開く\n3.「QR コードを読み取る」を押してここに向ける	1. Connect the phone to the same Wi-Fi\n2. Open M3E Launcher on the phone\n3. Press "Scan QR code" and point it here
+接続中	Connected
+未接続	Not connected
+ ・ 保護者のスマホ	 · Parent's phone
+保護者のスマホをやめる	No longer a parent's phone
+保護者のスマホにする	Make this a parent's phone
+削除（操作できなくなります）	Delete (it can no longer control the TV)
+行を選ぶと表示を切り替えます。順番とカードの大きさは行ごとに変えられます。	Select a row to show or hide it. Order and card size can be set for each row.
+「{}」の位置と大きさ	Position and size of "{}"
+{} 番目 ・ 	No. {} · 
+大きさは共通	Shared size
+リモコンのボタンを覚えさせる・マクロ・サイドパネル	Teach the remote's buttons, macros, side panel
+Home Assistant の照明やエアコンを操作	Control lights and air conditioning in Home Assistant
+見た目を保存して切り替える・共有する	Save, switch and share looks
+うまく動かないときに調べて直します	Finds and fixes things when something isn't working
+おうちの人に「あと 30 分」とお願いする	Ask a grown-up for "30 more minutes"
+おうちの人のスマホに送りました	Sent to the grown-up's phone
+声で操作	Voice control
+並べ替えを終わる	Finish rearranging
+ボタンを並べ替え	Rearrange buttons
+テレビの入力欄（そのまま映ります）	The TV's text field (shown there as you type)
+ポインター	Pointer
+押さえたままスマホを傾けて動かす ・ 軽く押してクリック	Hold and tilt the phone to move · tap to click
+すべらせて動かす ・ 軽く押してクリック	Slide to move · tap to click
+上へスクロール	Scroll up
+クリック	Click
+下へスクロール	Scroll down
+傾けて動かす	Move by tilting
+タッチ操作を受け付けないテレビアプリでは、クリックが効かないことがあります	In TV apps that don't accept touch, clicks may do nothing
+ボタンで遊ぶゲーム用です。スティックには対応していません	For games played with buttons. Sticks aren't supported
+テレビの画面	TV screen
+画面を受け取れません	The screen can't be received
+読み込み中…	Loading…
+コピー防止のかかった動画は黒く映ります。動きは 1 秒に数回です	Copy-protected videos appear black. The picture updates a few times a second
+動かすボタンを押してください	Press the button you want to move
+「{}」を置く場所のボタンを押してください	Press the button where "{}" should go
+「{}」の間だけの配置	Layout used only in "{}"
+ボタンを足す	Add a button
+「{}」を外す	Remove "{}"
+置く位置	Position
+終わる	Finish
+このスマホが Wi-Fi につながっていません。テレビと同じ Wi-Fi につないでください	This phone isn't on Wi-Fi. Connect it to the same Wi-Fi as the TV
+Wi-Fi の設定を開く	Open Wi-Fi settings
+テレビ側で、このスマホの登録が消えています	This phone was removed on the TV
+もう一度つなぐ	Connect again
+テレビが見つかりません。電源が切れているか、別の Wi-Fi にいるか、テレビの「スマホからの操作を受け付ける」がオフです	The TV can't be found. It is off, on another Wi-Fi, or "Accept control from phones" is off on the TV
+もう一度探す	Search again
+つないでいます…	Connecting…
+つなげませんでした。同じ Wi-Fi か確かめて、テレビの新しい QR コードを読み取ってください	Couldn't connect. Check that both are on the same Wi-Fi and scan a new QR code from the TV
+テレビの M3E Launcher を 8.0 以上に更新してください	Please update M3E Launcher on the TV to 8.0 or later
+途中で止まりました。もう一度送ってください	It stopped partway. Please send it again
+このファイルは大きさが分からず送れません	The size of this file is unknown, so it can't be sent
+画面を写しています…	Capturing the screen…
+画面を写せませんでした	Couldn't capture the screen
+写真アプリの M3E に保存しました	Saved to M3E in your photos
+アプリのフォルダに保存しました（{}）	Saved to the app's folder ({})
+保存できませんでした	Couldn't save it
+ には届きませんでした	 couldn't be reached
+{} につながりません	Can't connect to {}
+「{}」とつなぎますか？	Connect to "{}"?
+今テレビに出ている QR コードを読み取ったときだけ「つなぐ」を押してください。	Press "Connect" only if you scanned the QR code that is on your TV right now.
+つなぐ	Connect
+別のホームアプリが必要です	Another home app is needed
+スマホのホームは終了しました	The phone home has ended
+このスマホにはほかのホームアプリが見つからないため、M3E Launcher がまだホームに登録されています。ほかのホームアプリを入れるか有効にすると、自動で切り替わります。	No other home app was found on this phone, so M3E Launcher is still registered as the home. Install or enable another home app and it switches by itself.
+8.0 から、スマホやタブレットでは「テレビと連携するアプリ」になりました。ホーム画面は前に使っていたものに戻っています。前の配置は「その他」から書き出せます。	Since 8.0, this is an app that works together with your TV on phones and tablets. Your home screen is back to the one you used before. The old layout can be exported from "More".
+ホームの設定を開く	Open home settings
+カメラを使えないときは、下の一覧からテレビを選んでください	If the camera can't be used, choose the TV from the list below
+テレビとつなぐ	Connect to a TV
+テレビの M3E Launcher で「設定 → スマホリモコン」を開いて、受け付けをオンにしてください。QR コードが出ます。	Open "Settings → Phone remote" in M3E Launcher on the TV and turn on accepting phones. A QR code appears.
+カメラを開けませんでした。下の一覧からテレビを選んでください	Couldn't open the camera. Choose the TV from the list below
+QR コードを読み取る	Scan QR code
+近くのテレビ	TVs nearby
+押して、テレビと番号を見くらべます	Press and compare the number with the TV
+この端末がテレビのとき	If this device is a TV
+この端末をテレビとして使う	Use this device as a TV
+テレビにつなぐ箱などで、テレビと判別されなかったときに使います。テレビ用のホーム画面になります。スマホやタブレットでは押さないでください。	For boxes connected to a TV that weren't recognised as one. It becomes the TV home screen. Don't press this on a phone or tablet.
+テレビとして使う	Use as a TV
+このスマホには音声入力のアプリがありません	This phone has no voice input app
+つながっていません	Not connected
+表示中: {}	Showing: {}
+つながっています	Connected
+テレビ側が 8.0 より前のため、使える機能はボタンと文字入力などに限られます。テレビの M3E Launcher を更新してください	The TV has a version before 8.0, so only buttons, typing and a few other features work. Please update M3E Launcher on the TV
+テレビで Shizuku が動いていないため、ボタン操作ができません。テレビで Shizuku を開始してください	Shizuku isn't running on the TV, so buttons don't work. Please start Shizuku on the TV
+{} さんが「あと {} 分」とお願いしています	{} is asking for {} more minutes
+{} 分のばす	Add {} min
+15 分だけ	Just 15 min
+今日はおしまい	That's it for today
+テレビのアプリを探す	Find a TV app
+テレビにつながると、アプリの一覧が出ます	The app list appears once connected to the TV
+最近ここから開いたアプリ	Recently opened from here
+すべて	All
+テレビへ	To the TV
+写真をスライドショーで見る	Show photos as a slideshow
+30 枚まで選べます	Up to 30 photos
+動画をテレビで再生	Play a video on the TV
+送り終わってから再生します	Plays once it has been sent
+ファイルを送る	Send files
+テレビの「ダウンロード」の中の M3E に入ります	They go to M3E in the TV's Downloads
+アプリ（APK）を送る	Send an app (APK)
+テレビの画面で確認してからインストールします	Installs after confirming on the TV screen
+前に M3E Launcher で作った色や背景をテレビに使います	Uses the colours and background made in M3E Launcher on the TV
+リンクを開く	Open a link
+ブラウザなどの「共有」から「テレビで開く」を選んでください	In a browser or other app, choose "Share" and then "Open on TV"
+テレビから	From the TV
+テレビの画面を写真に保存	Save the TV screen as a photo
+コピー防止のかかった動画は黒く写ります	Copy-protected videos come out black
+テレビに番組の情報がありません。理由は、テレビの番組表で「なぜ空？」を押すと分かります	The TV has no programme information. Press "Why empty?" in the TV's guide to find out why
+{}（{} まで）	{} (until {})
+次 {} {}	Next {} {}
+番組情報なし	No programme information
+テレビに大きく出す	Show large on the TV
+ごはんだよ	Dinner's ready
+お風呂わいたよ	The bath is ready
+もう寝る時間だよ	Time for bed
+自由に書く	Write your own
+子どもの利用時間	Children's screen time
+テレビの「設定 → スマホリモコン」でこのスマホを選び、「保護者のスマホにする」をオンにすると使えます	On the TV, choose this phone in "Settings → Phone remote" and select "Make this a parent's phone" to use this
+今はキッズプロフィールではありません	No kids profile is in use now
+{}: 今日 {} 分	{}: {} min today
+（上限 {} 分）	 (limit {} min)
+（上限なし）	 (no limit)
+＋{} 分	+{} min
+テレビの利用レポート	TV usage report
+今日のアプリ別と、この 1 週間	By app today, and the past week
+今日の記録がまだないか、テレビで使用状況の許可がありません	Nothing recorded yet today, or the TV has no usage access permission
+この 1 週間: 	Past week: 
+書き出しました	Exported
+書き出せませんでした	Couldn't export
+通知の許可がないと、通知欄のリモコンは出せません	Without the notification permission, the remote can't be shown in notifications
+操作中	In use
+押すとこのテレビに切り替え	Press to switch to this TV
+ ・ 見つかりました	 · Found
+テレビを追加	Add a TV
+すべてのテレビの画面を消す	Turn off all TV screens
+すべてのテレビの画面を消しました	All TV screens are off
+時間がたったらテレビの画面を消します	Turns the TV screen off after the time you choose
+押すとテレビで実行	Press to run on the TV
+使い方	How it works
+通知欄とロック画面にリモコンを出す	Remote in notifications and on the lock screen
+家にいる間、テレビとつながったままにします。子どもからのお願いもここに届きます	Stays connected to the TV while you're at home. Children's requests arrive here too
+テレビの入力欄が開いたらキーボードを出す	Open the keyboard when a TV text field opens
+テレビで M3E キーボードを使っているときに働きます	Works while the TV uses the M3E keyboard
+画面をつけたままにする	Keep the screen on
+タブレットを置きっぱなしのリモコンにするときに	For a tablet left out as a remote
+ホーム画面にリモコンを置く	Put a remote on the home screen
+ウィジェットを追加します	Adds a widget
+ホーム画面を長押しして、ウィジェットから「テレビのリモコン」を追加してください	Hold the home screen, choose Widgets and add "TV remote"
+このアプリ	This app
+アップデートを確認	Check for updates
+今は {}	Now {}
+前のホームの設定を書き出す	Export the old home's settings
+7 系のスマホ用ホームの配置と設定です。PIN なども含むので、人に渡さないでください	Layout and settings of the phone home from version 7. It includes PINs, so don't give it to anyone
+ほかのホームアプリを選んでください	Please choose another home app
+テレビにつなぐ箱でテレビと判別されなかったとき	For a TV box that wasn't recognised as a TV
+このテレビを操作	Control this TV
+設定を別のテレビにコピー	Copy settings to another TV
+登録を消す	Remove
+コピー先のテレビ	TV to copy to
+設定をコピー	Copy settings
+「{}」のランチャーの設定が「{}」と同じになります。今の設定は消えます。PIN と API キーは変わりません。	The launcher settings of "{}" become the same as "{}". Its current settings are lost. PINs and API keys stay as they are.
+コピー	Copy
+「{}」の登録をこのスマホから消しますか？	Remove "{}" from this phone?
+なぜ空？	Why empty?
+番組情報なし（押すと見る）	No programme information (press to watch)
+インストール画面を開けませんでした	Couldn't open the installer
+チャンネルが見つかりません	Channel not found
+番組情報を読む許可がありません	No permission to read programme information
+下の「直す」で許可します（Shizuku が必要です）	"Fix" below allows it (needs Shizuku)
+このテレビは番組情報を他のアプリに出していません	This TV doesn't share programme information with other apps
+チューナーがないか、テレビのメーカーが番組表を自社のアプリだけで使っています。テレビ本来の番組表を開いてください	There's no tuner, or the maker uses the guide only in its own app. Please open the TV's own guide
+チャンネルがまだ登録されていません	No channels are registered yet
+テレビの設定でチャンネルスキャン（初期スキャン）をすると出ることがあります	A channel scan in the TV's settings may help
+チャンネルはありますが、番組の情報が届いていません	There are channels, but no programme information has arrived
+放送を 1 局ずつしばらく映すと届くことがあります。メーカーが番組名を出していないテレビでは、チャンネル一覧として使えます	Watching each channel for a while may bring it in. On TVs whose maker doesn't share titles, use this as a channel list
+番組表は正常です	The guide is working
+番組情報の許可: 	Programme permission: 
+あり	Yes
+使える	Available
+使えない	Not available
+放送の入力: {} 個（全部で {} 個）	Broadcast inputs: {} ({} in all)
+チャンネル: {} 件（表示の対象 {} 件）	Channels: {} ({} shown)
+これから 6 時間の番組: {} 件	Programmes in the next 6 hours: {}
+マクロを実行	Run a macro
+スマートホームを操作	Control smart home
+小窓にする（対応アプリ）	Small window (supported apps)
+ボタンを押す	Press a button
+待つ	Wait
+機能を実行	Run a feature
+時計	Clock
+デジタル	Digital
+大きな数字	Large numbers
+アナログ	Analogue
+M3E シェイプ	M3E shapes
+空（天気・時間・季節で変わる）	Sky (follows weather, time and season)
+テレビのリモコン	TV remote
+家族からのお願い	Requests from family
+テレビにつながっていません	Not connected to the TV
+テレビにつながりません	Can't connect to the TV
+Shizuku を起動してから、もう一度押してください	Start Shizuku, then press again
+許可できませんでした	Couldn't allow it
+使えます	Working
+起動していません。Shizuku アプリを開いて開始してください	Not running. Open the Shizuku app and start it
+Shizuku アプリ側で許可してください	Allow it in the Shizuku app
+標準のホーム	Default home
+許可がないため、通知と再生中カードが出ません	No permission, so notifications and the now playing card don't show
+連携サービス（ボタン・音量）	Companion service (buttons, volume)
+動いています	Running
+オンですが止まっています	On, but stopped
+オフになっています	Turned off
+オンにできませんでした	Couldn't turn it on
+別のキーボードに変わっています	Another keyboard is selected
+変えられませんでした	Couldn't change it
+スマホとの連携	Phone connection
+待ち受けています	Waiting for phones
+止まっています	Stopped
+始められませんでした	Couldn't start it
+前のバージョン	the previous version
+家の外のアドレスには https が必要です	Addresses outside your home need https
+トークンが正しくありません	The token isn't correct
+サーバーの返事: {}	Server answered: {}
+アドレスとトークンを入れてください	Enter the address and token
+スマートホームが未設定です	Smart home isn't set up
+機器が見つかりません	Device not found
+サーバーにつながりません（{}）	Can't connect to the server ({})
+チャンネル＋	Channel +
+チャンネル－	Channel −
+停止	Stop
+録画	Record
+音声切替	Audio track
+アシスタント	Assistant
+ボタン {}	Button {}
+「{}」を押す	Press "{}"
+{} 秒待つ	Wait {} s
+「{}」を開く	Open "{}"
+機器: {}	Device: {}
+「{}」を開きました	Opened "{}"
+検索: {}	Search: {}
+音量を変えました	Volume changed
+キッズプロフィールでは使えません	Not available in a kids profile
+サイドパネルには「ボタンの割り当て」画面の連携サービスが必要です	The side panel needs the companion service on the "Button assignments" screen
+マクロが見つかりません	Macro not found
+このボタンは元の動作を呼び出せません	This button's own action can't be started
+他のアプリの上から開くには Shizuku が必要です	Shizuku is needed to open this over other apps
+ボタンを送れませんでした	Couldn't send the button
+別のマクロを実行中です	Another macro is running
+アプリ一覧	App list
+小窓	Small window
+方向ボタン	Arrow buttons
+ゲームパッド	Gamepad
+中央	Centre
+左手	Left hand
+右手	Right hand
+テレビの「スマホリモコン」で、このスマホを保護者にしてください	Make this phone a parent's phone in "Phone remote" on the TV
+テレビの入力欄が閉じています	The TV's text field is closed
+テレビがキッズプロフィールのため受け取れません	The TV is in a kids profile and can't receive this
+テレビに出しました	Shown on the TV
+スリープタイマーを止めました	Sleep timer stopped
+{} 分後に画面を消します	The screen turns off in {} min
+今日はここまでにしよう	Let's stop here for today
+断りました	Declined
+テレビはキッズプロフィールではありません	The TV isn't in a kids profile
+あと {} 分使えます	{} more minutes
+{} 分のばしました	Added {} min
+テレビがキッズプロフィールです	The TV is in a kids profile
+設定をそろえました	Settings are now the same
+設定を読み込めませんでした	Couldn't read the settings
+テレビが操作を受け付けませんでした	The TV didn't accept the action
+送れない種類のファイルです	This kind of file can't be sent
+テレビの空き容量が足りません	The TV doesn't have enough free space
+テレビで再生します	Playing on the TV
+テレビの画面でインストールを確認してください	Please confirm the installation on the TV
+テレビ側でホームを開いてから、もう一度送ってください	Open Home on the TV, then send it again
+ファイルを受け取りました	File received
+ダウンロードの中の M3E に保存しました	Saved to M3E in Downloads
+テレビのダウンロードに保存しました	Saved to the TV's Downloads
+テレビに保存できませんでした	Couldn't save it on the TV
+お知らせ	News
+ホーム画面を元に戻しました	Your home screen is back
+8.0 から、スマホでは「テレビと連携するアプリ」になりました。ホームは前に使っていたものに戻っています。	Since 8.0, this is an app that works together with your TV on phones. Your home is back to the one you used before.

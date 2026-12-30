@@ -14,10 +14,9 @@ import java.net.InetSocketAddress
 import java.net.Socket
 
 /** The phone end of the remote: finds TVs, pairs, and sends buttons and text. */
-class RemoteClient(private val ctx: Context, private val scope: CoroutineScope) {
+class RemoteClient(private val ctx: Context, private val scope: CoroutineScope, val found: MutableStateFlow<List<Found>> = MutableStateFlow(emptyList())) {
     data class Found(val id: String, val name: String, val host: String, val port: Int)
 
-    val found = MutableStateFlow<List<Found>>(emptyList())
     /** The number to compare while pairing. */
     val code = MutableStateFlow<String?>(null)
     val message = MutableStateFlow<String?>(null)
@@ -80,6 +79,18 @@ class RemoteClient(private val ctx: Context, private val scope: CoroutineScope) 
         }.onFailure { message.value = "つなげませんでした。テレビで「スマホリモコン」の画面を開いたまま、もう一度試してください" }
     }
 
+    /** Pairs with what the TV's QR code says. */
+    suspend fun pair(l: PairLink): Result<Peer> = withContext(Dispatchers.IO) {
+        runCatching { connect(l.host, l.port).use { s -> RemoteProtocol.pairByQr(s, RemoteStore.get(ctx).id, RemoteStore.deviceName(ctx), l.token) } }
+            .onSuccess { p -> RemoteStore.update(ctx) { d -> d.copy(tvs = d.tvs.filter { it.id != p.id } + p, current = p.id) } }
+    }
+
+    /** One question with its answer. [patience]: how long the TV may take. */
+    suspend fun query(tv: Peer, r: Request, patience: Int = 10_000): Result<Reply> = lock.withLock { withContext(Dispatchers.IO) { ask(tv, r, patience) } }
+
+    /** Drops the connection, for example after the network changed. */
+    fun reset() { val l = link; link = null; if (l != null) kotlin.concurrent.thread { l.close() } }
+
     fun send(tv: Peer, r: Request) = scope.launch {
         val reply = lock.withLock { withContext(Dispatchers.IO) { ask(tv, r) } }
         reply.onSuccess { if (!it.ok || it.message.isNotBlank()) message.value = it.message else if (message.value != null) message.value = null }
@@ -95,16 +106,32 @@ class RemoteClient(private val ctx: Context, private val scope: CoroutineScope) 
         t.toTrack(art)
     } }
 
-    private fun ask(tv: Peer, r: Request): Result<Reply> {
+    private fun ask(tv: Peer, r: Request, patience: Int = 10_000): Result<Reply> {
         if (linked != tv.id) { link?.close(); link = null }
         // An idle connection may have ended: connect afresh once. Only a connection that was already open is retried.
-        link?.let { l -> runCatching { return Result.success(l.ask(r)) }; l.close(); link = null }
+        link?.let { l -> runCatching { l.patience(patience); return Result.success(l.ask(r)) }; l.close(); link = null }
         return runCatching {
             val at = found.value.firstOrNull { it.id == tv.id }
             val l = RemoteProtocol.open(connect(at?.host ?: tv.host, at?.port ?: tv.port), tv, RemoteStore.get(ctx).id)
             link = l; linked = tv.id
             if (at != null && (at.host != tv.host || at.port != tv.port)) RemoteStore.update(ctx) { d -> d.copy(tvs = d.tvs.map { if (it.id == tv.id) it.copy(host = at.host, port = at.port) else it }) }
-            l.ask(r)
+            l.patience(patience); l.ask(r)
         }
+    }
+}
+
+/** The address in a TV's QR code: m3etv://pair?h=192.168.1.5&p=4000&c=<token>&n=<name>. */
+class PairLink(val host: String, val port: Int, val token: ByteArray, val name: String) {
+    companion object {
+        fun make(host: String, port: Int, token: ByteArray, name: String) = "m3etv://pair?h=$host&p=$port&c=${java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(token)}&n=${java.net.URLEncoder.encode(name.take(40), "UTF-8")}"
+        /** Null unless it is one of ours and points inside the house. */
+        fun parse(text: String): PairLink? = runCatching {
+            require(text.startsWith("m3etv://pair?"))
+            val q = text.substringAfter('?').split('&').associate { it.substringBefore('=') to java.net.URLDecoder.decode(it.substringAfter('=', ""), "UTF-8") }
+            val host = q.getValue("h"); require(Regex("(\\d{1,3}\\.){3}\\d{1,3}").matches(host) && java.net.InetAddress.getByName(host).let { it.isSiteLocalAddress || it.isLinkLocalAddress })
+            val port = q.getValue("p").toInt(); require(port in 1..65535)
+            val token = java.util.Base64.getUrlDecoder().decode(q.getValue("c")); require(token.size == 16)
+            PairLink(host, port, token, q["n"].orEmpty().filter { !it.isISOControl() }.take(40))
+        }.getOrNull()
     }
 }

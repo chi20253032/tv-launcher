@@ -75,8 +75,6 @@ class MainActivity : ComponentActivity() {
         pendingWidget = null
     }
 
-    private var lockAnswer: ((Boolean) -> Unit)? = null
-    private val askLock = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> lockAnswer?.invoke(r.resultCode == RESULT_OK); lockAnswer = null }
 
     private var iconFor: String? = null
     private val pickIconImage = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -127,24 +125,7 @@ class MainActivity : ComponentActivity() {
         val text = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (!text.isNullOrBlank()) {
             val apps = vm.ui.value.all.map { it.packageName to it.label }
-            when (val c = com.example.m3etvlauncher.core.VoiceCommands.parse(text, apps)) {
-                is com.example.m3etvlauncher.core.VoiceCommands.Command.Open -> vm.launch(c.pkg)
-                is com.example.m3etvlauncher.core.VoiceCommands.Command.SearchIn -> {
-                    val i = android.content.Intent(android.content.Intent.ACTION_SEARCH).setPackage(c.pkg)
-                        .putExtra(android.app.SearchManager.QUERY, c.query).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
-                    if (runCatching { startActivity(i) }.isFailure) { voiceQuery = c.query; vm.go(Route.Search) }
-                }
-                is com.example.m3etvlauncher.core.VoiceCommands.Command.Search -> { voiceQuery = c.query; vm.go(Route.Search) }
-                is com.example.m3etvlauncher.core.VoiceCommands.Command.Volume -> {
-                    val am = getSystemService(android.media.AudioManager::class.java)
-                    val s = android.media.AudioManager.STREAM_MUSIC
-                    if (c.percent != null) am.setStreamVolume(s, (am.getStreamMaxVolume(s) * c.percent + 50) / 100, android.media.AudioManager.FLAG_SHOW_UI)
-                    else am.adjustStreamVolume(s, if (c.step > 0) android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER, android.media.AudioManager.FLAG_SHOW_UI)
-                }
-                is com.example.m3etvlauncher.core.VoiceCommands.Command.Mute -> getSystemService(android.media.AudioManager::class.java)
-                    .adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, if (c.on) android.media.AudioManager.ADJUST_MUTE else android.media.AudioManager.ADJUST_UNMUTE, android.media.AudioManager.FLAG_SHOW_UI)
-                is com.example.m3etvlauncher.core.VoiceCommands.Command.Shell -> vm.shell(c.cmd, c.label)
-            }
+            lifecycleScope.launch { vm.toast(com.example.m3etvlauncher.core.VoiceRunner.run(this@MainActivity, text, apps) { q -> voiceQuery = q; vm.go(Route.Search) }) }
         }
     }
 
@@ -160,9 +141,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // A phone is the TV's companion since 8.0, not a home screen.
+        if (!com.example.m3etvlauncher.core.DeviceKind.isTv(this)) { startActivity(Intent(this, CompanionActivity::class.java)); finish(); return }
         enableEdgeToEdge()
         if (savedInstanceState == null) openFrom(intent)
-        com.example.m3etvlauncher.core.DeviceLock.confirmCredential = { i, f -> lockAnswer = f; runCatching { askLock.launch(i) }.onFailure { lockAnswer = null; f(false) } }
         // Compose draws its own focus states; the platform's default rectangular highlight must not.
         window.decorView.defaultFocusHighlightEnabled = false
         window.decorView.post {
@@ -185,23 +167,13 @@ class MainActivity : ComponentActivity() {
             val mode = ui.prefs.themeMode.let { m -> if (m == com.example.m3etvlauncher.data.ThemeMode.Auto) com.example.m3etvlauncher.data.ThemeMode.Auto.atHour(hour) else m }
             LauncherTheme(seed = ui.prefs.themeSeed, bannerSeed = seed, mode = mode,
                 style = ui.prefs.paletteStyle, contrast = ui.prefs.contrastLevel, customSeed = ui.prefs.customSeed, tint = ui.prefs.tintScope) {
-              androidx.compose.material3.Surface(color = if (com.example.m3etvlauncher.core.DeviceKind.isPhoneUi(this@MainActivity, ui.prefs.uiMode) && ui.prefs.phoneShowWallpaper && route == Route.Home)
-                  androidx.compose.ui.graphics.Color.Transparent else androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLowest) {
-              val phone = com.example.m3etvlauncher.core.DeviceKind.isPhoneUi(this@MainActivity, ui.prefs.uiMode)
+              androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerLowest) {
               com.example.m3etvlauncher.ui.components.OptimizingOverlay()
               com.example.m3etvlauncher.ui.components.CrashPrompt()
               if (!ui.loading) com.example.m3etvlauncher.ui.components.WhatsNew(vm, ui.prefs.onboardingDone)
-              // Phones show the system wallpaper behind the home screen.
-              val showWall = phone && ui.prefs.phoneShowWallpaper && route == Route.Home
-              LaunchedEffect(showWall) {
-                  if (showWall) { window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER); window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)) }
-                  else { window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER); window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.BLACK)) }
-              }
               androidx.compose.runtime.CompositionLocalProvider(
                   com.example.m3etvlauncher.ui.components.LocalCalmMotion provides ui.prefs.calmMotion,
                   com.example.m3etvlauncher.ui.components.LocalMotionLevel provides ui.prefs.motionLevel.also { com.example.m3etvlauncher.ui.components.Motion.level = if (ui.prefs.calmMotion) com.example.m3etvlauncher.data.MotionLevel.Calm else it },
-                  com.example.m3etvlauncher.ui.phone.LocalPhoneUi provides phone,
-                  com.example.m3etvlauncher.ui.phone.LocalThemedIcons provides ui.prefs.themedIcons,
               ) {
                 BackHandler(enabled = route == Route.Home) { vm.back() }   // on Home this is a no-op: a launcher never exits
                 val hdmi by com.example.m3etvlauncher.core.HdmiWatcher.prompt.collectAsStateWithLifecycle()
@@ -216,11 +188,7 @@ class MainActivity : ComponentActivity() {
                 // Android's Navigation 3 shows the back stack; the stack itself stays in the ViewModel.
                 // M3E shared axis: forward slides in from the right with an expressive spring, back the other way.
                 fun axis(dir: Int): androidx.compose.animation.ContentTransform =
-                    if (com.example.m3etvlauncher.ui.phone.PhoneMotion.handoff) {
-                        com.example.m3etvlauncher.ui.phone.PhoneMotion.handoff = false
-                        androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
-                    }
-                    else if (ui.prefs.calmMotion) fadeIn(androidx.compose.animation.core.tween(120)) togetherWith fadeOut(androidx.compose.animation.core.tween(80))
+                    if (ui.prefs.calmMotion) fadeIn(androidx.compose.animation.core.tween(120)) togetherWith fadeOut(androidx.compose.animation.core.tween(80))
                     else {
                         val spatial = com.example.m3etvlauncher.ui.components.Motion.slowSpatial<androidx.compose.ui.unit.IntOffset>()
                         val fx = com.example.m3etvlauncher.ui.components.Motion.effects<Float>()
@@ -239,7 +207,7 @@ class MainActivity : ComponentActivity() {
                     val locked = ui.prefs.profile.kids && r !in setOf(Route.Home, Route.Search, Route.Profiles, Route.PowerMenu, Route.AllApps)
                     if (locked) { LaunchedEffect(r) { vm.home() }; return@route }
                     when (r) {
-                        Route.Home -> if (phone) com.example.m3etvlauncher.ui.phone.AdaptiveHome(vm) else HomeScreen(vm, ::startVoice)
+                        Route.Home -> HomeScreen(vm, ::startVoice)
                         Route.Onboarding -> OnboardingScreen(vm)
                         Route.Search -> SearchScreen(vm, voiceQuery, ::startVoice)
                         is Route.Detail -> DetailScreen(vm, r.type, r.id)
@@ -249,7 +217,7 @@ class MainActivity : ComponentActivity() {
                         Route.Inputs -> InputsScreen(vm)
                         is Route.LiveTv -> LiveTvScreen(vm, r.inputId, r.passthrough, r.channelId)
                         Route.Recents -> RecentsScreen(vm)
-                        Route.AllApps -> if (phone) com.example.m3etvlauncher.ui.phone.PhoneDrawer(vm) else AllAppsScreen(vm)
+                        Route.AllApps -> AllAppsScreen(vm)
                         is Route.AppInfo -> AppInfoScreen(vm, r.pkg)
                         Route.Profiles -> ProfilesScreen(vm)
                         Route.PowerMenu -> PowerMenuScreen(vm)
@@ -278,12 +246,22 @@ class MainActivity : ComponentActivity() {
                         is Route.RuleEdit -> com.example.m3etvlauncher.ui.settings.RuleEditScreen(vm, r.id)
                         Route.UserWords -> com.example.m3etvlauncher.ui.settings.UserWordsScreen(vm)
                         Route.Remote -> com.example.m3etvlauncher.ui.settings.RemoteScreen(vm)
+                        Route.Learned -> com.example.m3etvlauncher.ui.settings.LearnedButtonsScreen(vm)
+                        is Route.LearnedEdit -> com.example.m3etvlauncher.ui.settings.LearnedEditScreen(vm, r.key)
+                        Route.Macros -> com.example.m3etvlauncher.ui.settings.MacrosScreen(vm)
+                        is Route.MacroEdit -> com.example.m3etvlauncher.ui.settings.MacroEditScreen(vm, r.id)
+                        Route.PanelSetup -> com.example.m3etvlauncher.ui.settings.PanelSetupScreen(vm)
+                        Route.SelfCheck -> com.example.m3etvlauncher.ui.settings.SelfCheckScreen(vm)
+                        Route.SmartHome -> com.example.m3etvlauncher.ui.settings.SmartHomeScreen(vm)
+                        Route.ThemeSets -> com.example.m3etvlauncher.ui.settings.ThemeSetsScreen(vm)
                         Route.SettingsSearch -> com.example.m3etvlauncher.ui.settings.SettingsSearchScreen(vm)
                     }
                     } } },
                 )
                 if (!com.example.m3etvlauncher.core.remote.OnScreen.overlay) com.example.m3etvlauncher.ui.components.NoteBubble(androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopEnd))
                 com.example.m3etvlauncher.ui.components.SentPicture()
+                com.example.m3etvlauncher.ui.components.ShowLayer()
+                if (!com.example.m3etvlauncher.core.remote.OnScreen.overlay) com.example.m3etvlauncher.ui.components.BigMessage(true, androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter))
                 }
               }
               }
@@ -336,9 +314,17 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Screens our own tile and reminders open. */
-    private fun openFrom(i: Intent?) { if (i?.getStringExtra(EXTRA_OPEN) == "remote") vm.go(Route.Remote) else if (i?.getStringExtra(EXTRA_OPEN) == "guide") vm.go(Route.Guide) }
+    private fun openFrom(i: Intent?) {
+        val name = i?.getStringExtra(EXTRA_OPEN) ?: return; val q = i.getStringExtra(EXTRA_QUERY)
+        when (name) {
+            "home" -> vm.home()
+            "install" -> if (q == null || !com.example.m3etvlauncher.core.remote.Incoming.install(this, q)) vm.toast("インストール画面を開けませんでした")
+            "tune" -> q?.toLongOrNull()?.let { id -> lifecycleScope.launch { com.example.m3etvlauncher.data.Guide.input(id)?.let { vm.go(Route.LiveTv(it, false, id)) } ?: vm.toast("チャンネルが見つかりません") } }
+            else -> com.example.m3etvlauncher.core.Actions.route(name)?.let { r -> if (r == Route.Search && q != null) voiceQuery = q; if (vm.stack.lastOrNull() != r) vm.go(r) }
+        }
+    }
 
-    companion object { const val EXTRA_OPEN = "open" }
+    companion object { const val EXTRA_OPEN = "open"; const val EXTRA_QUERY = "query" }
 
     override fun onResume() {
         super.onResume()

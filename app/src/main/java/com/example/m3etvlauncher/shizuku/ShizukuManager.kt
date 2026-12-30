@@ -131,6 +131,10 @@ object ShizukuManager {
     suspend fun injectKey(code: Int): Boolean = withContext(Dispatchers.IO) { runCatching { obtain().injectKey(code) }.getOrDefault(false) }
     suspend fun injectText(text: String): Boolean = withContext(Dispatchers.IO) { runCatching { obtain().injectText(text) }.getOrDefault(false) }
 
+    suspend fun injectTouch(action: Int, x: Float, y: Float): Boolean = withContext(Dispatchers.IO) { runCatching { obtain().injectTouch(action, x, y) }.getOrDefault(false) }
+    suspend fun injectPad(code: Int, down: Boolean): Boolean = withContext(Dispatchers.IO) { runCatching { obtain().injectPad(code, down) }.getOrDefault(false) }
+    suspend fun capture(width: Int, quality: Int): ByteArray? = withContext(Dispatchers.IO) { runCatching { obtain().capture(width, quality) }.getOrNull() }
+
     /** Runs a binder call; returns an error message instead of throwing. */
     private suspend fun guarded(block: suspend () -> String): String = withContext(Dispatchers.IO) {
         if (state.value != ShizukuState.Ready) return@withContext "Shizuku が使えません"

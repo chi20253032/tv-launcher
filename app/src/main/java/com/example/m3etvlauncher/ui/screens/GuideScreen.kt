@@ -68,6 +68,7 @@ private const val HALF = 30 * 60_000L
 @Composable
 fun GuideScreen(vm: LauncherViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    var check by remember { mutableStateOf(false) }
     val from = remember { System.currentTimeMillis().let { it - it % HALF } }
     val to = from + HOURS * 3_600_000L
     val channels by produceState<List<GuideChannel>?>(null) { value = runCatching { Guide.load(from, to) }.getOrDefault(emptyList()) }
@@ -76,13 +77,14 @@ fun GuideScreen(vm: LauncherViewModel) {
         onRemind = { ch, p ->
             val r = Reminder(ch.id, ch.name, p.title, p.start)
             vm.updatePrefs { pr -> pr.copy(reminders = if (r in pr.reminders) pr.reminders - r else pr.reminders + r) }
-        })
+        }, onCheck = { check = true })
+    if (check) com.example.m3etvlauncher.ui.settings.GuideDiagnosis(vm) { check = false }
 }
 
 /** Channels down, time across. Every row shares one horizontal position, so the times stay lined up. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun GuideGrid(channels: List<GuideChannel>?, from: Long, to: Long, reminders: List<Reminder>, onBack: () -> Unit, onWatch: (GuideChannel) -> Unit, onRemind: (GuideChannel, GuideProgram) -> Unit) {
+internal fun GuideGrid(channels: List<GuideChannel>?, from: Long, to: Long, reminders: List<Reminder>, onBack: () -> Unit, onWatch: (GuideChannel) -> Unit, onRemind: (GuideChannel, GuideProgram) -> Unit, onCheck: () -> Unit = {}) {
     val c = MaterialTheme.colorScheme
     val narrow = LocalConfiguration.current.screenWidthDp < 720
     val nameW = if (narrow) 92.dp else 168.dp
@@ -99,6 +101,7 @@ internal fun GuideGrid(channels: List<GuideChannel>?, from: Long, to: Long, remi
                 FilledTonalIconButton(onClick = onBack, modifier = Modifier.size(48.dp)) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "戻る") }
                 Text("番組表", style = MaterialTheme.typography.headlineMedium)
                 Text(clock.format(Date(now)), style = MaterialTheme.typography.titleLarge, color = c.primary)
+                if (channels != null && channels.none { it.programs.isNotEmpty() }) androidx.compose.material3.FilledTonalButton(onClick = onCheck, modifier = Modifier.testTag("guide_check")) { Text("なぜ空？") }
             }
             when {
                 channels == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(72.dp)) }
@@ -121,7 +124,10 @@ internal fun GuideGrid(channels: List<GuideChannel>?, from: Long, to: Long, remi
                                 Row(Modifier.horizontalScroll(scroll)) {
                                     var asked = false
                                     Guide.cells(ch.programs, from, to).forEach { (p, a, b) ->
-                                        if (p == null) Spacer(Modifier.width(w(a, b)).height(68.dp))
+                                        // A channel without programmes can still be watched.
+                                        if (p == null && ch.programs.isEmpty()) { val lead = ch === channels.first() && !asked; asked = true
+                                            Cell(GuideProgram("番組情報なし（押すと見る）", "", a, b), false, false, clock, Modifier.width(w(a, b)).then(if (lead) Modifier.focusRequester(first) else Modifier)) { onWatch(ch) } }
+                                        else if (p == null) Spacer(Modifier.width(w(a, b)).height(68.dp))
                                         else {
                                             val lead = ch === channels.first() && !asked; asked = true
                                             Cell(p, now in p.start until p.end, reminders.any { it.channelId == ch.id && it.start == p.start }, clock,

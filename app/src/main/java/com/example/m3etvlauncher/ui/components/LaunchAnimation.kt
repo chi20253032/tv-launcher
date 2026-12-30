@@ -4,31 +4,19 @@ import android.app.ActivityOptions
 import android.os.Bundle
 import android.view.View
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.unit.Dp
-import androidx.graphics.shapes.Morph
-import kotlinx.coroutines.delay
 
 /**
  * App open / return motion.
@@ -70,46 +58,6 @@ object LaunchAnim {
 
 /** Remember where this app's icon is, so the app can grow out of it. */
 fun Modifier.launchBounds(pkg: String): Modifier = onGloballyPositioned { LaunchAnim.bounds[pkg] = it.boundsInWindow() }
-
-/**
- * Icon with the M3E press and return motion. [content] is the icon itself.
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun LaunchMotionIcon(pkg: String, interaction: MutableInteractionSource, size: Dp, enabled: Boolean, content: @Composable () -> Unit) {
-    val pressed by interaction.collectIsPressedAsState()
-    val press = remember { Animatable(0f) }
-    LaunchedEffect(pressed) {
-        // Fast in, springy out: the dip follows the finger, the release bounces.
-        press.animateTo(if (pressed) 1f else 0f,
-            if (pressed) Motion.fastSpatial() else Motion.bounce())
-    }
-    val settle = remember { Animatable(1f) }
-    val tick = LaunchAnim.returnTick.intValue
-    LaunchedEffect(tick) {
-        if (tick == 0 || !enabled) return@LaunchedEffect
-        val opened = LaunchAnim.returnedPkg
-        val me = LaunchAnim.bounds[pkg]; val from = opened?.let { LaunchAnim.bounds[it] }
-        // Nearest to the opened app settles first; the opened one bounces a bit larger.
-        val dist = if (me != null && from != null) (me.center - from.center).getDistance() else 0f
-        settle.snapTo(if (pkg == opened) 0.7f else 0.9f)
-        delay((dist / 8f).toLong().coerceAtMost(160))
-        settle.animateTo(1f, if (pkg == opened) Motion.bounce() else Motion.spatial())
-    }
-    val morph = remember { Morph(MaterialShapes.Circle, MaterialShapes.Cookie9Sided) }
-    Box(contentAlignment = Alignment.Center) {
-        if (enabled) Box(
-            Modifier.size(size * 1.18f)
-                .graphicsLayer { alpha = press.value.coerceIn(0f, 1f); scaleX = 0.7f + 0.3f * press.value; scaleY = scaleX; rotationZ = 30f * press.value }
-                .clip(MorphShape(morph, press.value.coerceIn(0f, 1f)))
-                .background(MaterialTheme.colorScheme.primaryContainer),
-        )
-        Box(Modifier.graphicsLayer {
-            val s = (1f - 0.12f * press.value) * settle.value
-            scaleX = s; scaleY = s
-        }) { content() }
-    }
-}
 
 /** TV cards: dip when the remote's OK is pressed (springy release), and settle back after returning from the app. */
 @Composable

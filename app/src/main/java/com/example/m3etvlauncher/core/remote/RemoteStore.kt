@@ -17,7 +17,9 @@ object RemoteStore {
         /** On the TV: show notifications phones send. Off until turned on. */
         val showNotes: Boolean = false,
         /** On the phone: apps whose notifications go to [noteTv]. */
-        val noteApps: Set<String> = emptySet(), val noteTv: String = "")
+        val noteApps: Set<String> = emptySet(), val noteTv: String = "",
+        /** On the phone: the TV used last. */
+        val current: String = "")
 
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     private val _data = MutableStateFlow<Data?>(null)

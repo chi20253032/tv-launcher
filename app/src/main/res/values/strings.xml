@@ -1,9 +1,21 @@
 <resources>
     <string name="app_name">M3E Launcher</string>
-    <string name="volume_service">M3E 音量表示</string>
-    <string name="volume_service_desc">音量キーを受け取り、M3E Launcher 独自の音量表示を出します。</string>
+    <string name="volume_service">M3E テレビ連携（ボタン・音量・サイドパネル）</string>
+    <string name="volume_service_desc">リモコンのボタンに登録した機能を動かし、音量・サイドパネル・スマホからのメッセージを他のアプリの上に表示します。画面の内容は読み取りません。</string>
     <string name="dream_name">M3E スクリーンセーバー</string>
     <string name="ime_name">M3E キーボード</string>
     <string name="share_to_tv">テレビで開く</string>
     <string name="remote_tile">テレビのリモコン</string>
+    <string name="remote_widget_desc">テレビのリモコン（方向・音量・再生）</string>
+    <string name="k_off">画面オフ</string>
+    <string name="k_up">上</string>
+    <string name="k_down">下</string>
+    <string name="k_left">左</string>
+    <string name="k_right">右</string>
+    <string name="k_ok">決定</string>
+    <string name="k_back">戻る</string>
+    <string name="k_home">ホーム</string>
+    <string name="k_play">再生・一時停止</string>
+    <string name="k_volup">音量を上げる</string>
+    <string name="k_voldown">音量を下げる</string>
 </resources>

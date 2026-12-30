@@ -11,6 +11,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -89,6 +91,12 @@ fun GeneratedBackdrop(
         inf.animateFloat(0f, 1f, infiniteRepeatable(tween(16_000, easing = LinearEasing), RepeatMode.Reverse), label = "t").value
     } else 0.5f
     val seed = app?.packageName?.hashCode() ?: 0
+    val sky by produceState(Sky.at(0f), style, motion) {
+        if (style != BackdropStyle.Sky) return@produceState
+        val began = android.os.SystemClock.uptimeMillis()
+        // Slow things need few pictures: about 15 a second, or one a minute when still.
+        while (true) { value = Sky.at((android.os.SystemClock.uptimeMillis() - began) / 1000f); kotlinx.coroutines.delay(if (motion) 66 else 60_000) }
+    }
     val grain = remember { grainBrush() }
     val meshShader = remember { if (android.os.Build.VERSION.SDK_INT >= 33) runCatching { android.graphics.RuntimeShader(MESH_AGSL) }.getOrNull() else null }
     Canvas(modifier.testTag("generated_backdrop")) {
@@ -97,6 +105,7 @@ fun GeneratedBackdrop(
         fun blob(c: Color, x: Float, y: Float, r: Float, a: Float) =
             drawCircle(Brush.radialGradient(listOf(c.copy(alpha = a), c.copy(alpha = 0f)), Offset(x, y), r), r, Offset(x, y))
         when (style) {
+            BackdropStyle.Sky -> drawSky(sky, surface, dark)
             BackdropStyle.Solid -> drawRect(Brush.verticalGradient(listOf(c1.copy(alpha = 0.55f), surface)))
             BackdropStyle.Gradient -> {
                 drawRect(Brush.linearGradient(listOf(c1.copy(alpha = 0.7f), surface), Offset.Zero, Offset(w, h)))
@@ -131,6 +140,38 @@ fun GeneratedBackdrop(
             }
         }
         drawRect(grain, alpha = 0.06f)   // fine grain so large gradients don't band or look flat
+    }
+}
+
+/** What the sky looks like now: hour, month and the weather last heard of. */
+class Sky(val sec: Float, val hour: Float, val month: Int, val code: Int) {
+    companion object {
+        /** WMO weather code of the home's town; 1 until it is known. */
+        @Volatile var weather = 1
+        fun at(sec: Float): Sky { val c = java.util.Calendar.getInstance(); return Sky(sec, c.get(java.util.Calendar.HOUR_OF_DAY) + c.get(java.util.Calendar.MINUTE) / 60f, c.get(java.util.Calendar.MONTH) + 1, weather) }
+        /** 0 at night, 1 by day, in between at dawn and dusk. */
+        fun light(hour: Float) = when { hour < 5f || hour >= 19f -> 0f; hour < 7f -> (hour - 5f) / 2; hour >= 17f -> (19f - hour) / 2; else -> 1f }
+    }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawSky(s: Sky, surface: Color, dark: Boolean) {
+    val w = size.width; val h = size.height; val l = Sky.light(s.hour); val rnd = java.util.Random(11)
+    val glow = if (l > 0f && l < 1f) 1f - kotlin.math.abs(l - 0.5f) * 2 else 0f
+    val rain = s.code in 51..67 || s.code in 80..82 || s.code in 95..99; val snow = s.code in 71..77 || s.code in 85..86; val grey = rain || snow || s.code == 3 || s.code == 45 || s.code == 48
+    fun mix(a: Color, b: Color, t: Float) = androidx.compose.ui.graphics.lerp(a, b, t.coerceIn(0f, 1f))
+    // Text sits on it, so even noon stays muted in the dark theme.
+    val top = mix(Color(0xFF070B22), if (grey) Color(0xFF52606E) else Color(0xFF2F78C4), l); val low = mix(mix(Color(0xFF1B2350), if (grey) Color(0xFF8593A0) else Color(0xFF8CC6EE), l), Color(0xFFE88B5A), glow * 0.7f)
+    drawRect(Brush.verticalGradient(listOf(mix(top, surface, if (dark) 0.45f else 0.55f), mix(low, surface, if (dark) 0.55f else 0.6f))))
+    if (l < 0.6f && !grey) repeat(70) { i -> val x = rnd.nextFloat() * w; val y = rnd.nextFloat() * h * 0.7f; drawCircle(Color.White, 1.2f + rnd.nextFloat() * 2f, Offset(x, y), alpha = (1f - l) * (0.35f + 0.3f * kotlin.math.sin(s.sec * 0.8f + i))) }
+    if (s.code >= 2) repeat(5) { i -> val y = h * (0.12f + 0.11f * i); val x = ((rnd.nextFloat() + s.sec * (0.004f + 0.002f * i)) % 1.3f - 0.15f) * w; val r = w * (0.14f + 0.05f * rnd.nextFloat())
+        drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = if (grey) 0.16f else 0.1f), Color.Transparent), Offset(x, y), r), r, Offset(x, y)) }
+    when {
+        rain -> repeat(80) { val x = rnd.nextFloat() * w; val v = 0.9f + rnd.nextFloat() * 0.5f; val y = ((rnd.nextFloat() + s.sec * v) % 1.1f) * h; drawLine(Color(0xFFB9D6F2).copy(alpha = 0.3f), Offset(x, y), Offset(x - 5f, y + h * 0.035f), 2f) }
+        snow -> repeat(70) { i -> val v = 0.04f + rnd.nextFloat() * 0.05f; val y = ((rnd.nextFloat() + s.sec * v) % 1.05f) * h; val x = rnd.nextFloat() * w + kotlin.math.sin(s.sec * 0.6f + i) * 24f; drawCircle(Color.White.copy(alpha = 0.55f), 2f + rnd.nextFloat() * 4f, Offset(x, y)) }
+        // Fine days have the season instead: petals, fireflies, leaves, a few flakes.
+        else -> { val col = when (s.month) { 3, 4 -> Color(0xFFFFC1D5); in 5..8 -> if (l < 0.5f) Color(0xFFD8F28A) else null; in 9..11 -> Color(0xFFE08A3C); else -> Color.White }
+            if (col != null) repeat(26) { i -> val v = 0.02f + rnd.nextFloat() * 0.03f; val y = ((rnd.nextFloat() + s.sec * v) % 1.05f) * h; val x = ((rnd.nextFloat() + s.sec * 0.008f) % 1f) * w + kotlin.math.sin(s.sec * 0.7f + i) * 40f; val r = 4f + rnd.nextFloat() * 5f
+                rotate(s.sec * 40f + i * 50f, Offset(x, y)) { drawOval(col.copy(alpha = 0.5f), Offset(x - r, y - r / 2), androidx.compose.ui.geometry.Size(r * 2, r)) } } }
     }
 }
 

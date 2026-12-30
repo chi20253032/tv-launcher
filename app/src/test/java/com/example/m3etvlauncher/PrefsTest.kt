@@ -1,6 +1,5 @@
 package com.example.m3etvlauncher
 
-import com.example.m3etvlauncher.ui.phone.drawerSection
 import com.example.m3etvlauncher.data.HomeRow as H
 import com.example.m3etvlauncher.core.Backup
 import com.example.m3etvlauncher.data.HomeRow
@@ -161,11 +160,5 @@ class PrefsTest {
         val r = Backup.decode(Backup.encode(p))
         assertEquals(com.example.m3etvlauncher.data.ThemeMode.Black, r.themeMode); assertEquals(com.example.m3etvlauncher.data.AppSort.Recent, r.allAppsSort)
         assertEquals(mapOf("a" to 30), r.profile.appLimits)
-    }
-
-    @Test fun drawerSections() {
-        val f = ::drawerSection
-        assertEquals("C", f("chrome")); assertEquals("Y", f("YouTube")); assertEquals("か", f("カメラ")); assertEquals("か", f("ギャラリー"))
-        assertEquals("あ", f("アルバム")); assertEquals("や", f("ゆうちょ")); assertEquals("わ", f("ワンセグ")); assertEquals("#", f("1Password")); assertEquals("#", f(""))
     }
 }

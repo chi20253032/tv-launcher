@@ -21,4 +21,13 @@ interface IShellService {
 
     /** Types text the virtual keyboard can make (ASCII). Returns false when it can't. */
     boolean injectText(String text) = 6;
+
+    /** One touch event: action 0 down, 1 up, 2 move, in screen pixels. */
+    boolean injectTouch(int action, float x, float y) = 7;
+
+    /** One half of a gamepad button press, so a button can be held. */
+    boolean injectPad(int code, boolean down) = 8;
+
+    /** The screen as a JPEG no wider than width, or null. Protected video comes out black. */
+    byte[] capture(int width, int quality) = 9;
 }

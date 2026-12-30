@@ -53,12 +53,20 @@ fun AutomationScreen(vm: LauncherViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val log by Automation.log.collectAsStateWithLifecycle()
     val time = remember { SimpleDateFormat("M/d H:mm", Locale.getDefault()) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current; val hints = remember { com.example.m3etvlauncher.core.LaunchStats.habits(ctx) }
     SettingsPage("自動化", onBack = { vm.back() }, subtitle = "時刻・アプリ・HDMI をきっかけに、決めた動作をします。ここで作ったものだけが動きます") {
         ui.prefs.rules.forEach { r -> item(key = r.id) { SettingRow(r.name.ifBlank { "名前なし" } + if (r.enabled) "" else "（オフ）", describe(r, ui.all), Icons.Rounded.AutoAwesome) { vm.go(Route.RuleEdit(r.id)) } } }
         item { SettingRow("新しく作る", icon = Icons.Rounded.Add, trailing = null) {
             val r = Rule(name = "自動化 ${ui.prefs.rules.size + 1}", enabled = false)
             vm.updatePrefs { it.copy(rules = it.rules + r) }; vm.go(Route.RuleEdit(r.id))
         } }
+        if (ui.prefs.suggestRules) hints.filter { h -> h.key !in ui.prefs.refusedRules && ui.prefs.rules.none { r -> r.actions.any { it.value == h.pkg } } }.take(3).let { l ->
+            if (l.isNotEmpty()) header("おすすめ（よく使う時間から）")
+            l.forEach { h -> item(key = h.key) { SettingRow("毎日 ${h.hour} 時ごろに「${ui.all.firstOrNull { it.packageName == h.pkg }?.label ?: h.pkg}」を開く", "これまでに ${h.times} 回、この時間に開いています。押すと作ります（長押しで今後出さない）", Icons.Rounded.AutoAwesome, onLongClick = { vm.updatePrefs { it.copy(refusedRules = it.refusedRules + h.key) } }) {
+                val r = Rule(name = "${h.hour} 時の自動起動", enabled = false, minute = h.hour * 60, actions = listOf(com.example.m3etvlauncher.core.RuleAction(com.example.m3etvlauncher.core.DoKind.OpenApp, h.pkg)))
+                vm.updatePrefs { it.copy(rules = it.rules + r) }; vm.go(Route.RuleEdit(r.id))
+            } } }
+        }
         if (log.isNotEmpty()) header("動いた記録")
         log.take(20).forEach { l -> item { SettingRow("${time.format(Date(l.time))}  ${l.name}", l.result, trailing = null) {} } }
     }
