@@ -95,14 +95,17 @@ def onboard(ver):
         return
     for _ in range(12):
         ns = nodes()
-        n = find(ns, r"(はじめる|スキップ|次へ|ホームへ)")
+        n = find(ns, r"(はじめる|スキップ|次へ|ホームへ|Start|Skip|Next|Go home)")
         if not n:
             break
         tap(n[1]); time.sleep(2)
     shot(f"onboarded_{ver}")
     # The worst case for the update to 8.0: ours is the home.
     sh(f"cmd package set-home-activity {PKG}/.MainActivity")
-    if find(nodes(), r"(ようこそ|はじめる)"):
+    print(f"home before the update: {home()}", flush=True)
+    if PKG not in home():
+        failures.append("test setup: could not make the old version the home")
+    if find(nodes(), r"(ようこそ|はじめる|Welcome|Start)"):
         failures.append("test setup: could not finish the first-run guide of the old version")
 
 
@@ -119,7 +122,7 @@ def check_after(tag, before):
     shot(f"{tag}_after_update")
     labels = [n[0] for n in ns if n[2] == PKG]
     print(f"[{tag}] screen: {labels[:40]}", flush=True)
-    if find(ns, r"ようこそ"):
+    if find(ns, r"ようこそ|Welcome"):
         failures.append(f"{tag}: first-run guide shown again (settings were lost)")
     # Override size (portrait natural size) shown rotated to landscape: the screen width is the larger side.
     w, h = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
@@ -128,10 +131,12 @@ def check_after(tag, before):
     h = home(); print(f"[{tag}] home: {h}", flush=True)
     if PKG in h or "No activity" in h:
         failures.append(f"{tag}: the phone's own home did not come back ({h})")
-    close = find(ns, r"わかった")
-    if close:
+    close = find(ns, r"わかった|Got it")
+    if not close:
+        failures.append(f"{tag}: nothing explains that the phone home is gone")
+    else:
         tap(close[1]); time.sleep(2); ns = nodes(); shot(f"{tag}_companion")
-    for want in ("テレビとつなぐ", "QR コードを読み取る"):
+    for want in ("テレビとつなぐ|Connect to a TV", "QR コードを読み取る|Scan QR code"):
         n = find(ns, want)
         if not n:
             failures.append(f"{tag}: '{want}' not on screen")
