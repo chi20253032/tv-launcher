@@ -210,6 +210,11 @@ fun HomeScreen(vm: LauncherViewModel, onVoice: () -> Unit) {
             androidx.compose.runtime.withFrameNanos { }
             if (listState.firstVisibleItemIndex <= 1) listState.animateScrollToItem(0)
         }
+        // Rows that arrive together would push the ones above out of sight. At the top, the list stays at the top;
+        // asked for before the new rows are measured, so nothing jumps.
+        val above = listOf(playing != null, watchNext.isEmpty(), ui.favorites.isEmpty(), suggested.isEmpty(), recent.isEmpty(), channels.size, ui.tvApps.isEmpty(), prefs.rows)
+        var arranged by remember { mutableStateOf(above) }
+        androidx.compose.runtime.SideEffect { if (arranged != above) { arranged = above; if (listState.firstVisibleItemIndex == 0) listState.requestScrollToItem(0) } }
         val scope = androidx.compose.runtime.rememberCoroutineScope()
         // Back on Home: scroll to the top and focus the first card, instead of doing nothing.
         androidx.activity.compose.BackHandler(enabled = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
