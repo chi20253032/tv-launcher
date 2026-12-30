@@ -233,11 +233,12 @@ internal fun Head(tv: Peer?, info: TvInfo?, link: LinkState, old: Boolean, said:
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun AskCard(m: CompanionModel, who: String, minutes: Int) { val c = MaterialTheme.colorScheme
     Surface(shape = RoundedCornerShape(28.dp), color = c.tertiaryContainer, contentColor = c.onTertiaryContainer, modifier = Modifier.fillMaxWidth().testTag("ask")) { Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("$who さんが「あと $minutes 分」とお願いしています", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(onClick = { m.send(Request("grant", "$minutes")) }) { Text("$minutes 分のばす") }; FilledTonalButton(onClick = { m.send(Request("grant", "15")) }) { Text("15 分だけ") }; TextButton(onClick = { m.send(Request("grant", "0")) }) { Text("今日はおしまい") } }
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(onClick = { m.send(Request("grant", "$minutes")) }) { Text("$minutes 分のばす") }; FilledTonalButton(onClick = { m.send(Request("grant", "15")) }) { Text("15 分だけ") }; TextButton(onClick = { m.send(Request("grant", "0")) }, colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = c.onTertiaryContainer)) { Text("今日はおしまい") } }
     } } }
 
 @Composable
@@ -246,7 +247,7 @@ private fun AppsPane(m: CompanionModel, info: TvInfo?) {
     @Composable fun One(a: Named) { LaunchedEffect(a.id) { m.icon(a.id) }; val b = icons[a.id]; val img = remember(b) { b?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
         Column(Modifier.clip(RoundedCornerShape(24.dp)).background(if (a.id == info?.app) c.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent).clickable { m.launchApp(a) }.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (img != null) Image(img, null, Modifier.size(56.dp)) else Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(c.surfaceContainerHigh))
-            androidx.compose.material3.Text(a.name, style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp)) } }
+            androidx.compose.material3.Text(a.name, color = if (a.id == info?.app) c.onSecondaryContainer else c.onSurface, style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp)) } }
     LazyVerticalGrid(GridCells.Adaptive(96.dp), Modifier.fillMaxSize().testTag("apps"), contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item(span = { GridItemSpan(maxLineSpan) }) { OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth(), label = { Text("テレビのアプリを探す") }, singleLine = true, shape = RoundedCornerShape(28.dp)) }
         if (apps.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) { Text("テレビにつながると、アプリの一覧が出ます", color = c.onSurfaceVariant) }

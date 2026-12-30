@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -175,7 +176,7 @@ internal fun Key(icon: ImageVector?, label: String, modifier: Modifier = Modifie
                 val job = if (repeat) outer.launch { delay(450); while (true) { press(); delay(140) } } else null
                 try { tryAwaitRelease() } finally { job?.cancel(); down = false }
             }) } }, contentAlignment = Alignment.Center) {
-        val on = if (color == c.primary && !down) c.onPrimary else c.onSurface
+        val on = androidx.compose.material3.contentColorFor(if (down) c.tertiaryContainer else color).takeIf { it != Color.Unspecified } ?: if (color == Color.Transparent) c.onSurface else if (color.luminance() > 0.4f) Color.Black else Color.White
         if (icon != null) Icon(icon, null, Modifier.size(size * 0.45f), tint = on) else Text(label, color = on, style = if (label.length <= 2) MaterialTheme.typography.titleLarge else MaterialTheme.typography.labelSmall)
     }
 }
@@ -244,7 +245,7 @@ private fun GamePad(act: RemoteActions) {
         DisposableEffect(k) { onDispose { if (down) a.send(Request("pad", "${k.name} 0")) } }
         Box(Modifier.size(size).clip(CircleShape).background(if (down) c.tertiaryContainer else color).semantics { contentDescription = label }.testTag("pad_${k.name}").pointerInput(k) { awaitEachGesture {
             awaitFirstDown(); down = true; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); a.send(Request("pad", "${k.name} 1"))
-            waitForUpOrCancellation(); down = false; a.send(Request("pad", "${k.name} 0")) } }, contentAlignment = Alignment.Center) { androidx.compose.material3.Text(label, style = MaterialTheme.typography.titleMedium) }
+            waitForUpOrCancellation(); down = false; a.send(Request("pad", "${k.name} 0")) } }, contentAlignment = Alignment.Center) { androidx.compose.material3.Text(label, color = androidx.compose.material3.contentColorFor(if (down) c.tertiaryContainer else color), style = MaterialTheme.typography.titleMedium) }
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { P(PadKey.L2, "L2", size = 52.dp); P(PadKey.L1, "L1", size = 52.dp) }; Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { P(PadKey.R1, "R1", size = 52.dp); P(PadKey.R2, "R2", size = 52.dp) } }
