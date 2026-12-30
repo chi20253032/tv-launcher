@@ -1578,3 +1578,11 @@ Shizuku アプリ側で許可してください	Allow it in the Shizuku app
 お知らせ	News
 ホーム画面を元に戻しました	Your home screen is back
 8.0 から、スマホでは「テレビと連携するアプリ」になりました。ホームは前に使っていたものに戻っています。	Since 8.0, this is an app that works together with your TV on phones. Your home is back to the one you used before.
+押すと直します	Press to fix
+保護者のスマホ	Parent's phone
+見つかりました	Found
+{} には届きませんでした	{} couldn't be reached
+{} 番目 ・ {}	No. {} · {}
+{}: 今日 {} 分（上限 {} 分）	{}: {} min today (limit {} min)
+{}: 今日 {} 分（上限なし）	{}: {} min today (no limit)
+{}（短押しの反応が少しだけ遅くなります）	{} (short presses react slightly later)
