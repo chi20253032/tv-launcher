@@ -14,8 +14,12 @@ SHARDS="-e numShards 10 -e shardIndex $S"
 [ -n "$ONLY" ] && { EXTRA="-e class $PKG.$ONLY"; SHARDS=""; }
 # With ONLY set, record the screen so the motion can be watched.
 [ -n "$ONLY" ] && { adb shell screenrecord --bit-rate 8000000 /sdcard/rec.mp4 & REC=$!; sleep 1; }
-adb shell am instrument -w -r $SHARDS $EXTRA \
+# A shard takes 3-7 minutes. One that hangs says where, and fails, instead of running into the job limit.
+timeout 1500 adb shell am instrument -w -r $SHARDS $EXTRA \
   $PKG.test/androidx.test.runner.AndroidJUnitRunner > instrument.txt 2>&1
+if [ $? = 124 ]; then
+  { echo "FAILURES: hung in"; grep "STATUS: test=" instrument.txt | tail -1; adb shell "run-as $PKG kill -3 \$(pidof $PKG)"; sleep 4; timeout 60 adb logcat -d -t 400; } > hang.txt 2>&1; cat hang.txt >> instrument.txt
+fi
 [ -n "$ONLY" ] && { adb shell pkill -INT screenrecord; sleep 3; kill $REC 2>/dev/null; adb pull /sdcard/rec.mp4 rec.mp4 || true; }
 tail -5 instrument.txt
 grep -q "^OK (" instrument.txt || touch tests_failed

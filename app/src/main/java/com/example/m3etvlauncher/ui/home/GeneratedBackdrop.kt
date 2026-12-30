@@ -95,7 +95,9 @@ fun GeneratedBackdrop(
         if (style != BackdropStyle.Sky) return@produceState
         val began = android.os.SystemClock.uptimeMillis()
         // Slow things need few pictures: about 15 a second, or one a minute when still.
-        while (true) { value = Sky.at((android.os.SystemClock.uptimeMillis() - began) / 1000f); kotlinx.coroutines.delay(if (motion) 66 else 60_000) }
+        value = Sky.at(0f)
+        // Waiting for a frame also stops it while another app covers the home.
+        while (true) { kotlinx.coroutines.delay(if (motion) 66 else 60_000); androidx.compose.animation.core.withInfiniteAnimationFrameMillis { }; value = Sky.at((android.os.SystemClock.uptimeMillis() - began) / 1000f) }
     }
     val grain = remember { grainBrush() }
     val meshShader = remember { if (android.os.Build.VERSION.SDK_INT >= 33) runCatching { android.graphics.RuntimeShader(MESH_AGSL) }.getOrNull() else null }
