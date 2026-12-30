@@ -58,7 +58,7 @@ class CompanionTest {
         val peers = CopyOnWriteArrayList<Peer>(); val got = CopyOnWriteArrayList<Request>()
         @Volatile var info = TvInfo(1, "8.0.0", "a.b", "動画アプリ", volume = 5, maxVolume = 15, shizuku = true, parent = true, kids = KidsInfo("はなこ", 58, 60), ask = Ask(7, "はなこ", 30))
         @Volatile var token: ByteArray? = null
-        val server = ServerSocket(0, 20, InetAddress.getLoopbackAddress())
+        val server = ServerSocket(0, 20, InetAddress.getByName("127.0.0.1"))
         init { thread(isDaemon = true) { while (true) { val s = runCatching { server.accept() }.getOrNull() ?: break; thread(isDaemon = true) { runCatching { RemoteProtocol.serve(s, this) } } } } }
         override fun peer(id: String) = peers.firstOrNull { it.id == id }
         override fun allow(name: String, code: String) = true
