@@ -65,6 +65,8 @@ import java.util.Locale
 private const val HOURS = 6
 private const val HALF = 30 * 60_000L
 
+private var toldAppsOnly = false
+
 @Composable
 fun GuideScreen(vm: LauncherViewModel) {
     val ui by vm.ui.collectAsStateWithLifecycle()
@@ -78,6 +80,8 @@ fun GuideScreen(vm: LauncherViewModel) {
             val r = Reminder(ch.id, ch.name, p.title, p.start)
             vm.updatePrefs { pr -> pr.copy(reminders = if (r in pr.reminders) pr.reminders - r else pr.reminders + r) }
         }, onCheck = { check = true })
+    // Only apps' channels: say why at once instead of showing a guide that looks broken. Once is enough.
+    androidx.compose.runtime.LaunchedEffect(channels) { if (!toldAppsOnly && channels?.isNotEmpty() == true && channels.orEmpty().none { it.onAir }) { toldAppsOnly = true; check = true } }
     if (check) com.example.m3etvlauncher.ui.settings.GuideDiagnosis(vm) { check = false }
 }
 

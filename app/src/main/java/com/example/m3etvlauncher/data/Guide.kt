@@ -11,25 +11,47 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 data class GuideProgram(val title: String, val text: String, val start: Long, val end: Long)
-data class GuideChannel(val id: Long, val inputId: String, val number: String, val name: String, val programs: List<GuideProgram>)
+data class GuideChannel(val id: Long, val inputId: String, val number: String, val name: String, val programs: List<GuideProgram>, val onAir: Boolean = true)
 
-/** The TV guide, from the channels and programmes the tuner or TV apps publish on this device. */
+/** A channel with what is on now and next, as the phone gets it. */
 @kotlinx.serialization.Serializable
 data class GuideNow(val id: Long, val number: String, val name: String, val on: String, val until: Long, val next: String, val nextAt: Long)
 
+/** The TV guide, from the channels and programmes the tuner or TV apps publish on this device. */
 object Guide {
     private const val MAX_CHANNELS = 80
 
-    private suspend fun rows() = App.instance.tv.query("content://android.media.tv/channel", listOf("_id", "input_id", "display_number", "display_name", "type", "browsable")).filter { it["type"] != "TYPE_PREVIEW" }
+    private suspend fun rows() = App.instance.tv.query("content://android.media.tv/channel", listOf("_id", "input_id", "display_number", "display_name", "type", "browsable")).filter { it["type"] != "TYPE_PREVIEW" }.let { l ->
+        // Makers may give broadcasts a kind of their own: a tuner built into the TV counts, whatever its channels are called.
+        val built = tuners().filter { val a = it.serviceInfo.applicationInfo; a.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0 && a.packageName !in STORES }.map { it.id }.toSet()
+        l.map { if (it["input_id"] in built) it + (BUILT_IN to "1") else it }
+    }
+    private const val BUILT_IN = "built_in"
+    /** Google's film apps come with the TV and call themselves a tuner. */
+    private val STORES = setOf("com.google.android.videos", "com.google.android.youtube.tv", "com.google.android.youtube.googletv", "com.google.android.apps.tv.launcherx")
 
-    /** Some TVs never mark their channels as "browsable": when that would leave none, all of them count. */
-    fun usable(rows: List<Map<String, String>>) = rows.filter { it["browsable"] != "0" }.ifEmpty { rows }
+    /** The TV's own tuners. */
+    private fun tuners() = runCatching { App.instance.getSystemService(android.media.tv.TvInputManager::class.java)?.tvInputList }.getOrNull().orEmpty().filter { it.type == android.media.tv.TvInputInfo.TYPE_TUNER }
+
+    private val AIR = listOf("TYPE_ISDB", "TYPE_1SEG", "TYPE_DVB", "TYPE_ATSC", "TYPE_DTMB", "TYPE_CMMB", "TYPE_NTSC", "TYPE_PAL", "TYPE_SECAM", "TYPE_T_DMB", "TYPE_S_DMB")
+    /** A broadcast channel by its kind. Apps such as Google Play Movies register channels too, sometimes even as a tuner. */
+    fun onAir(row: Map<String, String>) = row[BUILT_IN] == "1" || AIR.any { row["type"].orEmpty().startsWith(it) }
+
+    /**
+     * Some TVs never mark their broadcast channels as "browsable", while an app's channel is marked: so broadcast and
+     * each app are judged apart. When the mark would leave none of a group, all of that group count. Broadcast goes first.
+     */
+    fun usable(rows: List<Map<String, String>>): List<Map<String, String>> {
+        val (air, app) = rows.partition(::onAir)
+        fun marked(l: List<Map<String, String>>) = l.filter { it["browsable"] != "0" }.ifEmpty { l }
+        return marked(air) + app.groupBy { it["input_id"] }.values.flatMap(::marked)
+    }
 
     /** Channels with their programmes; a channel without any stays in the list, so it can still be watched. */
     suspend fun load(from: Long, to: Long): List<GuideChannel> = withContext(Dispatchers.IO) {
         val tv = App.instance.tv
         val chans = usable(rows())
-            .sortedWith(compareBy({ numberKey(it["display_number"].orEmpty()) }, { it["display_number"] })).take(MAX_CHANNELS)
+            .sortedWith(compareBy({ !onAir(it) }, { numberKey(it["display_number"].orEmpty()) }, { it["display_number"] })).take(MAX_CHANNELS)
         val slots = Semaphore(6)
         coroutineScope { chans.map { c -> async { slots.withPermit {
             val id = c["_id"]?.toLongOrNull() ?: return@withPermit null
@@ -39,7 +61,7 @@ object Guide {
                     val s = r["start_time_utc_millis"]?.toLongOrNull() ?: return@mapNotNull null
                     val e = r["end_time_utc_millis"]?.toLongOrNull() ?: return@mapNotNull null
                     GuideProgram(r["title"].orEmpty().takeIf { it != "NULL" }.orEmpty(), r["short_description"].orEmpty().takeIf { it != "NULL" }.orEmpty(), s, e)
-                }, from, to))
+                }, from, to), onAir(c))
         } } }.awaitAll().filterNotNull() }
     }
 
@@ -57,6 +79,7 @@ object Guide {
         Permission("番組情報を読む許可がありません", "下の「直す」で許可します（Shizuku が必要です）"),
         NoTuner("このテレビは番組情報を他のアプリに出していません", "チューナーがないか、テレビのメーカーが番組表を自社のアプリだけで使っています。テレビ本来の番組表を開いてください"),
         NoScan("チャンネルがまだ登録されていません", "テレビの設定でチャンネルスキャン（初期スキャン）をすると出ることがあります"),
+        AppsOnly("放送のチャンネルが、このテレビから届いていません", "今見えているのは、アプリが登録したチャンネルだけです。メーカーが放送の番組表を自社のアプリだけで使っているテレビでは、M3E の番組表に放送を出せません。テレビ本来の番組表を使ってください"),
         NoPrograms("チャンネルはありますが、番組の情報が届いていません", "放送を 1 局ずつしばらく映すと届くことがあります。メーカーが番組名を出していないテレビでは、チャンネル一覧として使えます"),
         None("番組表は正常です", ""),
     }
@@ -67,13 +90,16 @@ object Guide {
         val granted = ctx.checkSelfPermission(com.example.m3etvlauncher.core.Privileges.TV_LISTINGS) == android.content.pm.PackageManager.PERMISSION_GRANTED
         val shell = com.example.m3etvlauncher.shizuku.ShizukuManager.ready
         val inputs = runCatching { ctx.getSystemService(android.media.tv.TvInputManager::class.java)?.tvInputList }.getOrNull().orEmpty()
-        val tuners = inputs.filter { it.type == android.media.tv.TvInputInfo.TYPE_TUNER }
+        val tuners = tuners()
         val all = rows(); val now = System.currentTimeMillis()
+        val air = all.any(::onAir)
         val programs = if (all.isEmpty()) 0 else load(now, now + 6 * 3_600_000L).sumOf { it.programs.size }
         Report(
-            when { programs > 0 -> Trouble.None; all.isNotEmpty() -> Trouble.NoPrograms; !granted && !shell -> Trouble.Permission; tuners.isEmpty() -> Trouble.NoTuner; else -> Trouble.NoScan },
+            when { programs > 0 && air -> Trouble.None; all.isNotEmpty() && !air -> Trouble.AppsOnly; all.isNotEmpty() -> Trouble.NoPrograms; !granted && !shell -> Trouble.Permission; tuners.isEmpty() -> Trouble.NoTuner; else -> Trouble.NoScan },
             listOf("番組情報の許可: " + if (granted) "あり" else "なし", "Shizuku: " + if (shell) "使える" else "使えない", "放送の入力: ${tuners.size} 個（全部で ${inputs.size} 個）",
-                "チャンネル: ${all.size} 件（表示の対象 ${usable(all).size} 件）", "これから 6 時間の番組: $programs 件"),
+                "チャンネル: ${all.size} 件（表示の対象 ${usable(all).size} 件）", "これから 6 時間の番組: $programs 件") +
+                // What there is, by who registered it.
+                all.groupBy { it["input_id"].orEmpty().substringBefore('/') }.map { (p, l) -> "$p: ${l.size} 件（${l.mapNotNull { it["type"] }.distinct().joinToString("、") { it.removePrefix("TYPE_") }}）" },
         )
     }
 

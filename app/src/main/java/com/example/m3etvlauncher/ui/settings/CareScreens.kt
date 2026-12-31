@@ -111,6 +111,6 @@ internal fun GuideDiagnosis(vm: LauncherViewModel, onDismiss: () -> Unit) {
         confirmButton = { if (r?.trouble == com.example.m3etvlauncher.data.Guide.Trouble.Permission) TextButton(onClick = { onDismiss(); vm.runShell {
             val ok = com.example.m3etvlauncher.core.Privileges.grantAll(ctx).firstOrNull { it.first == "番組情報" }?.second == true
             if (ok) "許可しました。番組表を開き直してください" else "許可できませんでした。Shizuku を起動してください" } }) { Text("直す") }
-            else if (r?.trouble == com.example.m3etvlauncher.data.Guide.Trouble.NoTuner || r?.trouble == com.example.m3etvlauncher.data.Guide.Trouble.NoPrograms) TextButton(onClick = { onDismiss(); App.instance.scope.launch { com.example.m3etvlauncher.core.Actions.key(172) } }) { Text("テレビの番組表を開く") } },
+            else if (r?.trouble in setOf(com.example.m3etvlauncher.data.Guide.Trouble.NoTuner, com.example.m3etvlauncher.data.Guide.Trouble.AppsOnly) || r?.trouble == com.example.m3etvlauncher.data.Guide.Trouble.NoPrograms) TextButton(onClick = { onDismiss(); App.instance.scope.launch { com.example.m3etvlauncher.core.Actions.key(172) } }) { Text("テレビの番組表を開く") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("閉じる") } })
 }

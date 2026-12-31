@@ -1586,3 +1586,6 @@ Shizuku アプリ側で許可してください	Allow it in the Shizuku app
 {}: 今日 {} 分（上限 {} 分）	{}: {} min today (limit {} min)
 {}: 今日 {} 分（上限なし）	{}: {} min today (no limit)
 {}（短押しの反応が少しだけ遅くなります）	{} (short presses react slightly later)
+放送のチャンネルが、このテレビから届いていません	This TV isn't sharing its broadcast channels
+今見えているのは、アプリが登録したチャンネルだけです。メーカーが放送の番組表を自社のアプリだけで使っているテレビでは、M3E の番組表に放送を出せません。テレビ本来の番組表を使ってください	Only channels registered by apps are visible. If the maker uses the broadcast guide only in its own app, the M3E guide can't show broadcasts. Please use the TV's own guide
+{}: {} 件（{}）	{}: {} ({})

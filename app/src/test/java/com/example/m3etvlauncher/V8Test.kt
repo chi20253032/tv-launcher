@@ -68,6 +68,9 @@ class V8Test {
     @Test fun channelsWithoutTheBrowsableMarkStillCount() {
         val a = mapOf("_id" to "1", "browsable" to "1"); val b = mapOf("_id" to "2", "browsable" to "0")
         assertEquals(listOf(a), Guide.usable(listOf(a, b))); assertEquals(listOf(b), Guide.usable(listOf(b))); assertTrue(Guide.usable(emptyList()).isEmpty())
+        // An app's channel with the mark must not hide the broadcast ones without it.
+        val app = mapOf("_id" to "9", "browsable" to "1", "type" to "TYPE_OTHER"); val nhk = mapOf("_id" to "1", "browsable" to "0", "type" to "TYPE_ISDB_T")
+        assertEquals(listOf(nhk, app), Guide.usable(listOf(app, nhk))); assertFalse(Guide.onAir(app)); assertTrue(Guide.onAir(nhk))
     }
 
     @Test fun severalVoiceCommandsInOneSentence() {
